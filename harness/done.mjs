@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// 상태·진행 기록을 갱신하고 pass면 슬라이스 범위 파일만 커밋한다. 레인 동시 실행을 lock으로 직렬화한다.
+// 상태·진행 기록을 갱신하고 pass면 카드 paths와 레인 패키지 안의 바뀐 파일만 커밋한다. 레인 동시 실행을 lock으로 직렬화한다.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SECURITY, pathSpecs, rulingCount, scopeSpecs } from './scope.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const [id, result, note, flag, unverified] = process.argv.slice(2);
@@ -24,12 +25,24 @@ function acquire() {
 }
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const changedIn = (specs) => git('ls-files', '-m', '-o', '-d', '--exclude-standard', '--', ...specs).split('\n').filter(Boolean);
+const changed = result === 'pass' ? changedIn(scopeSpecs(s)) : [];
+if (s.risk !== 'high') {
+  const own = new Set(changedIn(pathSpecs(s)));
+  const bad = changed.filter((f) => !own.has(f) && SECURITY.some((p) => f.startsWith(p)));
+  if (bad.length) {
+    console.error(`거부: risk:${s.risk} 슬라이스가 paths 밖 보안 경계를 고쳤다. 되돌리거나 blocked로 멈춘다:\n${bad.join('\n')}`);
+    process.exit(1);
+  }
+}
+
 acquire();
 try {
   const statePath = root + 'harness/state.json';
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
   const oneLine = note.replace(/\s+/g, ' ').trim();
   state[id] = { status: result, note: oneLine, at: new Date().toISOString() };
+  if (result === 'blocked') state[id].rulings = rulingCount(id); // 막힌 뒤에 나온 판결만 이 차단을 처리한 판결이다
   writeFileSync(statePath, JSON.stringify(state, null, 1) + '\n');
 
   const progressPath = root + 'harness/progress.md';
@@ -41,8 +54,7 @@ try {
   if (result === 'pass') {
     git('config', '--local', 'user.name', '<가림:사용자>');
     git('config', '--local', 'user.email', '<가림:이메일>');
-    const specs = s.paths.map((p) => (p.includes('*') ? `:(glob)${p}` : p));
-    const files = new Set(git('ls-files', '-m', '-o', '-d', '--exclude-standard', '--', ...specs).split('\n').filter(Boolean));
+    const files = new Set(changed);
     if (unverified) files.add('docs/UNVERIFIED.md');
     for (const f of ['harness/state.json', 'harness/progress.md', 'harness/metrics.jsonl', 'harness/lessons.md', 'harness/backlog.json', 'harness/live-budget.json', 'docs/RULINGS.md', 'docs/NEEDS_USER.md']) {
       if (existsSync(root + f)) files.add(f);

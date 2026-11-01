@@ -2,9 +2,10 @@
 // 슬라이스 카드 출력. 참조된 문서 구간만 발췌한다.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { LANE_DIRS, SECURITY } from './scope.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const DOCS = { ARCH: 'docs/ARCHITECTURE.md', SCREENS: 'docs/spec/SCREENS.md', PRODUCT: 'docs/spec/PRODUCT.md', DECISIONS: 'docs/DECISIONS.md' };
+const DOCS = { ARCH: 'docs/ARCHITECTURE.md', SCREENS: 'docs/spec/SCREENS.md', PRODUCT: 'docs/spec/PRODUCT.md', DECISIONS: 'docs/DECISIONS.md', THREAT: 'docs/THREAT_MODEL.md' };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function excerpt(ref) {
@@ -53,9 +54,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`# ${s.id} ${s.title}
 milestone ${s.milestone} · lane ${s.lane} · risk: ${s.risk} · deps: ${s.deps.join(', ') || '없음'}
 verify: ${s.verify}
-paths (이 밖은 수정 금지):
+paths (주 작업 범위):
 ${s.paths.map((p) => `- ${p}`).join('\n')}
-
+수정 허용: 위 paths와 레인 패키지(${LANE_DIRS[s.lane].join(', ')}). 그 밖은 수정 금지, 꼭 필요하면 blocked.
+${s.risk === 'high' ? '' : `보안 경계는 paths에 없으면 수정 금지(done이 거부): ${SECURITY.join(', ')}\n`}
 ## 완료 조건 (문서와 어긋나면 이쪽이 우선)
 ${s.acceptance.map((a) => `- ${a}`).join('\n')}
 `);

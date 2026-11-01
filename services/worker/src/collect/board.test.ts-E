@@ -1,0 +1,117 @@
+import listHtml from '../../tests/fixtures/boards/notice-list.html?raw';
+import { describe, expect, it } from 'vitest';
+import {
+  collectBoard,
+  hashBody,
+  parseBoardList,
+  robotsAllows,
+  USER_AGENT,
+  type Fetcher,
+} from './board';
+
+const base = 'https://dept.example.test/notice/list';
+const source = { id: 's1', enabled: true, listUrl: base };
+
+function fakeFetch(pages: Record<string, string>, calls: { url: string; ua?: string }[] = []) {
+  const f: Fetcher = async (url, init) => {
+    calls.push({ url, ua: init.headers['user-agent'] });
+    const body = pages[new URL(url).pathname + new URL(url).search];
+    return {
+      ok: body !== undefined,
+      status: body === undefined ? 404 : 200,
+      text: async () => body ?? '',
+    };
+  };
+  return f;
+}
+const pages = (over: Record<string, string> = {}) => ({
+  '/notice/list': listHtml,
+  '/notice/9001?idx=9001': 'a',
+  '/notice/9002?idx=9002': 'b',
+  '/notice/1003?idx=1003': 'c',
+  '/notice/1002?idx=1002': 'd',
+  '/notice/1001?idx=1001': 'e',
+  ...over,
+});
+
+describe('parseBoardList', () => {
+  it('고정글 포함 첫 페이지 전체 idx를 읽는다', () => {
+    const list = parseBoardList(listHtml, base);
+    expect(list.map((e) => e.idx)).toEqual(['9001', '9002', '1003', '1002', '1001']);
+    expect(list.filter((e) => e.pinned)).toHaveLength(2);
+  });
+});
+
+describe('collectBoard', () => {
+  it('처음에는 전부 새 글, 다시 돌리면 변화 없음', async () => {
+    const f = fakeFetch(pages());
+    const r1 = await collectBoard(source, {}, f);
+    expect(r1.added).toHaveLength(5);
+    const r2 = await collectBoard(source, r1.seen, f);
+    expect(r2.added).toHaveLength(0);
+    expect(r2.changed).toHaveLength(0);
+  });
+
+  it('상단 고정글이 날짜순이 아니어도 목록에 없던 idx만 새 글로 본다', async () => {
+    const f = fakeFetch(pages());
+    const seen = {
+      '9001': hashBody('a'),
+      '9002': hashBody('b'),
+      '1002': hashBody('d'),
+      '1001': hashBody('e'),
+    };
+    const r = await collectBoard(source, seen, f);
+    expect(r.added.map((d) => d.idx)).toEqual(['1003']);
+  });
+
+  it('본문 해시가 바뀌면 수정으로 감지한다', async () => {
+    const f1 = fakeFetch(pages());
+    const r1 = await collectBoard(source, {}, f1);
+    const r2 = await collectBoard(
+      source,
+      r1.seen,
+      fakeFetch(pages({ '/notice/1003?idx=1003': 'c2' })),
+    );
+    expect(r2.changed.map((d) => d.idx)).toEqual(['1003']);
+    expect(r2.added).toHaveLength(0);
+  });
+
+  it('LabreBot UA를 쓴다', async () => {
+    const calls: { url: string; ua?: string }[] = [];
+    await collectBoard(source, {}, fakeFetch(pages(), calls));
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls.every((c) => c.ua === USER_AGENT && c.ua.startsWith('LabreBot'))).toBe(true);
+  });
+
+  it('enabled=false는 요청 없이 건너뛴다', async () => {
+    const calls: { url: string }[] = [];
+    const r = await collectBoard({ ...source, enabled: false }, {}, fakeFetch(pages(), calls));
+    expect(r.skipped).toBe('disabled');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('robots.txt가 막으면 목록을 가져오지 않는다', async () => {
+    const calls: { url: string }[] = [];
+    const f = fakeFetch(pages({ '/robots.txt': 'User-agent: *\nDisallow: /notice/' }), calls);
+    const r = await collectBoard(source, {}, f);
+    expect(r.skipped).toBe('robots');
+    expect(calls.map((c) => c.url)).toEqual(['https://dept.example.test/robots.txt']);
+  });
+
+  it('robots.txt가 일부 글만 막으면 그 글은 건너뛴다', async () => {
+    const f = fakeFetch(pages({ '/robots.txt': 'User-agent: *\nDisallow: /notice/1003' }));
+    const r = await collectBoard(source, {}, f);
+    expect(r.added.map((d) => d.idx)).not.toContain('1003');
+    expect(r.added).toHaveLength(4);
+  });
+});
+
+describe('robotsAllows', () => {
+  it('LabreBot 그룹이 *보다 우선, 더 긴 Allow가 이긴다', () => {
+    const txt = 'User-agent: *\nDisallow: /\n\nUser-agent: LabreBot\nDisallow: /a\nAllow: /a/b';
+    expect(robotsAllows(txt, USER_AGENT, '/x')).toBe(true);
+    expect(robotsAllows(txt, USER_AGENT, '/a/c')).toBe(false);
+    expect(robotsAllows(txt, USER_AGENT, '/a/b/c')).toBe(true);
+    expect(robotsAllows(txt, 'Other/1', '/x')).toBe(false);
+  });
+});

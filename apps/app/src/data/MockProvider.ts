@@ -1,0 +1,162 @@
+import { weekStart } from '../../../../packages/shared/src/date/seoul';
+import type {
+  Clock,
+  DataProvider,
+  DeadlineItem,
+  OralDecision,
+  OralNotice,
+  Profile,
+  ReportReason,
+  WeekView,
+} from './types';
+
+const SEED: DeadlineItem[] = [
+  {
+    id: 'dl-circuit-w1',
+    title: '회로이론 1주차 강의 영상',
+    course: '회로이론',
+    ymd: '2026-03-05',
+    time: '23:59',
+    source: 'LMS',
+    tag: 'D-1',
+    todo: '강의 영상 끝까지 시청 (52분) · 출결 반영',
+    why: '회로이론 수강 중 · HY-ON 수강 목록 기준',
+    originalUrl: 'https://lms.example.com/circuit/w1',
+    confidence: 0.97,
+    quote: '1주차 강의 영상은 3월 5일(목) 23:59까지 시청해야 출석으로 인정됩니다.',
+    sourceLine: 'HY-ON · 회로이론 강의 캘린더 · 2/28 게시',
+    target: '회로이론 수강생 전체',
+    confidenceNote: 'LMS 일정에서 바로 가져왔어요.',
+  },
+  {
+    id: 'dl-course-change',
+    title: '수강정정 마감',
+    ymd: '2026-03-06',
+    time: '17:00',
+    source: '학사',
+    tag: '일반',
+    todo: '수강신청 사이트에서 정정',
+    why: '본교 학사 공지 · 전체 학생 대상',
+    originalUrl: 'https://academic.example.com/notice/1',
+    confidence: 0.95,
+  },
+  {
+    id: 'dl-em-hw1',
+    title: '전자기학 과제 1',
+    course: '전자기학',
+    ymd: '2026-03-06',
+    time: '23:59',
+    source: 'LMS',
+    tag: '일반',
+    todo: '파일 제출',
+    why: '전자기학 수강 중 · HY-ON 수강 목록 기준',
+    originalUrl: 'https://lms.example.com/em/hw1',
+    confidence: 0.97,
+  },
+  {
+    id: 'dl-phys-lab',
+    title: '일반물리학및실험2 1주차 실험',
+    course: '일반물리학및실험2',
+    ymd: '2026-03-10',
+    time: '10:30',
+    source: '학과',
+    tag: '변경',
+    todo: '실험실에서 진행',
+    why: '일반물리학및실험2 수강 중',
+    originalUrl: 'https://dept.example.com/notice/2',
+    confidence: 0.9,
+    previous: '2026-03-03',
+  },
+  {
+    id: 'dl-scholarship',
+    title: '교내장학 신청',
+    ymd: '2026-03-09',
+    time: '17:00',
+    source: '공과대학',
+    tag: '확인 필요',
+    todo: '장학 신청서 제출 (학과 사무실 온라인 접수)',
+    why: '융합전자공학부 재학생 대상 공지',
+    quote: '신청 대상: 재학생 (단, 성적우수장학은 3학년 이상)',
+    quoteMark: '(단, 성적우수장학은 3학년 이상)',
+    sourceLine: '학과 공지 원문',
+    target: '재학생 · 성적우수장학은 3학년 이상일 수 있음',
+    confidenceNote: '대상 조건이 두 가지로 적혀 있어요.',
+    originalUrl: 'https://eng.example.com/notice/3',
+    confidence: 0.48,
+  },
+];
+
+const ORAL_SEED: OralNotice[] = [
+  {
+    id: 'oral-quiz',
+    course: '회로이론',
+    title: '회로이론 퀴즈',
+    previousYmd: '2026-03-20',
+    newYmd: '2026-03-25',
+    quote: '퀴즈는 20일 말고 25일에 보겠습니다.',
+    confidence: 0.91,
+  },
+];
+
+export class MockProvider implements DataProvider {
+  private deadlines = SEED.map((d) => ({ ...d }));
+  private oral = ORAL_SEED.map((o) => ({ ...o }));
+
+  constructor(private readonly clock: Clock) {}
+
+  async getProfile(): Promise<Profile> {
+    return { name: '김한양', department: '융합전자공학부', grade: 1 };
+  }
+
+  async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {
+    const inWeek = this.deadlines.filter(
+      (d) => !d.reported && weekStart(new Date(`${d.ymd}T12:00:00+09:00`)) === start,
+    );
+    const sorted = [...inWeek].sort((a, b) =>
+      `${a.ymd}${a.time}`.localeCompare(`${b.ymd}${b.time}`),
+    );
+    return {
+      start,
+      deadlines: sorted.filter((d) => d.tag !== '변경' && d.tag !== '확인 필요'),
+      changes: sorted.filter((d) => d.tag === '변경'),
+      needsCheck: sorted.filter((d) => d.tag === '확인 필요'),
+    };
+  }
+
+  async getDeadline(id: string): Promise<DeadlineItem | null> {
+    const d = this.deadlines.find((x) => x.id === id);
+    return d ? { ...d } : null;
+  }
+
+  async reportNotApplicable(id: string, reason: ReportReason): Promise<void> {
+    this.mustFind(id).reported = reason;
+  }
+
+  async undoReport(id: string): Promise<void> {
+    delete this.mustFind(id).reported;
+  }
+
+  async getOralNotices(): Promise<OralNotice[]> {
+    return this.oral.map((o) => ({ ...o }));
+  }
+
+  async decideOralNotice(id: string, decision: OralDecision): Promise<void> {
+    this.mustFindOral(id).decision = decision;
+  }
+
+  async undoOralDecision(id: string): Promise<void> {
+    delete this.mustFindOral(id).decision;
+  }
+
+  private mustFind(id: string): DeadlineItem {
+    const d = this.deadlines.find((x) => x.id === id);
+    if (!d) throw new Error(`없는 마감: ${id}`);
+    return d;
+  }
+
+  private mustFindOral(id: string): OralNotice {
+    const o = this.oral.find((x) => x.id === id);
+    if (!o) throw new Error(`없는 구두 공지: ${id}`);
+    return o;
+  }
+}

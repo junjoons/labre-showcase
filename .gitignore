@@ -20,3 +20,7 @@ android/
 .next/
 harness/.lock
 harness/.logs/
+*.tsbuildinfo
+next-env.d.ts
+harness/.usage-*
+harness/.logs

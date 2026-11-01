@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import type { DeadlineItem } from '../../data';
+import { ctaLabel, reasonOptions, splitMark, whenLabel } from './detailModel';
+
+const now = new Date('2026-03-04T11:12:00+09:00');
+const item = { ymd: '2026-03-05', time: '23:59', source: 'LMS' } as DeadlineItem;
+
+describe('detailModel', () => {
+  it('내일이면 꼬리표가 붙는다', () => {
+    expect(whenLabel(item, now)).toBe('3월 5일 (목) 23:59 · 내일');
+    expect(whenLabel({ ...item, ymd: '2026-03-09', time: '17:00' }, now)).toBe(
+      '3월 9일 (월) 17:00',
+    );
+  });
+  it('mark 구간을 나눈다', () => {
+    expect(splitMark('가 (나) 다', '(나)')).toEqual(['가 ', '(나)', ' 다']);
+    expect(splitMark('가나', '없음')).toEqual(['가나', '', '']);
+    expect(splitMark('가나')).toEqual(['가나', '', '']);
+  });
+  it('확인 필요면 첫 옵션 문구가 바뀐다', () => {
+    expect(reasonOptions(true)[0]?.label).toBe('대상이 아니에요');
+    expect(reasonOptions(false)[0]?.label).toBe('수강하지 않아요');
+    expect(reasonOptions(false)).toHaveLength(4);
+  });
+  it('CTA는 출처로 갈린다', () => {
+    expect(ctaLabel(item)).toBe('LMS에서 영상 보기');
+    expect(ctaLabel({ ...item, source: '학과' })).toBe('학과 공지에서 확인하기');
+  });
+});

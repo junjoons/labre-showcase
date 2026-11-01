@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 서브에이전트 transcript의 message.usage를 슬라이스별로 합산한다. LLM을 쓰지 않는다.
 // 위치: ~/.claude/projects/<프로젝트>/<세션ID>/subagents/agent-*.jsonl (재귀 탐색)
-// 귀속: 프롬프트 첫 줄의 SLICE:<id>. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
+// 귀속: 첫 사용자 메시지 어디서든(Workflow는 서문이 붙고 들여쓴다) 줄머리의 SLICE:<id>. review:·관리자 등 마커 없는 것은 별도 집계. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -27,8 +27,11 @@ const add = (o, u) => { o.input += u.input_tokens ?? 0; o.cacheRead += u.cache_r
 const zero = () => ({ input: 0, cacheRead: 0, cacheCreate: 0, output: 0 });
 const total = (o) => o.input + o.cacheRead + o.cacheCreate + o.output;
 const effective = (o) => o.input + o.cacheCreate + o.output + Math.round(o.cacheRead * 0.1); // 캐시 읽기는 단가 약 1/10
-const slices = {}, models = {}, big = {};
+const slices = {}, models = {}, big = {}, reviews = { count: 0, effective: 0 };
+// 실행만 센다. cat·sed로 스크립트를 읽은 명령은 빼고, 판정은 출력의 FAIL 줄로 한다.
+const isVerify = (use) => use?.name === 'Bash' && /\bnode\s+(?:\S*\/)?harness\/verify\.mjs/.test(use.input?.command ?? '');
 let unattributed = 0;
+const others = {};
 
 function classify(use) {
   const cmd = use?.input?.command ?? '';
@@ -41,10 +44,11 @@ function classify(use) {
 for (const f of files) {
   const lines = readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
   const first = lines.find((l) => l.type === 'user');
-  const m = textOf(first?.message?.content).split('\n')[0].match(/^\s*SLICE:(\S+)/);
-  if (!m) { unattributed++; continue; }
-  const s = (slices[m[1]] ??= { ...zero(), verifyRuns: 0, models: [] });
-  const usage = new Map(), uses = new Map();
+  const head = textOf(first?.message?.content);
+  const m = head.match(/^\s*SLICE:(\S+)/m);
+  if (!m) { unattributed++; const kind = /^\s*review:/m.test(head) ? 'review' : /harness-manager/.test(head) ? 'manager' : '기타'; others[kind] = (others[kind] ?? 0) + 1; continue; }
+  const s = (slices[m[1]] ??= { ...zero(), verifyRuns: 0, verifyFails: 0, models: [] });
+  const usage = new Map(), uses = new Map(), own = zero();
   for (const l of lines) {
     if (l.timestamp < since) continue;
     if (l.type === 'assistant') {
@@ -52,12 +56,13 @@ for (const f of files) {
       for (const c of Array.isArray(l.message.content) ? l.message.content : []) {
         if (c.type !== 'tool_use') continue;
         uses.set(c.id, c);
-        if (c.name === 'Bash' && /harness\/verify\.mjs/.test(c.input?.command ?? '')) s.verifyRuns++;
+        if (isVerify(c)) s.verifyRuns++;
       }
     } else if (l.type === 'user' && Array.isArray(l.message?.content)) {
       for (const c of l.message.content) {
         if (c.type !== 'tool_result') continue;
-        const size = textOf(c.content).length;
+        const text = textOf(c.content), size = text.length;
+        if (isVerify(uses.get(c.tool_use_id)) && /^FAIL /m.test(text)) s.verifyFails++;
         if (size < 4000) continue;
         const [pattern, sample] = classify(uses.get(c.tool_use_id));
         const b = (big[pattern] ??= { count: 0, chars: 0, sample });
@@ -67,31 +72,34 @@ for (const f of files) {
   }
   for (const msg of usage.values()) {
     add(s, msg.usage);
+    add(own, msg.usage);
     add((models[msg.model] ??= zero()), msg.usage);
     if (!s.models.includes(msg.model)) s.models.push(msg.model);
   }
+  if (/security-reviewer/.test(head) && total(own)) { reviews.count++; reviews.effective += effective(own); }
 }
 
+for (const id of Object.keys(slices)) if (!total(slices[id])) delete slices[id]; // since 이전 활동뿐인 슬라이스는 제외
 const sum = zero();
 for (const k of Object.keys(sum)) sum[k] = Object.values(slices).reduce((a, s) => a + s[k], 0);
 const hit = (o) => { const d = o.input + o.cacheRead + o.cacheCreate; return d ? o.cacheRead / d : 0; };
-const retries = Object.values(slices).reduce((a, s) => a + Math.max(0, s.verifyRuns - 1), 0);
+const retries = Object.values(slices).reduce((a, s) => a + s.verifyFails, 0); // verify 횟수가 아니라 실제 FAIL 수
 const n = Object.keys(slices).length;
-const entry = { round, since, until: new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, sliceCount: n, slices, models, big };
+const entry = { round, since, until: new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, reviews, sliceCount: n, slices, models, big };
 const keep = old.filter((m) => m.round !== round);
 writeFileSync(metricsPath, keep.map((m) => JSON.stringify(m) + '\n').join(''));
 appendFileSync(metricsPath, JSON.stringify(entry) + '\n');
 
 const k = (x) => `${Math.round(x / 1000)}k`;
 const rows = Object.entries(slices).sort((a, b) => effective(b[1]) - effective(a[1]));
-const out = [`라운드 ${round} · ${since} 이후 · transcript ${files.length}개(마커 없음 ${unattributed}) · 슬라이스 ${n}`];
-out.push(`총 ${k(total(sum))} (입력 ${k(sum.input)}, 캐시읽기 ${k(sum.cacheRead)}, 캐시쓰기 ${k(sum.cacheCreate)}, 출력 ${k(sum.output)}) · 실효 ${k(effective(sum))} · 캐시 적중 ${(hit(sum) * 100).toFixed(1)}% · 재시도 ${retries}`);
+const out = [`라운드 ${round} · ${since} 이후 · transcript ${files.length}개(마커 없음 ${unattributed}: ${JSON.stringify(others)}) · 슬라이스 ${n}`];
+out.push(`총 ${k(total(sum))} (입력 ${k(sum.input)}, 캐시읽기 ${k(sum.cacheRead)}, 캐시쓰기 ${k(sum.cacheCreate)}, 출력 ${k(sum.output)}) · 실효 ${k(effective(sum))} · 캐시 적중 ${(hit(sum) * 100).toFixed(1)}% · 재시도 ${retries} · 리뷰 ${reviews.count}건 실효 ${k(reviews.effective)}`);
 if (prior) {
   const per = (m) => (m.sliceCount ? m.effective / m.sliceCount : 0);
   out.push(`직전 대비: 실효 ${k(entry.effective - prior.effective)}, 슬라이스당 실효 ${k(per(prior))}→${k(per(entry))}, 적중 ${(prior.cacheHit * 100).toFixed(1)}%→${(entry.cacheHit * 100).toFixed(1)}%, 재시도 ${prior.retries}→${retries}`);
 }
 out.push('모델별:', ...Object.entries(models).map(([m, o]) => `  ${m}: 총 ${k(total(o))}, 실효 ${k(effective(o))}, 적중 ${(hit(o) * 100).toFixed(1)}%`));
-out.push('낭비 상위 5(실효 기준):', ...rows.slice(0, 5).map(([id, s]) => `  ${id}: 실효 ${k(effective(s))}, verify ${s.verifyRuns}회`));
+out.push('낭비 상위 5(실효 기준):', ...rows.slice(0, 5).map(([id, s]) => `  ${id}: 실효 ${k(effective(s))}, verify ${s.verifyRuns}회(실패 ${s.verifyFails})`));
 out.push('큰 도구 결과 패턴:', ...Object.entries(big).sort((a, b) => b[1].chars - a[1].chars).slice(0, 5).map(([p, b]) => `  ${p}: ${b.count}건, 약 ${k(b.chars / 4)} 토큰 (예: ${b.sample})`));
 out.push('슬라이스별 총 토큰:', ...rows.slice(0, 50 - out.length - 8).map(([id, s]) => `  ${id}: ${k(total(s))}`));
 console.log(out.slice(0, 50).join('\n'));

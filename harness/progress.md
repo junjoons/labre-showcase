@@ -8,3 +8,54 @@
 - M0-08 pass Asia/Seoul 날짜 유틸: Asia/Seoul 날짜 유틸(seoulYmd, dDay, formatDay, weekStart, isQuietHour) + 경계/TZ 테스트
 - M0-09 pass 디자인 토큰: 디자인 토큰 라이트·다크 색상, 타이포, radius, 간격, 그림자를 tokens.ts 상수로 export하고 index에서 노출
 - M0-10 pass 문구 템플릿: N-01~04,N-08 푸시 문구 템플릿(Date 입력, 3행 형식 테스트)
+- M0-11 pass 포트 인터페이스: (보안 관련: 생략)
+- M0-12 pass check:secrets 스크립트: (보안 관련: 생략)
+- M1-01 pass 테마 제공자와 폰트: 테마 제공자·공통 Text·Pretendard 로딩 구현. expo-font는 Metro 자동 링크 해석으로 번들 확인, package.json 수정 없이 타입 선언만 추가, 토큰은 상대 경로 import
+- M1-02 pass 데이터 제공자와 목 데이터: DataProvider 인터페이스, MockProvider(김한양, 3/2 주, Clock 주입), useData 훅, 신고·구두 공지 되돌리기 테스트
+- M2-01 pass 위협 모델 작성: (보안 관련: 생략)
+- M1-03 pass 라우트 골격: (보안 관련: 생략)
+- M1-04 pass 공통 컴포넌트 1: 표시: 표시 컴포넌트 6종(Glass/태그/소스칩/카드/섹션라벨/버튼 3종) 구현, 확인필요 점선, 터치 44
+- M2-02 pass vault-client 키 계층과 복구 코드: (보안 관련: 생략)
+- M1-05 pass 공통 컴포넌트 2: 입력·시트: 입력·시트 컴포넌트 8종, 시트는 스크림 탭으로 안 닫힘, 접근성 라벨 부여
+- M1-06 pass S-01 온보딩 시작: S-01 온보딩 시작: Start.tsx 화면과 index.tsx 라우트, 잠금 문구 DECISIONS 해석 반영, 이미 쓰고 있어요는 홈으로
+- M1-07 pass S-02 LMS 연결: (보안 관련: 생략)
+- M1-08 pass S-03 학과·학년: S-03 학과·학년: 학과 검색 필터(filterDepartments), 학년 세그먼트, 관심 스위치 4종, settings 진입 시 저장 후 back. 필터 단위 테스트는 paths 밖이라 추가하지 않음
+- M2-03 pass vault-client 항목 암호화: (보안 관련: 생략)
+- M1-09 pass S-04 알림 허용: Notify 화면과 notify 라우트 추가, 기존 라우트는 notifications로 연결됨(paths 밖이라 미수정)
+- M1-10 pass S-05 메신저 골격: 메신저 골격(헤더·역순 스크롤·말풍선·칩·컴포저) 구현, 카드는 kind별 렌더 맵, 전송은 버튼 전용으로 IME 안전
+- M1-11 pass S-05 브리핑·D-1 카드: BriefingCard·DeadlineCard 구현(제공자 getWeek 값, 선택 일정 메모 동적, 자세히→/deadline/id). ChatScreen 렌더 맵 연결은 paths 밖이라 미포함
+- M1-12 pass S-05 변경·확인 필요 카드: 변경·확인 필요 카드와 InlineResponse 추가; 해당돼요는 제공자 메서드가 없어 로컬 상태만
+- M2-04 pass vault-client 봉투와 경계 테스트: (보안 관련: 생략)
+- M2-07 pass 주입기 요청 검증과 LocalKms: (보안 관련: 생략)
+- M2-08 pass 주입기 fill 7단계: (보안 관련: 생략)
+- M1-13 pass 칩 질의와 고정 답변: 칩 3종과 F-15 정규식 규칙 answer.ts, 날짜는 데이터에서 생성, 단위 테스트 8개
+- M1-14 pass S-06 이번 주: S-06 이번 주 화면: 구역·행·세그먼트, 선택 탭 불가, D-1·D-2만 dd색
+- M2-09 pass 주입기 실제 어댑터((보안 관련: 생략)): (보안 관련: 생략)
+- M2-10 pass vault-client 세대값과 복구 코드 교체: (보안 관련: 생략)
+- M3-04 pass notify-policy: notify-policy 순수 함수와 경계 테스트 추가
+- M3-01 pass 스키마 마이그레이션: (보안 관련: 생략)
+- M3-02 pass RLS 정책과 테스트: (보안 관련: 생략)
+- M3-03 pass 시드와 게시판 픽스처: 가상 시드(출처·공지 2건)와 게시판·LMS 가상 픽스처 추가, verify 통과
+- M3-05 pass 워커 런타임: 저장소·큐·스케줄러: 인메모리 Store, 학생별 직렬 큐, Clock 주입 스케줄러, 16:00~17:30 분산 배치
+- M3-06 pass 예약·발송: D-1 18:00·월 08:30·변경 즉시 템플릿 발송, 미완료 묶음, deliveries에 발송·열람·억제 기록, 가짜 PushPort 기본
+- M3-07 pass 게시판 수집기: 게시판 수집기: 전체 idx 비교, 해시 수정 감지, robots·LabreBot UA, enabled 건너뜀, 픽스처 테스트
+- M3-08 pass 공지 추출: 공지 추출: FakeLLM 파싱, 근거·학사일정 검증, 학번 마스킹, 확신도 구간
+- M1-15 pass S-06 빈 상태·다음 주 변형: S-06 빈 상태를 WeekEmpty, 다음 주 푸터를 NextWeekFooter로 분리하고 WeekScreen에 연결, verify 통과
+- M5-01 pass 웹 쉘과 운영 상태 페이지: 웹 쉘(토큰 CSS 변수)과 /ops 운영 상태 표(목 데이터) 추가, 인증은 스텁
+- M1-25 pass ChatScreen에 브리핑·D-1·변경·확인 필요 카드 연결: ChatScreen 기본 카드 4종 연결, 칩/입력은 answer()로 답변
+- M5-02 pass S-16 운영자 검수: S-16 검수 3패널·확신도순 큐·AEDJK 단축키·자동 이동·되돌리기, 목 데이터 사용
+- M1-16 pass S-07 월요일 브리핑: S-07 월요일 브리핑 화면과 확인 필요 응답/되돌리기, D-day 중립 톤 구현 (verify 통과)
+- M2-11 pass 주입기 세대 대조: (보안 관련: 생략)
+- M3-10 pass live 러너와 예산 가드: live 러너(run.mjs)와 예산 순수 모듈(예약·정산·단가, 테스트 22개), package.json live 스크립트 5개
+- M5-03 pass S-17 학생회 공지: 학생회 공지 폼·미리보기·보낸 공지 표, D-1은 UTC 달력 계산
+- M1-17 pass S-08 상세와 신고 시트: S-08 상세와 O-01 신고 시트 구현, 모델 테스트 포함
+- M1-18 pass S-11 설정 본문: S-11 설정 본문과 O-02·O-03 시트, 모델 테스트. 설정 값은 화면 로컬 상태(영속 없음)
+- M1-19 pass S-11 시트와 S-12 무료·Plus: S-11 시트를 sheets/로 분리(O-02·O-03), S-12 무료·Plus 비교표와 O-04, plan 플래그 컨텍스트 추가, 모델 테스트
+- M1-20 pass S-09·S-10 녹음, S-13 시험 범위(목): S-09/S-10 녹음 상태와 S-13 시험 범위 및 O-05 복사 구현, 모델 테스트와 타입체크 통과
+- M2-12 pass 주입기 저장소 어댑터와 Lambda export: (보안 관련: 생략)
+- M1-21 pass S-14 패드 보드: 패드 보드: 폭 900 이상이면 사이드바·주간 보드·대화 패널, 수업 모드 카드와 선택 상세
+- M1-22 pass 라이브 뷰와 금고 화면(목): (보안 관련: 생략)
+- M1-23 pass 작업 카드: 진행·승인·넘겨받기·결과: 작업·승인·넘겨받기·결과 카드와 모델 테스트
+- M3-09 pass 검수 상태와 대상 판단: 검수 큐·승인 시 user_items 생성·대상 판단·[변경]·신고 재확인 큐 구현
+- M4-01 pass policy.ts 행동 등급: (보안 관련: 생략)
+- M1-24 pass 푸시 딥링크와 M1 번들 점검: (보안 관련: 생략)

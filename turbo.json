@@ -1,5 +1,15 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.base.json",
+    "pnpm-lock.yaml",
+    "packages/*/src/**",
+    "services/*/src/**",
+    "services/*/tests/**",
+    "supabase/migrations/**",
+    "supabase/tests/**",
+    "supabase/seed.sql"
+  ],
   "tasks": {
     "typecheck": { "outputs": [] },
     "test": { "outputs": [] },

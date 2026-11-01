@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import {
+  nextAllowedTime,
+  planNotifications,
+  WEEKLY_PUSH_BUDGET,
+  type NotifyCandidate,
+} from './notify-policy';
+
+const kst = (s: string) => new Date(`${s}+09:00`);
+const cand = (
+  id: string,
+  kind: NotifyCandidate['kind'],
+  dueYmd: string,
+  sendAt: string,
+): NotifyCandidate => ({ id, kind, dueYmd, sendAt: kst(sendAt) });
+
+describe('nextAllowedTime', () => {
+  it('허용 시간대는 그대로', () => {
+    expect(nextAllowedTime(kst('2026-03-04T08:00:00')).getTime()).toBe(
+      kst('2026-03-04T08:00:00').getTime(),
+    );
+    expect(nextAllowedTime(kst('2026-03-04T20:59:00')).getTime()).toBe(
+      kst('2026-03-04T20:59:00').getTime(),
+    );
+  });
+  it('21시 이후는 다음 날 08:00', () => {
+    expect(nextAllowedTime(kst('2026-03-04T21:00:00'))).toEqual(kst('2026-03-05T08:00:00'));
+    expect(nextAllowedTime(kst('2026-03-04T23:59:00'))).toEqual(kst('2026-03-05T08:00:00'));
+  });
+  it('0~8시 이전은 같은 날 08:00', () => {
+    expect(nextAllowedTime(kst('2026-03-05T00:00:00'))).toEqual(kst('2026-03-05T08:00:00'));
+    expect(nextAllowedTime(kst('2026-03-05T07:59:00'))).toEqual(kst('2026-03-05T08:00:00'));
+  });
+});
+
+describe('planNotifications', () => {
+  it('P3는 푸시 없이 브리핑', () => {
+    const r = planNotifications([cand('a', 'p3', '2026-03-05', '2026-03-04T18:00:00')]);
+    expect(r.push).toEqual([]);
+    expect(r.briefing).toEqual(['a']);
+  });
+
+  it('같은 날 마감 p2는 한 건으로 묶음', () => {
+    const r = planNotifications([
+      cand('a', 'p2', '2026-03-05', '2026-03-04T18:00:00'),
+      cand('b', 'p2', '2026-03-05', '2026-03-04T18:00:00'),
+    ]);
+    expect(r.push).toHaveLength(1);
+    expect(r.push[0]?.ids).toEqual(['a', 'b']);
+  });
+
+  it('d1·변경은 하루 한 슬롯으로 묶임', () => {
+    const r = planNotifications([
+      cand('a', 'd1', '2026-03-05', '2026-03-04T18:00:00'),
+      cand('b', 'change', '2026-03-10', '2026-03-04T10:00:00'),
+      cand('c', 'd1', '2026-03-06', '2026-03-04T18:00:00'),
+    ]);
+    expect(r.push).toHaveLength(1);
+    expect(r.push[0]?.ids.sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('야간 변경은 다음 날 아침 슬롯으로 밀려 그날 d1과 묶임', () => {
+    const r = planNotifications([
+      cand('a', 'change', '2026-03-10', '2026-03-04T22:00:00'),
+      cand('b', 'd1', '2026-03-06', '2026-03-05T08:00:00'),
+    ]);
+    expect(r.push).toHaveLength(1);
+    expect(r.push[0]?.sendAt).toEqual(kst('2026-03-05T08:00:00'));
+  });
+
+  it('주 5건 예산: 초과 p2는 브리핑, d1은 예산에 막히지 않음', () => {
+    // 2026-03-02(월)~03-08(일)
+    const p2 = Array.from({ length: 6 }, (_, i) =>
+      cand(`p${i}`, 'p2', `2026-03-0${i + 3}`, `2026-03-0${i + 2}T12:00:00`),
+    );
+    const d1 = cand('d', 'd1', '2026-03-08', '2026-03-07T18:00:00');
+    const r = planNotifications([...p2, d1]);
+    expect(WEEKLY_PUSH_BUDGET).toBe(5);
+    expect(r.push.flatMap((p) => p.ids).sort()).toEqual(['d', 'p0', 'p1', 'p2', 'p3', 'p4']);
+    expect(r.briefing).toEqual(['p5']);
+  });
+
+  it('이미 보낸 건수를 예산에서 뺌, 다음 주는 새 예산', () => {
+    const sent = [
+      kst('2026-03-02T12:00:00'),
+      kst('2026-03-03T12:00:00'),
+      kst('2026-03-04T12:00:00'),
+      kst('2026-03-05T12:00:00'),
+    ];
+    const r = planNotifications(
+      [
+        cand('a', 'p2', '2026-03-06', '2026-03-05T13:00:00'),
+        cand('b', 'p2', '2026-03-07', '2026-03-06T13:00:00'),
+        cand('c', 'p2', '2026-03-10', '2026-03-09T13:00:00'),
+      ],
+      sent,
+    );
+    expect(r.push.flatMap((p) => p.ids)).toEqual(['a', 'c']);
+    expect(r.briefing).toEqual(['b']);
+  });
+
+  it('입력을 바꾸지 않음', () => {
+    const input = [cand('a', 'p2', '2026-03-05', '2026-03-04T22:00:00')];
+    const copy = structuredClone(input);
+    planNotifications(input);
+    expect(input).toEqual(copy);
+  });
+});

@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 // 관리자 호출 모드를 정한다. 사건이 있으면 심리 모드(opus/high), 없으면 평시 모드(sonnet/low).
 import { existsSync, readFileSync } from 'node:fs';
+import { rulingCount } from './scope.mjs';
 const url = (p) => new URL(p, import.meta.url);
 const read = (u, d) => (existsSync(u) ? readFileSync(u, 'utf8') : d);
 const backlog = JSON.parse(readFileSync(url('backlog.json'), 'utf8'));
 const state = JSON.parse(read(url('state.json'), '{}'));
-const rulings = read(url('../docs/RULINGS.md'), '');
 const last = read(url('metrics.jsonl'), '').split('\n').filter(Boolean).at(-1);
 const metrics = last ? JSON.parse(last) : null;
 
 const cases = [];
 for (const [id, s] of Object.entries(state)) {
-  if (s.status === 'blocked' && !rulings.includes(`[${id}`)) cases.push({ type: 'blocked', id, note: s.note });
+  // 막힐 때 세어 둔 판결 수(done.mjs)보다 늘지 않았으면 이 차단을 다룬 판결이 없다. 판결 뒤 재발도 사건이다.
+  if (s.status === 'blocked' && rulingCount(id) <= (s.rulings ?? 0)) cases.push({ type: s.rulings ? 'blocked-after-ruling' : 'blocked', id, note: s.note });
 }
 for (const [id, s] of Object.entries(metrics?.slices ?? {})) {
-  if (s.verifyRuns >= 3 && state[id]?.status !== 'blocked') cases.push({ type: 'repeated-failure', id, note: `verify ${s.verifyRuns}회` });
+  // 첫 실패 뒤 고치고 통과하는 것은 정상이다. 빌더 재시도 한도(2회)를 다 쓸 만큼 실패해야 사건이다.
+  if ((s.verifyFails ?? 0) >= 3 && state[id]?.status !== 'blocked') cases.push({ type: 'repeated-failure', id, note: `verify 실패 ${s.verifyFails}회` });
 }
 // 남은 슬라이스가 있는데 막힌 조상 때문에 아무것도 못 하는 레인
 const open = backlog.filter((s) => !state[s.id] || state[s.id].status === 'blocked');

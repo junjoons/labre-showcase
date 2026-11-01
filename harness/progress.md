@@ -1,0 +1,10 @@
+- M0-01 pass 모노레포 스캐폴드: 루트 설정과 shared 골격, typecheck·test 통과
+- M0-02 pass Expo 앱 스캐폴드와 네이티브 의존성 일괄 설치: Expo SDK 58 앱 스캐폴드와 P0 네이티브 의존성 설치, hoisted 링커, bundle 통과
+- M0-03 pass 워커·주입기·evals 스캐폴드: (보안 관련: 생략)
+- M0-04 pass vault-client 패키지 스캐폴드: (보안 관련: 생략)
+- M0-05 pass DB 패키지와 PGlite 테스트 하니스: (보안 관련: 생략)
+- M0-07 pass shared zod 스키마: shared zod 스키마 9종과 분류/소스 enum, 거부 테스트 추가
+- M0-06 pass Next.js 웹 스캐폴드: Next 16 App Router 웹 스캐폴드, shared transpile, next build 통과
+- M0-08 pass Asia/Seoul 날짜 유틸: Asia/Seoul 날짜 유틸(seoulYmd, dDay, formatDay, weekStart, isQuietHour) + 경계/TZ 테스트
+- M0-09 pass 디자인 토큰: 디자인 토큰 라이트·다크 색상, 타이포, radius, 간격, 그림자를 tokens.ts 상수로 export하고 index에서 노출
+- M0-10 pass 문구 템플릿: N-01~04,N-08 푸시 문구 템플릿(Date 입력, 3행 형식 테스트)

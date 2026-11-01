@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Labre",
+    "slug": "labre",
+    "scheme": "labre",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "app.labre.app", "supportsTablet": false },
+    "plugins": ["expo-router", "expo-dev-client"]
+  }
+}

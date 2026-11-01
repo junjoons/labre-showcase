@@ -1,0 +1,52 @@
+{
+ "M0-01": {
+  "status": "pass",
+  "note": "루트 설정과 shared 골격, typecheck·test 통과",
+  "at": "2026-11-01T19:03:37.831Z"
+ },
+ "M0-02": {
+  "status": "pass",
+  "note": "Expo SDK 58 앱 스캐폴드와 P0 네이티브 의존성 설치, hoisted 링커, bundle 통과",
+  "at": "2026-11-01T19:09:29.653Z"
+ },
+ "M0-03": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T19:10:20.716Z"
+ },
+ "M0-04": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T19:11:12.232Z"
+ },
+ "M0-05": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T19:12:09.438Z"
+ },
+ "M0-07": {
+  "status": "pass",
+  "note": "shared zod 스키마 9종과 분류/소스 enum, 거부 테스트 추가",
+  "at": "2026-11-01T19:12:14.486Z"
+ },
+ "M0-06": {
+  "status": "pass",
+  "note": "Next 16 App Router 웹 스캐폴드, shared transpile, next build 통과",
+  "at": "2026-11-01T19:13:04.683Z"
+ },
+ "M0-08": {
+  "status": "pass",
+  "note": "Asia/Seoul 날짜 유틸(seoulYmd, dDay, formatDay, weekStart, isQuietHour) + 경계/TZ 테스트",
+  "at": "2026-11-01T19:13:13.720Z"
+ },
+ "M0-09": {
+  "status": "pass",
+  "note": "디자인 토큰 라이트·다크 색상, 타이포, radius, 간격, 그림자를 tokens.ts 상수로 export하고 index에서 노출",
+  "at": "2026-11-01T19:13:42.841Z"
+ },
+ "M0-10": {
+  "status": "pass",
+  "note": "N-01~04,N-08 푸시 문구 템플릿(Date 입력, 3행 형식 테스트)",
+  "at": "2026-11-01T19:14:44.678Z"
+ }
+}

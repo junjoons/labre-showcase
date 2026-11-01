@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./**/.env.production*)",
+      "Bash(supabase db push:*)",
+      "Bash(eas submit:*)",
+      "Bash(aws kms:*)",
+      "Bash(fly deploy:*)"
+    ]
+  }
+}

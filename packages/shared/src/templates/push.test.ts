@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { changedPush, d1Push, pushLines, requiredPush, uncertainPush, weeklyPush } from './push';
+
+const now = new Date('2026-03-04T09:00:00Z'); // 서울 3/4 18:00
+const at = (s: string) => new Date(`${s}+09:00`);
+
+describe('push templates', () => {
+  it('N-01 3행 형식이 예시와 같다', () => {
+    const t = d1Push({
+      course: '회로이론',
+      item: '1주차 강의 영상',
+      due: at('2026-03-05T23:59:00'),
+      now,
+    });
+    expect(pushLines(t)).toBe(
+      '[D-1] 회로이론 1주차 강의 영상\n내일(목) 23:59까지 시청 · 출결 반영\nLMS에서 보기 ›',
+    );
+  });
+  it('N-02', () => {
+    const t = weeklyPush({
+      items: [
+        { label: '회로이론 1주차 영상', due: at('2026-03-05T23:59:00') },
+        { label: '전자기학 과제', due: at('2026-03-06T23:59:00') },
+        { label: '수강정정', due: at('2026-03-06T23:59:00') },
+      ],
+    });
+    expect(t.title).toBe('이번 주 마감 3건 (월요일 브리핑)');
+    expect(t.body).toBe('회로이론 1주차 영상 3/5 · 전자기학 과제 3/6 · 수강정정 3/6');
+  });
+  it('N-03', () => {
+    const t = changedPush({
+      course: '회로이론',
+      item: '퀴즈',
+      newDue: at('2026-03-25T12:00:00'),
+      oldDue: at('2026-03-20T12:00:00'),
+      source: '교수님 수업 중 공지',
+      noticedAt: at('2026-03-04T10:00:00'),
+      now,
+    });
+    expect(pushLines(t)).toBe(
+      '[변경] 회로이론 퀴즈 → 3/25(수)\n교수님 수업 중 공지 (3/4) · 기존 3/20(금)\n원문 보기 ›',
+    );
+  });
+  it('N-04', () => {
+    const t = uncertainPush({
+      title: '교내장학 신청',
+      reason: '대상이 3학년 이상일 수 있음',
+      due: at('2026-03-09T17:00:00'),
+      now,
+    });
+    expect(pushLines(t)).toBe(
+      '[확인 필요] 교내장학 신청\n대상이 3학년 이상일 수 있음 · 3/9(월) 17:00까지\n해당 안 됨 신고 ›',
+    );
+  });
+  it('N-08', () => {
+    const t = requiredPush({
+      title: '학생회 MT 참가 신청',
+      due: at('2026-03-05T23:59:00'),
+      audience: '융합전자 1학년',
+      now,
+    });
+    expect(pushLines(t)).toBe(
+      '[D-1] 학생회 MT 참가 신청\n3/5(목) 23:59까지 · 융합전자 1학년\n신청 링크 ›',
+    );
+  });
+});

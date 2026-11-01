@@ -1,0 +1,16 @@
+{
+  "name": "@labre/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.14",
+    "@types/node": "^26",
+    "typescript": "^5.9",
+    "vitest": "^5"
+  }
+}

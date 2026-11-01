@@ -1,0 +1,23 @@
+{
+  "name": "labre",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "dev:app": "pnpm --filter @labre/app start",
+    "dev:web": "pnpm --filter @labre/web dev",
+    "dev:worker": "pnpm --filter @labre/worker dev",
+    "eval:extract": "pnpm --filter @labre/evals eval:extract",
+    "eval:tasks": "pnpm --filter @labre/evals eval:tasks",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  },
+  "devDependencies": {
+    "prettier": "^3",
+    "turbo": "^2",
+    "typescript": "^5.9"
+  }
+}

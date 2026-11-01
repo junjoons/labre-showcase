@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// 상태·진행 기록을 갱신하고 pass면 슬라이스 범위 파일만 커밋한다. 레인 동시 실행을 lock으로 직렬화한다.
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const [id, result, note, flag, unverified] = process.argv.slice(2);
+const s = JSON.parse(readFileSync(root + 'harness/backlog.json', 'utf8')).find((x) => x.id === id);
+if (!s || !['pass', 'blocked'].includes(result) || !note || (flag && (flag !== '--unverified' || !unverified))) {
+  console.error('사용법: done.mjs <id> <pass|blocked> "<메모>" [--unverified "<내용>"]');
+  process.exit(2);
+}
+
+const lock = root + 'harness/.lock';
+const STALE_MS = 120_000;
+function acquire() {
+  for (let i = 0; i < 1200; i++) {
+    try { return mkdirSync(lock); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    try { if (Date.now() - statSync(lock).mtimeMs > STALE_MS) rmdirSync(lock); } catch {}
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  throw new Error('lock 대기 시간 초과');
+}
+
+const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+acquire();
+try {
+  const statePath = root + 'harness/state.json';
+  const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+  const oneLine = note.replace(/\s+/g, ' ').trim();
+  state[id] = { status: result, note: oneLine, at: new Date().toISOString() };
+  writeFileSync(statePath, JSON.stringify(state, null, 1) + '\n');
+
+  const progressPath = root + 'harness/progress.md';
+  const line = `- ${id} ${result} ${s.title}: ${oneLine}`;
+  const old = existsSync(progressPath) ? readFileSync(progressPath, 'utf8').split('\n').filter((l) => l && !l.startsWith(`- ${id} `)) : [];
+  writeFileSync(progressPath, [...old, line].join('\n') + '\n');
+  if (unverified) appendFileSync(root + 'docs/UNVERIFIED.md', `- [${id}] ${unverified.replace(/\s+/g, ' ').trim()}\n`);
+
+  if (result === 'pass') {
+    git('config', '--local', 'user.name', '<가림:사용자>');
+    git('config', '--local', 'user.email', '<가림:이메일>');
+    const specs = s.paths.map((p) => (p.includes('*') ? `:(glob)${p}` : p));
+    const files = new Set(git('ls-files', '-m', '-o', '-d', '--exclude-standard', '--', ...specs).split('\n').filter(Boolean));
+    if (unverified) files.add('docs/UNVERIFIED.md');
+    for (const f of ['harness/state.json', 'harness/progress.md', 'harness/metrics.jsonl', 'harness/lessons.md', 'harness/backlog.json', 'harness/live-budget.json', 'docs/RULINGS.md', 'docs/NEEDS_USER.md']) {
+      if (existsSync(root + f)) files.add(f);
+    }
+    const list = [...files];
+    git('add', '-A', '--', ...list);
+    git('commit', '--only', '-m', `${id}: ${s.title}\n\n${oneLine}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: [아티팩트 주소 가림]`, '--', ...list);
+    console.log(`${id} pass: ${git('rev-parse', '--short', 'HEAD').trim()} (${list.length}개 파일)`);
+  } else {
+    console.log(`${id} blocked`);
+  }
+} finally {
+  rmdirSync(lock);
+}

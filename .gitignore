@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# expo / build output
+.expo/
+dist/
+ios/
+android/
+
+# env (keep the template)
+.env*
+!.env.example
+
+# logs / OS
+*.log
+.DS_Store
+
+# tooling
+.turbo/
+.next/
+harness/.lock
+harness/.logs/

@@ -8,6 +8,7 @@ import {
   readDataConfig,
   type DataEnv,
 } from '../data';
+import { readQaSession } from '../data/qaSession';
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingContext';
 import { PlanProvider } from '../features/plan/PlanContext';
 import { usePushLinks } from '../features/push/usePushLinks';
@@ -23,8 +24,15 @@ const dataConfig = readDataConfig({
 });
 // 목 데이터(3/2 주 샘플)의 기준일. 목 모드의 모든 화면이 이 시각을 쓴다.
 const MOCK_NOW = new Date('2026-03-04T11:12:00+09:00');
-const provider =
-  dataConfig.kind === 'supabase'
+// QA 빌드만 launch arg로 가상 학생의 세션을 받는다(일반 빌드는 EXPO_PUBLIC_QA 치환으로 제거된다).
+const qaSession = process.env.EXPO_PUBLIC_QA === '1' ? readQaSession((k) => Settings.get(k)) : null;
+const provider = qaSession
+  ? new SupabaseProvider({
+      url: qaSession.url,
+      anonKey: qaSession.anonKey,
+      getToken: async () => qaSession.token,
+    })
+  : dataConfig.kind === 'supabase'
     ? new SupabaseProvider({ ...dataConfig, getToken: async () => null })
     : new MockProvider({ now: () => MOCK_NOW });
 

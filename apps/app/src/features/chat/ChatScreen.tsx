@@ -1,10 +1,11 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Settings, View } from 'react-native';
 import { GlassButton } from '../../components/display';
 import { Text, useTheme } from '../../theme';
-import { SupabaseProvider, useData } from '../../data';
+import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
+import { SecretBlockedError, SupabaseProvider, useData } from '../../data';
 import type { ChatFile } from '../../data/supabase/chatTypes';
 import { buildLive, toApprovalScope, type LiveItem } from './liveModel';
 import { useLiveChat } from './useLiveChat';
@@ -14,7 +15,9 @@ import { BriefingCard } from './cards/BriefingCard';
 import { ChangeCard } from './cards/ChangeCard';
 import { CheckCard } from './cards/CheckCard';
 import { DeadlineCard } from './cards/DeadlineCard';
+import { EasyAuthCard } from './cards/EasyAuthCard';
 import { HandoffCard } from './cards/HandoffCard';
+import { OtpCard } from './cards/OtpCard';
 import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
 import { approvalReply, type TaskStep } from './cards/taskCardModel';
@@ -112,11 +115,21 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     setError(null);
     live!.sendMessage(text, pending ? [pending] : []).then(
       () => setPending(null),
-      () => setError('보내지 못했어요. 다시 시도해 주세요.'),
+      (e) =>
+        setError(
+          e instanceof SecretBlockedError ? SECRET_REPLY : '보내지 못했어요. 다시 시도해 주세요.',
+        ),
     );
   };
 
   const attach = async () => {
+    // QA 빌드 전용: 시스템 파일 선택창은 자동화하기 어려워 launch arg의 이름·내용을 첨부로 쓴다.
+    const qaName = process.env.EXPO_PUBLIC_QA === '1' ? Settings.get('qaAttachName') : null;
+    if (typeof qaName === 'string' && qaName) {
+      const qaText = String(Settings.get('qaAttachText') ?? '');
+      setPending({ name: qaName, bytes: new TextEncoder().encode(qaText), mimeType: 'text/plain' });
+      return;
+    }
     const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
     const f = r.canceled ? null : r.assets[0];
     if (!f) return;
@@ -143,11 +156,12 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
             what={item.what}
             where={item.where}
             value=""
-            onApprove={(scope) => {
-              void live!.respondApproval(item.approvalId, 'approved', toApprovalScope(scope));
-              router.push('/live');
-            }}
-            onDeny={() => void live!.respondApproval(item.approvalId, 'rejected')}
+            aiUse={item.aiUse}
+            // 승인 뒤에도 대화에 머문다: 진행 단계와 결과 카드가 이어서 올라온다.
+            onApprove={(scope) =>
+              void live!.respondApproval(item.approvalId, 'approved', toApprovalScope(scope))
+            }
+            onDeny={() => void live!.respondApproval(item.approvalId, 'denied')}
           />
         );
       case 'handoff':
@@ -155,6 +169,22 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
           <HandoffCard
             reason={item.reason}
             remainingSec={0}
+            onOpenLive={() => router.push('/live')}
+          />
+        );
+      case 'otp':
+        return (
+          <OtpCard
+            reason={item.reason}
+            onSubmit={(code) => live!.submitOtp(item.approvalId, code)}
+            onOpenLive={() => router.push('/live')}
+          />
+        );
+      case 'easy_auth':
+        return (
+          <EasyAuthCard
+            reason={item.reason}
+            onContinue={() => void live!.respondApproval(item.approvalId, 'approved')}
             onOpenLive={() => router.push('/live')}
           />
         );
@@ -211,7 +241,11 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    // 키보드가 올라와도 입력창이 가려지지 않게 한다.
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: colors.bg }}
+    >
       <View
         style={{
           flexDirection: 'row',
@@ -255,6 +289,6 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
         onAttach={live ? () => void attach() : undefined}
         attachment={pending?.name}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }

@@ -141,9 +141,31 @@ describe('SupabaseProvider', () => {
       'Bearer user-jwt',
     );
   });
+  it('승인하면 승인 행을 먼저 쓰고 기다리던 작업을 running으로 돌린다', async () => {
+    const { p, calls } = provider((url) =>
+      url.includes('approvals') ? [{ id: 'a1', task_id: 't1' }] : null,
+    );
+    await p.respondApproval('a1', 'approved', 'once');
+    expect(calls.map((c) => c.url.split('/rest/v1/')[1])).toEqual([
+      'approvals?id=eq.a1&status=eq.pending',
+      'tasks?id=eq.t1&status=eq.waiting_approval',
+    ]);
+    expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ status: 'running' });
+  });
+  it('거절은 status denied와 scope null로 쓰고 작업도 되돌린다', async () => {
+    const { p, calls } = provider((url) =>
+      url.includes('approvals') ? [{ id: 'a1', task_id: 't1' }] : null,
+    );
+    await p.respondApproval('a1', 'denied');
+    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({
+      status: 'denied',
+      scope: null,
+    });
+    expect(calls).toHaveLength(2);
+  });
   it('이미 결정된 승인은 false', async () => {
     const { p } = provider(() => []);
-    expect(await p.respondApproval('a1', 'rejected')).toBe(false);
+    expect(await p.respondApproval('a1', 'denied')).toBe(false);
   });
   it('위임 끊기와 모두 삭제는 RPC를 부른다', async () => {
     const { p, calls } = provider(() => null);

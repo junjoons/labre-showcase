@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { subscribeTables, type SocketLike } from './realtime';
-import { SupabaseProvider } from './SupabaseProvider';
+import { SecretBlockedError, SupabaseProvider } from './SupabaseProvider';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const TOKEN = `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1' })}.sig`;
@@ -23,14 +23,14 @@ function make(respond: (url: string) => unknown = () => null, token: string | nu
 }
 
 describe('sendMessage', () => {
-  it('파일이 없으면 inbound 메시지 행만 쓴다', async () => {
+  it('파일이 없으면 in 메시지 행만 쓴다', async () => {
     const { p, calls } = make();
     await p.sendMessage('안녕');
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toContain('/rest/v1/messages');
     expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({
       user_id: 'u1',
-      direction: 'inbound',
+      direction: 'in',
       body: '안녕',
     });
   });
@@ -48,12 +48,46 @@ describe('sendMessage', () => {
     const row = JSON.parse(calls[2]!.init.body as string);
     expect(row).toMatchObject({ task_id: 't1', user_id: 'u1', origin: 'attached' });
     expect(row.path).toBe(upload.split('/task-files/')[1]);
-    expect(JSON.parse(calls[3]!.init.body as string).card).toEqual({ task_id: 't1' });
+    // 러너가 작업을 바로 집으므로 수신 루프가 또 만들지 않게 body는 비우고 말은 card에 둔다
+    const message = JSON.parse(calls[3]!.init.body as string);
+    expect(message).toMatchObject({ direction: 'in', body: null });
+    expect(message.card).toEqual({ task_id: 't1', text: '이거 제출해줘' });
+    // 실행 에이전트가 file_id를 알 수 있게 목표 글에 적는다
+    const goal = JSON.parse(calls[0]!.init.body as string).goal as string;
+    expect(goal).toContain(`id=${row.id} 이름=신청 서.pdf`);
+  });
+  it.each([
+    ['첨부 없음', '내 비밀번호는 abc123이야', []],
+    [
+      '첨부 있음',
+      'pw: abc123 로 로그인해 줘',
+      [{ name: '신청서.pdf', bytes: new Uint8Array([1]) }],
+    ],
+    ['파일 이름', '이거 제출해 줘', [{ name: 'password.pdf', bytes: new Uint8Array([1]) }]],
+  ])('비밀번호처럼 보이면(%s) 아무것도 쓰지 않고 막는다', async (_n, text, files) => {
+    const { p, calls } = make();
+    await expect(p.sendMessage(text, files)).rejects.toBeInstanceOf(SecretBlockedError);
+    expect(calls).toHaveLength(0);
   });
   it('세션이 없으면 아무것도 쓰지 않고 던진다', async () => {
     const { p, calls } = make(() => null, null);
     await expect(p.sendMessage('x')).rejects.toThrow();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('submitOtp', () => {
+  it('대기 중인 otp 카드 행의 evidence에만 값을 쓰고 처리 여부를 돌려준다', async () => {
+    const { p, calls } = make(() => [{ id: 'a1' }]);
+    await expect(p.submitOtp('a1', '483920')).resolves.toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toContain('/rest/v1/approvals?id=eq.a1&action=eq.otp&status=eq.pending');
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ evidence: { code: '483920' } });
+  });
+  it('이미 닫힌 행이면 false', async () => {
+    const { p } = make(() => []);
+    await expect(p.submitOtp('a1', '483920')).resolves.toBe(false);
   });
 });
 

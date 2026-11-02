@@ -19,8 +19,18 @@
     "live:browser": "node scripts/live/run.mjs live:browser",
     "live:hy-probe": "node scripts/live/run.mjs live:browser hy-probe",
     "live:hy-login": "node scripts/live/run.mjs live:browser hy-login",
+    "live:hy-sync": "node scripts/live/run.mjs live:browser hy-sync",
+    "live:hy-session-check": "node scripts/live/run.mjs live:browser hy-session-check",
+    "live:hy-shape": "node scripts/live/run.mjs live:browser hy-shape",
+    "live:hy-items": "node scripts/live/run.mjs live:browser hy-items",
+    "live:hy-items-delete": "node scripts/live/run.mjs live:browser hy-items-delete",
+    "qa:hy-items-ui": "node --env-file=.env.local --experimental-transform-types scripts/qa/hy-items-ui.mjs",
+    "live:hy-profile-delete": "node scripts/live/run.mjs live:browser hy-profile-delete",
     "live:worker": "node scripts/live/run.mjs live:worker",
+    "live:injector": "node scripts/live/run.mjs live:injector",
     "live:extract": "node scripts/live/run.mjs live:extract",
+    "live:e2e": "node scripts/live/run.mjs live:e2e",
+    "qa:e2e:dry": "node --env-file=.env.local --experimental-transform-types scripts/qa/e2e/index.mjs --dry",
     "db:dev:apply": "node scripts/live/run.mjs db:dev:apply"
   },
   "devDependencies": {

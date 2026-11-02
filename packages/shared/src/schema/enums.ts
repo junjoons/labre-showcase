@@ -5,3 +5,7 @@ export type Classification = z.infer<typeof classificationSchema>;
 
 export const sourceSchema = z.enum(['LMS', '학사', '학과', '공과대학', '학생회', '구두']);
 export type Source = z.infer<typeof sourceSchema>;
+
+/** site_blocks.signal. 사이트가 에이전트를 막은 신호의 종류. 원문은 저장하지 않는다 */
+export const siteBlockSignalSchema = z.enum(['captcha', 'http_403', 'challenge']);
+export type SiteBlockSignal = z.infer<typeof siteBlockSignalSchema>;

@@ -5,6 +5,8 @@ export interface MessageRow {
   direction: string;
   body: string | null;
   card: unknown;
+  /** 워커가 붙이는 카드 표시. 결과 보고는 result:<task_id> */
+  card_ref?: string | null;
   created_at: string;
 }
 export interface TaskRow {

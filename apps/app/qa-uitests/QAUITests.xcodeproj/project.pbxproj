@@ -10,6 +10,7 @@
 		A10000000000000000000001 /* QAHostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* QAHostApp.swift */; };
 		A10000000000000000000002 /* Support.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* Support.swift */; };
 		A10000000000000000000003 /* Flows.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Flows.swift */; };
+		A10000000000000000000090 /* E2E.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000090 /* E2E.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +27,7 @@
 		B10000000000000000000001 /* QAHostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QAHostApp.swift; sourceTree = "<group>"; };
 		B10000000000000000000002 /* Support.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Support.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Flows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Flows.swift; sourceTree = "<group>"; };
+		B10000000000000000000090 /* E2E.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = E2E.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* QAHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QAHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000005 /* QAUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QAUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -70,6 +72,7 @@
 			children = (
 				B10000000000000000000002 /* Support.swift */,
 				B10000000000000000000003 /* Flows.swift */,
+				B10000000000000000000090 /* E2E.swift */,
 			);
 			path = QAUITests;
 			sourceTree = "<group>";
@@ -172,6 +175,7 @@
 			files = (
 				A10000000000000000000002 /* Support.swift in Sources */,
 				A10000000000000000000003 /* Flows.swift in Sources */,
+				A10000000000000000000090 /* E2E.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

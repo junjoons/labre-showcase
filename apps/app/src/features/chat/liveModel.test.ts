@@ -16,14 +16,14 @@ describe('buildLive', () => {
         messages: [
           {
             id: 'm2',
-            direction: 'outbound',
+            direction: 'out',
             body: '네',
             card: null,
             created_at: '2026-03-04T01:01:00Z',
           },
           {
             id: 'm1',
-            direction: 'inbound',
+            direction: 'in',
             body: '안녕',
             card: null,
             created_at: '2026-03-04T01:00:00Z',
@@ -95,6 +95,101 @@ describe('buildLive', () => {
     expect(items.map((i) => [i.kind, i.id])).toEqual([
       ['approval', 'approval-a1'],
       ['handoff', 'approval-a2'],
+    ]);
+  });
+  it('ai_submit 승인 행만 AI 사용 확인이 필요한 카드가 된다', () => {
+    const row = (id: string, action: string) => ({
+      id,
+      task_id: 't1',
+      tier: 'approve',
+      action,
+      summary: null,
+      status: 'pending',
+    });
+    const items = buildLive(snap({ approvals: [row('a1', 'ai_submit'), row('a2', 'left_click')] }));
+    expect(items).toMatchObject([
+      { kind: 'approval', approvalId: 'a1', what: '과제 제출', aiUse: true },
+      { kind: 'approval', approvalId: 'a2', what: 'left_click', aiUse: false },
+    ]);
+  });
+  it('인증번호와 간편인증 행은 라이브 뷰 카드가 아니라 채팅 카드가 된다', () => {
+    const row = (id: string, action: string) => ({
+      id,
+      task_id: 't1',
+      tier: 'human',
+      action,
+      summary: '요청',
+      status: 'pending',
+    });
+    const items = buildLive(
+      snap({ approvals: [row('a1', 'otp'), row('a2', 'easy_auth'), row('a3', 'handoff')] }),
+    );
+    expect(items.map((i) => i.kind)).toEqual(['otp', 'easy_auth', 'handoff']);
+    expect(items[0]).toMatchObject({ approvalId: 'a1' });
+  });
+  it('워커의 결과 보고 행은 끝난 작업의 결과 카드가 되고 작업의 일반 카드는 숨긴다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [
+          { id: 't1', goal: '제목 알려줘', status: 'done', created_at: '2026-03-04T01:00:00Z' },
+        ],
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '제목은 Example Domain입니다.',
+            card: null,
+            card_ref: 'result:t1',
+            created_at: '2026-03-04T01:00:09Z',
+          },
+        ],
+      }),
+    );
+    expect(items).toEqual([{ id: 'm1', kind: 'result', title: '제목은 Example Domain입니다.' }]);
+  });
+  it('실패한 작업의 보고 행은 결과 카드가 아니라 문장이다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [{ id: 't1', goal: '조회', status: 'failed', created_at: '2026-03-04T01:00:00Z' }],
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '작업을 끝내지 못했습니다.',
+            card: null,
+            card_ref: 'result:t1',
+            created_at: '2026-03-04T01:00:09Z',
+          },
+        ],
+      }),
+    );
+    expect(items.map((i) => i.kind)).toEqual(['labre']);
+  });
+  it('첨부와 보낸 말은 card.text로 내 말풍선, 작업 제목에서 첨부 줄은 뺀다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'in',
+            body: null,
+            card: { task_id: 't1', text: '올려줘' },
+            created_at: '2026-03-04T01:00:00Z',
+          },
+        ],
+        tasks: [
+          {
+            id: 't1',
+            goal: '올려줘\n[첨부 파일 id=f1 이름=a.txt]',
+            status: 'running',
+            created_at: '2026-03-04T01:00:01Z',
+          },
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.kind, 'text' in i ? i.text : 'title' in i ? i.title : ''])).toEqual([
+      ['me', '올려줘'],
+      ['task', '올려줘'],
     ]);
   });
   it('끝난 작업은 결과 카드, 실패와 취소는 문장', () => {

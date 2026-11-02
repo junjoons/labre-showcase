@@ -10,7 +10,26 @@ describe('approvalReply', () => {
     expect(approvalReply(null)).toBe('취소했어요. 제출하지 않았어요.');
   });
 });
-import { SCOPES, formatRemaining } from './taskCardModel';
+import { AI_USE_CHECKS, SCOPES, canApprove, formatRemaining } from './taskCardModel';
+
+describe('canApprove', () => {
+  const none = { allowed: false, disclosed: false };
+
+  it('AI가 쓴 과제가 아니면 확인 없이 열린다', () => {
+    expect(canApprove(false, none)).toBe(true);
+  });
+
+  it('AI가 쓴 과제는 허용과 표기를 둘 다 확인해야 열린다', () => {
+    expect(canApprove(true, none)).toBe(false);
+    expect(canApprove(true, { allowed: true, disclosed: false })).toBe(false);
+    expect(canApprove(true, { allowed: false, disclosed: true })).toBe(false);
+    expect(canApprove(true, { allowed: true, disclosed: true })).toBe(true);
+  });
+
+  it('확인 항목은 허용과 표기 둘이다', () => {
+    expect(AI_USE_CHECKS.map((c) => c.key)).toEqual(['allowed', 'disclosed']);
+  });
+});
 
 describe('formatRemaining', () => {
   it('분:초로 표시한다', () => {

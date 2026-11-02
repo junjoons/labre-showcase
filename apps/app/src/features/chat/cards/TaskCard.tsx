@@ -22,8 +22,8 @@ export function TaskCard({
         {title}
       </Text>
       <View style={{ marginTop: 8, gap: 6 }} accessibilityLabel="작업 단계">
-        {steps.map((s) => (
-          <View key={s.label} style={{ flexDirection: 'row', gap: 8 }}>
+        {steps.map((s, i) => (
+          <View key={`${i}-${s.label}`} style={{ flexDirection: 'row', gap: 8 }}>
             <Text size={13} style={{ color: s.state === 'todo' ? colors.fg2 : colors.accentText }}>
               {MARK[s.state]}
             </Text>

@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 13개
+// 남긴 것: 시험 이름 15개
 // describe: upload_file
 //   it: 첨부 파일은 승인 전에는 올리지 않고, 승인하면 Storage에서 받아 올린다
 //   it: 임시 파일은 정리하면 모두 사라진다
@@ -13,3 +13,5 @@
 //   it: 도구 정의는 file_id와 field_ref만 받는다
 // describe: PolicyContext.taskFiles
 //   it: 이 작업의 attached·generated만 정확히 넣고 나머지는 넘겨받기로 보낸다
+// describe: PolicyContext.generatedFiles
+//   it: 생성한 파일의 업로드만 AI가 쓴 과제의 제출이고 첨부 파일은 기존 등급이다

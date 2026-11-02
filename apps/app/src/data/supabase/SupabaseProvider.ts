@@ -1,4 +1,5 @@
 import { weekStart } from '../../../../../packages/shared/src/date/seoul';
+import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
 import type {
   DataProvider,
   DeadlineItem,
@@ -34,7 +35,8 @@ export interface SupabaseDeps {
   openSocket?: RealtimeDeps['openSocket'];
 }
 
-export type ApprovalDecision = 'approved' | 'rejected';
+// 워커의 approvals.status 값과 같다('denied').
+export type ApprovalDecision = 'approved' | 'denied';
 export type ApprovalScope = 'once' | 'task' | 'until' | 'always';
 
 const REASONS: ReportReason[] = ['not-target', 'done', 'wrong-date', 'other'];
@@ -98,6 +100,13 @@ export function toDeadline(r: ItemRow): DeadlineItem {
     ...(notice?.previous_due_at ? { previous: seoulParts(notice.previous_due_at).ymd } : {}),
     ...(reported ? { reported } : {}),
   };
+}
+
+/** 비밀번호처럼 보이는 말은 보내지 않는다. 메시지에 말 내용을 싣지 않는다 */
+export class SecretBlockedError extends Error {
+  constructor() {
+    super('secret blocked');
+  }
 }
 
 export class SupabaseProvider implements DataProvider {
@@ -203,7 +212,10 @@ export class SupabaseProvider implements DataProvider {
     );
   }
 
-  /** 승인 응답. 이미 결정된 건은 건드리지 않는다. 처리됐으면 true. */
+  /**
+   * 승인 응답. 이미 결정된 건은 건드리지 않는다. 처리됐으면 true.
+   * 워커 러너는 작업이 running으로 돌아와야 이어 가므로, 승인 행을 먼저 쓰고 작업을 되돌린다.
+   */
   async respondApproval(
     id: string,
     decision: ApprovalDecision,
@@ -212,8 +224,31 @@ export class SupabaseProvider implements DataProvider {
     const rows = (await this.call(`approvals?id=eq.${encodeURIComponent(id)}&status=eq.pending`, {
       method: 'PATCH',
       prefer: 'return=representation',
-      body: { status: decision, scope, decided_at: new Date().toISOString() },
-    })) as unknown[];
+      body: {
+        status: decision,
+        scope: decision === 'approved' ? scope : null,
+        decided_at: new Date().toISOString(),
+      },
+    })) as { task_id: string | null }[];
+    const taskId = rows[0]?.task_id;
+    if (taskId) {
+      await this.call(`tasks?id=eq.${encodeURIComponent(taskId)}&status=eq.waiting_approval`, {
+        method: 'PATCH',
+        body: { status: 'running' },
+      });
+    }
+    return rows.length > 0;
+  }
+
+  /**
+   * 채팅 OTP 카드가 받은 인증번호를 대기 중인 카드 행에만 쓴다. 워커가 읽자마자 지우고, 이 앱은
+   * 값을 어디에도 남기지 않는다(메시지, 로그, 상태 없음). 처리됐으면 true.
+   */
+  async submitOtp(id: string, code: string): Promise<boolean> {
+    const rows = (await this.call(
+      `approvals?id=eq.${encodeURIComponent(id)}&action=eq.otp&status=eq.pending`,
+      { method: 'PATCH', prefer: 'return=representation', body: { evidence: { code } } },
+    )) as unknown[];
     return rows.length > 0;
   }
 
@@ -241,7 +276,9 @@ export class SupabaseProvider implements DataProvider {
   /** 대화 화면의 첫 상태. 재연결 때도 이걸로 놓친 행을 다시 읽는다. */
   async loadChat(): Promise<ChatSnapshot> {
     const [messages, tasks, approvals, steps] = await Promise.all([
-      this.call('messages?select=id,direction,body,card,created_at&order=created_at.desc&limit=50'),
+      this.call(
+        'messages?select=id,direction,body,card,card_ref,created_at&order=created_at.desc&limit=50',
+      ),
       this.call('tasks?select=id,goal,status,created_at&order=created_at.desc&limit=20'),
       this.call('approvals?select=id,task_id,tier,action,summary,status&status=eq.pending'),
       this.call('task_steps?select=id,task_id,action,target,result&order=id.desc&limit=200'),
@@ -275,29 +312,43 @@ export class SupabaseProvider implements DataProvider {
   }
 
   /**
-   * 학생 말을 inbound 메시지로 쓴다. 파일이 있으면 작업을 만들어 Storage task-files에 올리고
-   * task_files 행을 남긴 뒤 메시지에 작업을 건다.
+   * 학생 말을 'in' 메시지로 쓴다(워커 messages.direction은 in/out). 파일이 있으면 작업을 만들어
+   * Storage task-files에 올리고 task_files 행을 남긴다. 이 작업은 러너가 바로 집으므로 수신 루프가
+   * 같은 말로 작업을 하나 더 만들지 않게 메시지 body는 비우고 말은 card에 둔다.
+   * 실행 에이전트는 목표 글만 받으므로 첨부 파일 id를 목표에 적는다.
    */
   async sendMessage(text: string, files: ChatFile[] = []): Promise<void> {
-    const userId = await this.userId();
-    let card: unknown = null;
-    if (files.length > 0) {
-      const [task] = (await this.call('tasks', {
-        method: 'POST',
-        prefer: 'return=representation',
-        body: { user_id: userId, kind: 'agent', goal: text, status: 'queued' },
-      })) as { id: string }[];
-      for (const f of files) await this.attach(userId, task!.id, f);
-      card = { task_id: task!.id };
+    // 워커 러너가 goal에 거는 검사와 같다. 평문이 DB로 가기 전에 막는다(서버도 한 번 더 막는다)
+    if (looksLikeSecret([text, ...files.map((f) => f.name)].join('\n'))) {
+      throw new SecretBlockedError();
     }
+    const userId = await this.userId();
+    if (files.length === 0) {
+      await this.call('messages', {
+        method: 'POST',
+        body: { user_id: userId, direction: 'in', body: text },
+      });
+      return;
+    }
+    const ids = files.map(() => crypto.randomUUID());
+    const goal = [
+      text,
+      ...files.map((f, i) => `[첨부 파일 id=${ids[i]} 이름=${f.name}]`),
+      '첨부 파일은 upload_file 도구에 이 id와 페이지의 파일 입력 칸 ref를 넘겨 올리세요.',
+    ].join('\n');
+    const [task] = (await this.call('tasks', {
+      method: 'POST',
+      prefer: 'return=representation',
+      body: { user_id: userId, kind: 'agent', goal, status: 'queued' },
+    })) as { id: string }[];
+    for (const [i, f] of files.entries()) await this.attach(userId, task!.id, ids[i]!, f);
     await this.call('messages', {
       method: 'POST',
-      body: { user_id: userId, direction: 'inbound', body: text, card },
+      body: { user_id: userId, direction: 'in', body: null, card: { task_id: task!.id, text } },
     });
   }
 
-  private async attach(userId: string, taskId: string, f: ChatFile): Promise<void> {
-    const fileId = crypto.randomUUID();
+  private async attach(userId: string, taskId: string, fileId: string, f: ChatFile): Promise<void> {
     const safe = f.name.replace(/[^\p{L}\p{N}._-]/gu, '_');
     const path = `${userId}/${taskId}/${fileId}-${safe}`;
     const token = (await this.deps.getToken()) ?? this.deps.anonKey;

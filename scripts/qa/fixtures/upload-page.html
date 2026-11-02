@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Labre 업로드 시험</title>
+  </head>
+  <body>
+    <h1>업로드 시험 페이지</h1>
+    <p>아래 칸에 파일을 올리면 이 페이지가 받은 파일 이름과 내용을 시험 서버에 알립니다.</p>
+    <input type="file" id="f" name="f" aria-label="업로드 파일 입력 칸" />
+    <p id="status">대기 중</p>
+    <script>
+      // 페이지 쪽 확인: 올라온 파일을 이 페이지가 직접 읽어 시험 서버(/report)에 알린다.
+      document.getElementById('f').addEventListener('change', async (e) => {
+        const status = document.getElementById('status');
+        const files = Array.from(e.target.files || []);
+        status.textContent = '읽는 중';
+        for (const file of files) {
+          const text = await file.text();
+          await fetch('/report', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name: file.name, size: file.size, text }),
+          });
+        }
+        status.textContent = '받음: ' + files.map((x) => x.name).join(', ');
+      });
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@ import {
   approvalSchema,
   classificationSchema,
   profileSchema,
+  siteBlockSignalSchema,
   sourceSchema,
   taskSchema,
   userItemSchema,
@@ -15,6 +16,12 @@ describe('enum', () => {
   test('분류와 소스가 SCREENS 표기와 같다', () => {
     expect(classificationSchema.options).toEqual(['P1', '변경', 'P2', 'P3', '보내지 않음']);
     expect(sourceSchema.options).toEqual(['LMS', '학사', '학과', '공과대학', '학생회', '구두']);
+  });
+});
+
+describe('차단 신호', () => {
+  test('site_blocks.signal 값이 마이그레이션 check와 같다', () => {
+    expect(siteBlockSignalSchema.options).toEqual(['captcha', 'http_403', 'challenge']);
   });
 });
 

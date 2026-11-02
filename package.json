@@ -17,6 +17,9 @@
     "live:db": "node scripts/live/run.mjs live:db",
     "live:app": "node scripts/live/run.mjs live:app",
     "live:browser": "node scripts/live/run.mjs live:browser",
+    "live:hy-probe": "node scripts/live/run.mjs live:browser hy-probe",
+    "live:hy-login": "node scripts/live/run.mjs live:browser hy-login",
+    "live:worker": "node scripts/live/run.mjs live:worker",
     "live:extract": "node scripts/live/run.mjs live:extract",
     "db:dev:apply": "node scripts/live/run.mjs db:dev:apply"
   },

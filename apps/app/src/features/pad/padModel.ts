@@ -44,3 +44,25 @@ export function headline(week: WeekView): string {
   const due = week.deadlines.length;
   return `이번 주 마감 ${due}건 · 바뀐 것 ${week.changes.length} · 확인 필요 ${week.needsCheck.length}`;
 }
+
+const WEEKDAYS = '일월화수목금토';
+const kst = (d: Date) => new Date(d.getTime() + 9 * 3600_000);
+
+/** "3월 4일 수요일" */
+export function dayTitle(now: Date): string {
+  const k = kst(now);
+  return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${WEEKDAYS[k.getUTCDay()]}요일`;
+}
+
+/** "11:12 3월 4일 (수)" */
+export function clockLabel(now: Date): string {
+  const k = kst(now);
+  return `${k.toISOString().slice(11, 16)} ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 (${WEEKDAYS[k.getUTCDay()]})`;
+}
+
+/** 월요일 시작 주의 "3월 2일 – 6일" */
+export function weekRange(start: string): string {
+  const [, m, d] = start.split('-').map(Number);
+  const [, em, ed] = addDays(start, 4).split('-').map(Number);
+  return `${m}월 ${d}일 – ${em === m ? '' : `${em}월 `}${ed}일`;
+}

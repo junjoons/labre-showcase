@@ -14,6 +14,7 @@ import { useData } from '../../data';
 import type { DeadlineItem, Profile, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { addDays, shortDate, weekdayOf } from '../chat/cards/DeadlineCard';
+import { ddayLabel } from '../week/ddayLabel';
 import { dDay } from '../../../../../packages/shared/src/date/seoul';
 import { briefingDdayTone, initialResponses, respond, resultText, undo } from './needsCheck';
 import type { NeedsCheckResponses } from './needsCheck';
@@ -26,7 +27,7 @@ export function BriefingScreen() {
   const { colors } = useTheme();
   const data = useData();
   const router = useRouter();
-  const now = new Date();
+  const now = data.now();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [week, setWeek] = useState<WeekView | null>(null);
   const [responses, setResponses] = useState<NeedsCheckResponses>({});
@@ -62,7 +63,7 @@ export function BriefingScreen() {
 
   const row = (d: DeadlineItem, i: number) => {
     const days = dDay(d.ymd, now);
-    const label = d.tag === '확인 필요' ? '확인 필요' : d.tag === '선택' ? '선택' : `D-${days}`;
+    const label = d.tag === '확인 필요' ? '확인 필요' : d.tag === '선택' ? '선택' : ddayLabel(days);
     const tone = d.tag === '선택' ? 'na' : d.tag === '확인 필요' ? 'check' : briefingDdayTone(days);
     return (
       <Pressable

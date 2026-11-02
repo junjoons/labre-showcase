@@ -1,0 +1,220 @@
+import { describe, expect, it, vi } from 'vitest';
+import { readDataConfig } from './config';
+import { subscribeTaskSteps, type SocketLike } from './realtime';
+import { SupabaseProvider } from './SupabaseProvider';
+
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (role: string) => `${b64({ alg: 'HS256' })}.${b64({ role })}.sig`;
+
+describe('readDataConfig', () => {
+  it('기본값은 목이다', () => {
+    expect(readDataConfig({})).toEqual({ kind: 'mock' });
+    expect(readDataConfig({ EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('anon') })).toEqual({
+      kind: 'mock',
+    });
+  });
+  it('anon 키로 supabase를 고른다', () => {
+    const c = readDataConfig({
+      EXPO_PUBLIC_DATA_PROVIDER: 'supabase',
+      EXPO_PUBLIC_SUPABASE_URL: 'https://<가림:supabase-주소>/',
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('anon'),
+    });
+    expect(c).toMatchObject({ kind: 'supabase', url: 'https://<가림:supabase-주소>' });
+  });
+  it('service role과 비밀 키는 거부한다', () => {
+    const base = {
+      EXPO_PUBLIC_DATA_PROVIDER: 'supabase',
+      EXPO_PUBLIC_SUPABASE_URL: 'https://<가림:supabase-주소>',
+    };
+    expect(() =>
+      readDataConfig({ ...base, EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('service_role') }),
+    ).toThrow();
+    expect(() =>
+      readDataConfig({ ...base, EXPO_PUBLIC_SUPABASE_ANON_KEY: 'sb_secret_abc' }),
+    ).toThrow();
+  });
+  it('키나 URL이 없으면 거부한다', () => {
+    expect(() => readDataConfig({ EXPO_PUBLIC_DATA_PROVIDER: 'supabase' })).toThrow();
+    expect(() =>
+      readDataConfig({
+        EXPO_PUBLIC_DATA_PROVIDER: 'supabase',
+        EXPO_PUBLIC_SUPABASE_URL: 'http://evil.example',
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('anon'),
+      }),
+    ).toThrow();
+  });
+});
+
+function fakeSocket() {
+  const sent: string[] = [];
+  const s: SocketLike & { closed: boolean } = {
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+    closed: false,
+    send: (d) => void sent.push(d),
+    close() {
+      this.closed = true;
+    },
+  };
+  return { s, sent };
+}
+
+describe('subscribeTaskSteps', () => {
+  it('작업 필터로 join하고 INSERT만 전달한다', async () => {
+    const { s, sent } = fakeSocket();
+    const steps: unknown[] = [];
+    const off = subscribeTaskSteps(
+      {
+        url: 'https://<가림:supabase-주소>',
+        anonKey: 'anon',
+        getToken: async () => 'jwt',
+        openSocket: () => s,
+      },
+      't1',
+      (x) => steps.push(x),
+    );
+    s.onopen!();
+    await Promise.resolve();
+    await Promise.resolve();
+    const join = JSON.parse(sent[0]!);
+    expect(join.event).toBe('phx_join');
+    expect(join.payload.access_token).toBe('jwt');
+    expect(join.payload.config.postgres_changes[0].filter).toBe('task_id=eq.t1');
+
+    s.onmessage!({ data: 'not json' });
+    s.onmessage!({ data: JSON.stringify({ event: 'phx_reply', payload: {} }) });
+    s.onmessage!({
+      data: JSON.stringify({
+        event: 'postgres_changes',
+        payload: {
+          data: {
+            type: 'INSERT',
+            record: { id: 7, task_id: 't1', action: 'click', created_at: 'z' },
+          },
+        },
+      }),
+    });
+    expect(steps).toEqual([
+      {
+        id: 7,
+        taskId: 't1',
+        action: 'click',
+        target: null,
+        result: null,
+        screenshotId: null,
+        createdAt: 'z',
+      },
+    ]);
+    off();
+    expect(s.closed).toBe(true);
+  });
+});
+
+function provider(respond: (url: string, init: RequestInit) => unknown) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    const body = respond(url, init);
+    return { ok: true, status: 200, text: async () => (body === null ? '' : JSON.stringify(body)) };
+  });
+  const p = new SupabaseProvider({
+    url: 'https://<가림:supabase-주소>',
+    anonKey: 'anon',
+    getToken: async () => 'user-jwt',
+    fetch: fetchFn as unknown as typeof fetch,
+  });
+  return { p, calls };
+}
+
+describe('SupabaseProvider', () => {
+  it('승인 응답은 pending 행만 바꾼다', async () => {
+    const { p, calls } = provider(() => [{ id: 'a1' }]);
+    expect(await p.respondApproval('a1', 'approved', 'task')).toBe(true);
+    expect(calls[0]!.url).toContain('approvals?id=eq.a1&status=eq.pending');
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({
+      status: 'approved',
+      scope: 'task',
+    });
+    expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe(
+      'Bearer user-jwt',
+    );
+  });
+  it('이미 결정된 승인은 false', async () => {
+    const { p } = provider(() => []);
+    expect(await p.respondApproval('a1', 'rejected')).toBe(false);
+  });
+  it('위임 끊기와 모두 삭제는 RPC를 부른다', async () => {
+    const { p, calls } = provider(() => null);
+    await p.revokeGrants('i1');
+    await p.revokeGrants();
+    await p.deleteAllData();
+    expect(calls.map((c) => c.url.split('/rest/v1/')[1])).toEqual([
+      'rpc/revoke_vault_item',
+      'rpc/revoke_vault_all',
+      'rpc/delete_my_data',
+    ]);
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ p_item_id: 'i1' });
+  });
+  it('주 조회는 서울 기준으로 변환하고 신고된 항목을 뺀다', async () => {
+    const { p } = provider(() => [
+      {
+        id: 'u1',
+        title: '과제',
+        course: '전자기학',
+        kind: 'lms',
+        due_at: '2026-03-06T14:59:00Z',
+        reason: 'r',
+        response: null,
+        notice_items: null,
+      },
+      {
+        id: 'u2',
+        title: '빠짐',
+        course: null,
+        kind: null,
+        due_at: '2026-03-06T14:59:00Z',
+        reason: null,
+        response: 'done',
+        notice_items: null,
+      },
+      {
+        id: 'u3',
+        title: '변경',
+        course: null,
+        kind: 'dept',
+        due_at: '2026-03-10T01:30:00Z',
+        reason: null,
+        response: null,
+        notice_items: {
+          todo: 't',
+          evidence: 'q',
+          notices: {
+            previous_due_at: '2026-03-03T01:30:00Z',
+            confidence: '0.9',
+            raw_documents: { url: 'u' },
+          },
+        },
+      },
+    ]);
+    const w = await p.getWeek('2026-03-02');
+    expect(w.deadlines.map((d) => [d.id, d.ymd, d.time, d.source])).toEqual([
+      ['u1', '2026-03-06', '23:59', 'LMS'],
+    ]);
+    expect(w.changes[0]).toMatchObject({ id: 'u3', previous: '2026-03-03', originalUrl: 'u' });
+  });
+  it('오류 응답은 던진다', async () => {
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'a',
+      getToken: async () => null,
+      fetch: (async () => ({
+        ok: false,
+        status: 401,
+        text: async () => '',
+      })) as unknown as typeof fetch,
+    });
+    await expect(p.deleteAllData()).rejects.toThrow('401');
+  });
+});

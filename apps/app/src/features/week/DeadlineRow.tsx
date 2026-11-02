@@ -2,6 +2,7 @@ import { Linking, Pressable, View } from 'react-native';
 import { SourceChip, StatusTag, TOUCH_MIN, type TagTone } from '../../components/display';
 import type { DeadlineItem } from '../../data';
 import { Text, useTheme } from '../../theme';
+import { ddayLabel } from './ddayLabel';
 
 /** D-1·D-2만 강조색, 그 외 중립색. */
 export function ddayTone(days: number): TagTone {
@@ -27,7 +28,7 @@ export function DeadlineRow({
         ? { tone: 'check', label: '확인 필요' }
         : optional
           ? { tone: 'na', label: '선택' }
-          : { tone: ddayTone(days), label: `D-${days}` };
+          : { tone: ddayTone(days), label: ddayLabel(days) };
   const sub = optional ? '알림 없음 · 브리핑에만' : `${item.time} · ${item.todo}`;
 
   return (

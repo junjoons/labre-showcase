@@ -24,3 +24,6 @@ harness/.logs/
 next-env.d.ts
 harness/.usage-*
 harness/.logs
+
+# simulator QA output (raw png, jpg, ax, logs)
+.qa/

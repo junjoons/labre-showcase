@@ -1,0 +1,134 @@
+import XCTest
+
+let kAppID = "app.labre.app"
+
+// 흐름 공통 도구. 실패하면 단계 이름을 "STEP=<이름>"으로 남기고 캡처를 붙인 뒤 해당 테스트를 멈춘다.
+// 요소는 앱 화면 코드의 문구·accessibilityLabel로만 찾는다(앱에 testID 없음). 페이지 덤프는 하지 않는다.
+class QABase: XCTestCase {
+    var app: XCUIApplication!
+    private var cur = "시작"
+    private var failedByStep = false
+
+    override func tearDown() {
+        // XCTest 내부 오류(tap 실패 등)로 끝난 경우에도 마지막 단계와 캡처를 남긴다.
+        if let r = testRun, r.totalFailureCount > 0, !failedByStep {
+            failedByStep = true
+            attachShot()
+            XCTFail("STEP=\(cur)")
+        }
+        super.tearDown()
+    }
+
+    private func attachShot() {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "fail"
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+        // 시스템 창(비밀번호 저장 제안, 알림 허용 등)이 탭을 가리면 닫는다. 앱 결함과 무관한 창만 대상.
+        addUIInterruptionMonitor(withDescription: "system") { alert in
+            for n in ["지금 안 함", "Not Now", "허용", "Allow", "확인", "OK"] where alert.buttons[n].exists {
+                alert.buttons[n].tap()
+                return true
+            }
+            return false
+        }
+    }
+
+    func launch(_ route: String?, onboarded: Bool = true) {
+        app = XCUIApplication(bundleIdentifier: kAppID)
+        if app.state != .notRunning { app.terminate() }
+        var args: [String] = []
+        if let r = route { args += ["-qaRoute", r] }
+        if onboarded { args += ["-qaOnboarded", "1"] }
+        app.launchArguments = args
+        app.launch()
+    }
+
+    // MARK: 요소 찾기
+    func any(_ s: String, exact: Bool = false) -> XCUIElement {
+        let p = exact ? NSPredicate(format: "label == %@", s) : NSPredicate(format: "label CONTAINS %@", s)
+        return app.descendants(matching: .any).matching(p).firstMatch
+    }
+
+    /// 버튼. 정확히 같은 라벨을 먼저, 없으면 포함하는 라벨.
+    func button(_ s: String) -> XCUIElement {
+        let exact = app.buttons.matching(NSPredicate(format: "label == %@", s)).firstMatch
+        if exact.exists { return exact }
+        return app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
+    }
+
+    func text(containing parts: [String], anyOf alts: [String] = []) -> XCUIElement {
+        var preds = parts.map { NSPredicate(format: "label CONTAINS %@", $0) }
+        if !alts.isEmpty {
+            preds.append(NSCompoundPredicate(orPredicateWithSubpredicates: alts.map { NSPredicate(format: "label CONTAINS %@", $0) }))
+        }
+        // 요소가 하나뿐인 복합 조건은 XCTest가 못 맞추는 경우가 있어 단일 조건은 그대로 쓴다.
+        if preds.count == 1 { return app.staticTexts.matching(preds[0]).firstMatch }
+        return app.staticTexts.matching(NSCompoundPredicate(andPredicateWithSubpredicates: preds)).firstMatch
+    }
+
+    // MARK: 단계
+    func fail(_ step: String) {
+        failedByStep = true
+        attachShot()
+        XCTFail("STEP=\(step)")
+    }
+
+    func see(_ e: XCUIElement, _ step: String, timeout: TimeInterval = 8) {
+        cur = step
+        if !e.waitForExistence(timeout: timeout) { fail(step) }
+    }
+
+    func tap(_ e: XCUIElement, _ step: String, timeout: TimeInterval = 8) {
+        see(e, step, timeout: timeout)
+        e.tap()
+    }
+
+    func gone(_ e: XCUIElement, _ step: String, timeout: TimeInterval = 6) {
+        let end = Date().addingTimeInterval(timeout)
+        while e.exists && Date() < end { Thread.sleep(forTimeInterval: 0.25) }
+        if e.exists { fail(step) }
+    }
+
+    func check(_ cond: Bool, _ step: String) {
+        if !cond { fail(step) }
+    }
+
+    /// 화면에 보일 때까지 끌어서 스크롤. older=true는 손가락을 아래로(위쪽 내용 보기).
+    func reveal(_ e: XCUIElement, _ step: String, older: Bool, max: Int = 14) {
+        for _ in 0..<max {
+            if e.exists && e.isHittable { return }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: older ? 0.35 : 0.65))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: older ? 0.7 : 0.3))
+            from.press(forDuration: 0.05, thenDragTo: to)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        if !(e.exists && e.isHittable) { fail(step) }
+    }
+
+    /// 시스템 알림(알림 허용 등)이 있으면 허용 쪽 버튼을 누른다. 눌렀으면 true.
+    @discardableResult
+    func allowSystemAlert(timeout: TimeInterval = 6, prefer: [String] = ["허용", "Allow", "확인", "OK"]) -> Bool {
+        let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = sb.alerts.firstMatch
+        guard alert.waitForExistence(timeout: timeout) else {
+            // 비밀번호 저장 제안은 alert가 아닌 시스템 시트일 수 있다.
+            for name in prefer {
+                let b = sb.buttons[name]
+                if b.exists { b.tap(); return true }
+            }
+            return false
+        }
+        for name in prefer {
+            let b = alert.buttons[name]
+            if b.exists { b.tap(); return true }
+        }
+        alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+        return true
+    }
+}

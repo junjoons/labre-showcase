@@ -1,4 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { approvalReply } from './taskCardModel';
+
+describe('approvalReply', () => {
+  it('승인은 고른 허용 범위를 말한다', () => {
+    expect(approvalReply('task')).toBe('이번 작업 범위로 승인했어요. 이어서 진행할게요.');
+  });
+
+  it('취소는 제출하지 않았다고 말한다', () => {
+    expect(approvalReply(null)).toBe('취소했어요. 제출하지 않았어요.');
+  });
+});
 import { SCOPES, formatRemaining } from './taskCardModel';
 
 describe('formatRemaining', () => {

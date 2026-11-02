@@ -10,6 +10,7 @@ import { dDay, formatDay } from '../../../../../packages/shared/src/date/seoul';
 import { DeadlineRow } from './DeadlineRow';
 import { WeekEmpty } from './WeekEmpty';
 import { NextWeekFooter } from './NextWeek';
+import { BackButton } from '../../components/BackButton';
 
 type Seg = 'this' | 'next';
 
@@ -25,7 +26,7 @@ export function WeekScreen() {
   const router = useRouter();
   const [seg, setSeg] = useState<Seg>('this');
   const [week, setWeek] = useState<WeekView | null>(null);
-  const now = new Date();
+  const now = data.now();
 
   useEffect(() => {
     let alive = true;
@@ -65,14 +66,7 @@ export function WeekScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ padding: 20, gap: 16 }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="대화로"
-        onPress={() => router.back()}
-        style={{ minHeight: TOUCH_MIN, justifyContent: 'center' }}
-      >
-        <Text style={{ color: colors.accentText }}>‹</Text>
-      </Pressable>
+      <BackButton />
       <View style={{ gap: 4 }}>
         <Text size={34} style={{ fontWeight: '700' }} accessibilityRole="header">
           {seg === 'this' ? '이번 주' : '다음 주'}

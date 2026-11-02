@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { DeadlineItem, WeekView } from '../../data';
-import { dayState, headline, isPad, padFixedAnswer, toggleSelect, weekColumns } from './padModel';
+import {
+  clockLabel,
+  dayState,
+  dayTitle,
+  headline,
+  isPad,
+  padFixedAnswer,
+  toggleSelect,
+  weekColumns,
+  weekRange,
+} from './padModel';
+
+describe('날짜 라벨', () => {
+  it('기준 시각에서 계산한다', () => {
+    const now = new Date('2026-03-04T11:12:00+09:00');
+    expect(dayTitle(now)).toBe('3월 4일 수요일');
+    expect(clockLabel(now)).toBe('11:12 3월 4일 (수)');
+    expect(weekRange('2026-03-02')).toBe('3월 2일 – 6일');
+    expect(weekRange('2026-03-30')).toBe('3월 30일 – 4월 3일');
+  });
+});
 
 const item = (id: string, ymd: string): DeadlineItem => ({
   id,

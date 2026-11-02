@@ -104,6 +104,10 @@ export class MockProvider implements DataProvider {
 
   constructor(private readonly clock: Clock) {}
 
+  now(): Date {
+    return this.clock.now();
+  }
+
   async getProfile(): Promise<Profile> {
     return { name: '김한양', department: '융합전자공학부', grade: 1 };
   }

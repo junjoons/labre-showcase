@@ -26,7 +26,7 @@ export function RecordDoneScreen() {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
-          paddingTop: 20,
+          paddingTop: 56,
           paddingHorizontal: 16,
         }}
       >

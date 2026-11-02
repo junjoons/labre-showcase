@@ -7,6 +7,13 @@ export const SCOPES: { value: ApprovalScope; label: string }[] = [
   { value: 'always', label: '항상' },
 ];
 
+/** 승인 응답을 대화에 남길 문구로. null은 취소. */
+export function approvalReply(scope: ApprovalScope | null): string {
+  if (!scope) return '취소했어요. 제출하지 않았어요.';
+  const label = SCOPES.find((s) => s.value === scope)?.label;
+  return `${label} 범위로 승인했어요. 이어서 진행할게요.`;
+}
+
 /** 넘겨받기 남은 시간을 "m:ss"로. 0 미만은 0:00, 소수는 내린다. */
 export function formatRemaining(sec: number): string {
   const s = Math.max(0, Math.floor(sec));

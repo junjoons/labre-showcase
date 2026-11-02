@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOCK_LIVE_HTML, agentRunning, nextMode, webviewTouchable } from './liveModel';
+import { MOCK_LIVE_FIELDS, agentRunning, nextMode, webviewTouchable } from './liveModel';
 
 describe('라이브 뷰 모델', () => {
   it('기본은 보기 전용이고 에이전트가 돈다', () => {
@@ -15,8 +15,7 @@ describe('라이브 뷰 모델', () => {
   it('다시 누르면 보기 전용으로 돌아간다', () => {
     expect(nextMode('mine')).toBe('watch');
   });
-  it('목 HTML의 입력값은 항상 가려진다', () => {
-    expect(MOCK_LIVE_HTML).toContain('type="password"');
-    expect(MOCK_LIVE_HTML).not.toMatch(/value="(?!•+")/);
+  it('목 화면의 입력값은 항상 가려진다', () => {
+    expect(MOCK_LIVE_FIELDS.every((f) => /^•+$/.test(f.value))).toBe(true);
   });
 });

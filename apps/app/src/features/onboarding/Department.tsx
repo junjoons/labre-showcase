@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { ProgressBar, Segment, SectionLabel, Switch } from '../../components/input';
 import { Text, useTheme } from '../../theme';
+import { BackButton } from '../../components/BackButton';
 
 // S-03 학과·학년 (Onboarding-3). 데이터는 WF 3개 학과만 있다(전체 목록 미정).
 export type Department = { name: string; college: string };
@@ -44,17 +45,10 @@ export function Department({
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 20 }}
+      contentContainerStyle={{ padding: 24, paddingBottom: 56, gap: 20 }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          onPress={onBack}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text size={22}>‹</Text>
-        </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+        <BackButton onPress={onBack} />
         <View style={{ flex: 1 }}>
           <ProgressBar step={3} total={3} />
         </View>

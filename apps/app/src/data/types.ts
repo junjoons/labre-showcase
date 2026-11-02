@@ -63,6 +63,8 @@ export interface OralNotice {
 
 /** 화면이 쓰는 조회와 응답 전부. Supabase 제공자도 같은 인터페이스를 구현한다. */
 export interface DataProvider {
+  /** 화면이 쓰는 현재 시각. 목 모드는 데이터 기준일에 고정, Supabase는 실제 시각. */
+  now(): Date;
   getProfile(): Promise<Profile>;
   getWeek(start?: string): Promise<WeekView>;
   getDeadline(id: string): Promise<DeadlineItem | null>;

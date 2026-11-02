@@ -1,0 +1,21 @@
+# apps/app/src/app 의 expo-router 파일에서 뽑은 실제 경로. 한 줄에 라우트 하나, # 는 주석.
+# 순회는 launch arg `-qaRoute <경로> -qaOnboarded 1` 로 연다(QA 빌드 전용, 딥링크·Metro 안 씀).
+# -qaOnboarded 1 이 온보딩 완료로 취급하므로 가드가 걸린 `/` 도 그대로 순회된다.
+# 탭해야 열리는 화면 내부 상태는 순회 대상이 아니다.
+/
+/onboarding
+/onboarding/connect
+/onboarding/department
+/onboarding/notify
+/week
+/briefing
+/deadline/dl-circuit-w1
+/deadline/dl-scholarship
+/record
+/record-done
+/settings
+/plan
+/exam
+/pad
+/vault
+/live

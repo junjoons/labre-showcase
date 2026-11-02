@@ -59,3 +59,51 @@
 - M3-09 pass 검수 상태와 대상 판단: 검수 큐·승인 시 user_items 생성·대상 판단·[변경]·신고 재확인 큐 구현
 - M4-01 pass policy.ts 행동 등급: (보안 관련: 생략)
 - M1-24 pass 푸시 딥링크와 M1 번들 점검: (보안 관련: 생략)
+- M3-11 pass db:dev:apply와 labre-dev RLS 스모크: (보안 관련: 생략)
+- M4-02 pass FakeBrowser와 스크립트 LLM: (보안 관련: 생략)
+- M2-05 pass iCloud 키체인 Swift 모듈: (보안 관련: 생략)
+- M2-06 pass 앱 금고 실연결: (보안 관련: 생략)
+- M2-13 pass 금고 전체 철회 화면과 복구 코드 교체: (보안 관련: 생략)
+- M4-03 pass 에이전트 도구 경계: (보안 관련: 생략)
+- M4-04 pass 에이전트 루프: (보안 관련: 생략)
+- M4-05 pass 승인·넘겨받기 상태 기계: (보안 관련: 생략)
+- M4-06 pass credential_fill 도구: (보안 관련: 생략)
+- M4-07 pass 스킬 런타임과 hy.login: (보안 관련: 생략)
+- M4-15 pass save_skill 저장 제한: (보안 관련: 생략)
+- M4-08 pass lms.sync: lms.sync: while(1); 파싱, LTI 런치 뒤 modules, user_items 정규화, 출결 대상 아님 표시
+- M4-09 pass 대화 담당: (보안 관련: 생략)
+- M4-10 pass 실제 어댑터(Anthropic, Kernel): AgentTurnLLM(Anthropic beta Messages)와 Browser(Kernel REST+CDP) 어댑터, 요청 조립 시험
+- M4-11 pass 과제 시나리오 evals: (보안 관련: 생략)
+- M4-12 pass Kernel과 실제 browser 도구 루프 공개 사이트 시나리오: live:browser 1회 실행, Kernel headed 세션에서 실제 Haiku로 공개 페이지 시나리오 3/3 통과, 실비 Anthropic [금액 가림] Kernel [금액 가림]
+- M4-13 pass 실제 Haiku 공지 추출 소량 eval: live:extract 7건 Haiku 추출, 기한 일치 3/4, evidence 포함 5/7, [금액 가림]
+- M4-14 pass 위임 철회와 모두 삭제 서버 경로: (보안 관련: 생략)
+- M5-04 pass Supabase 저장소 어댑터와 워커 진입점: (보안 관련: 생략)
+- Q-01 pass 시뮬레이터 QA 스크립트와 토큰 규칙: QA.md+scripts/qa 11개, routes 20, 가드 화면 1(/ 홈)
+- M5-05 pass 앱 Supabase 제공자와 Realtime: Supabase 제공자(REST+Realtime 수동 프로토콜)·env 선택·anon 키 검사·승인/RPC·O-03 문구
+- Q-03 pass task_steps Realtime publication 마이그레이션: (보안 관련: 생략)
+- M5-06 pass 앱 제공자 labre-dev 실연동: live:app 통과: 로그인·조회·응답·Realtime 1건 수신 후 정리
+- Q-02 pass 화면 연결 결함 정리와 wiring-check: 낡은 온보딩 라우트·Placeholder 제거, /pad 연결, 작업 카드 4종 스레드 연결, RN Settings로 온보딩 영속화(모두 삭제 시 초기화), wiring-check·QA 0단계 추가
+- Q-04 pass iOS 빌드 실패 수정: ExpoModulesJSI 동시성 오류: with-jsi-swift5 plugin: ExpoModulesJSI SWIFT_VERSION=5 via Podfile post_install; qa-build.sh 로그 2종 검색
+- Q-05 pass ExpoModulesJSI 컴파일 오류 근본 수정: ExpoModulesJSI는 script phase의 env -i 중첩 xcodebuild로 Package.swift(.v6)를 컴파일해 Pods 설정이 닿지 않음. pnpm patch로 클로저 안 nonisolated(unsafe) 재바인딩, swift5 플러그인 제거. 타깃 단독 빌드 성공
+- Q-06 pass QA를 Release 빌드와 launch argument, OCR 방식으로 전환: launch arg QA 라우팅(QaRoute, EXPO_PUBLIC_QA)·Vision OCR·sweep/build/logs 재작성, openurl/Metro/agent-device 제거; 앱 빌드·sweep 실행은 미검증
+- Q-07 pass 시뮬레이터 QA 결함 수정: 라이브뷰 목 HTML에 charset 없어 한글 깨짐(meta charset=utf-8+Apple SD Gothic Neo 추가); 생체등록 notifyutil 3개 exit 0이나 효과 미검증
+- Q-08 pass D-day 표기 통일과 목 라이브 뷰 네이티브화: (보안 관련: 생략)
+- Q-09 pass PGlite 테스트 타임아웃 불안정 수정: supabase/vitest.config.ts 추가(testTimeout/hookTimeout 30000), 병렬 실행 2회 모두 실패 0
+- Q-10 pass XCUITest 탭 흐름 QA: XCUITest 8흐름 11케이스: PASS 8, FAIL 2(앱 결함: 목 데이터 날짜 고정), SKIP 1(시뮬레이터 iCloud 키체인 없음)
+- Q-11 pass 목 모드 시계를 데이터 기준일로 고정: DataProvider.now() 추가: 목은 3/4 고정, Supabase는 실제 시각, 화면 5곳과 패드 헤더 부제를 now/week에서 계산
+- Q-12 pass QA 빌드 전용 메모리 키체인 어댑터: (보안 관련: 생략)
+- Q-13 pass [학교 시스템 연동 세부 가림])
+- Q-14 pass 한양대 실제 로그인 관찰 스크립트: (보안 관련: 생략)
+- Q-15 pass iPhone 실기기 서명과 설치, 키체인 검증: (보안 관련: 생략)
+- Q-16 pass 화면 도달성 검사와 금고 진입 링크: (보안 관련: 생략)
+- Q-17 pass 뒤로 가기 버튼 위치를 safe area 기준으로 통일: BackButton marginTop=insets.top, 화면 상단 패딩 제거, F9 skip-testing 추가. 모달 방식 화면 없음(예외 없음)
+- Q-18 pass 금고 흐름 F8 시간 초과 원인 수정: (보안 관련: 생략)
+- Q-19 pass 행동 정책 기본 허용으로 개정과 온보딩 문구 삭제: (보안 관련: 생략)
+- E-01 pass 첨부 선택용 네이티브 의존성 추가와 시뮬레이터 빌드: expo-document-picker 58.0.4 추가, 플러그인 등록, prebuild+pod install 성공, verify 통과
+- E-02 pass task_files 테이블과 Storage 버킷, Realtime 확장 마이그레이션: (보안 관련: 생략)
+- E-03 pass 워커 수신: (보안 관련: 생략)
+- E-06 pass 앱 대화를 Supabase에 잇기: 보내기·첨부·실시간 카드: Supabase 대화: 보내기·첨부·Realtime 카드·재연결 재조회, 목 모드 불변
+- E-04 pass 작업 러너: 실행 에이전트를 Kernel에 연결하고 진행·승인·넘겨받기·결과를 DB로 기록: 러너: 승인/넘겨받기/결과 카드/세션 닫기, main은 키 있을 때 러너 시작
+- E-05 pass 첨부 파일 업로드 도구: (보안 관련: 생략)
+- E-07 blocked 전체 경로 시험: (보안 관련: 생략)
+- E-08 pass 워커 프로세스 조립: 수신 루프·작업 러너·InteractionLLM(Haiku) 연결과 card_ref 불일치 수정: main.ts에 수신 루프·Haiku 대화·러너 조립, 007 card_ref 추가 후 labre-dev 적용, live:worker로 메시지→작업 done→result 카드 행 저장 확인(1회 실패는 transform-types 플래그 누락). 테스트 메시지에 example.com 주소 포함

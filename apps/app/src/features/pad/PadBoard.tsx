@@ -6,6 +6,7 @@ import { useData } from '../../data';
 import type { DeadlineItem, Profile, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { dDay } from '../../../../../packages/shared/src/date/seoul';
+import { ddayLabel } from '../week/ddayLabel';
 import { answer } from '../chat/answer';
 import { Bubble, DateDivider, SystemChip } from '../chat/Bubble';
 import { ChangeCard } from '../chat/cards/ChangeCard';
@@ -13,7 +14,16 @@ import { CheckCard } from '../chat/cards/CheckCard';
 import { INITIAL, type ChatItem } from '../chat/ChatScreen';
 import { Composer } from '../chat/Composer';
 import { initialRecording, formatTimer, tick, togglePause } from '../recording/recordingModel';
-import { dayState, headline, padFixedAnswer, toggleSelect, weekColumns } from './padModel';
+import {
+  clockLabel,
+  dayState,
+  dayTitle,
+  headline,
+  weekRange,
+  padFixedAnswer,
+  toggleSelect,
+  weekColumns,
+} from './padModel';
 
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const label = (ymd: string) => {
@@ -178,14 +188,14 @@ function Main({ week }: { week: WeekView | null }) {
   const { colors } = useTheme();
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
-  const now = new Date();
+  const now = useData().now();
   const sel = week?.deadlines.find((d) => d.id === selected) ?? null;
 
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 16 }}>
       <View style={{ gap: 4 }}>
         <Text size={28} style={{ fontWeight: '700' }} accessibilityRole="header">
-          3월 4일 수요일
+          {dayTitle(now)}
         </Text>
         <Text size={14} style={{ color: colors.fg2 }}>
           {week ? headline(week) : ''}
@@ -198,7 +208,7 @@ function Main({ week }: { week: WeekView | null }) {
             이번 주
           </Text>
           <Text size={13} style={{ color: colors.fg2 }}>
-            3월 2일 – 6일
+            {week ? weekRange(week.start) : ''}
           </Text>
         </View>
         <Pressable
@@ -248,7 +258,7 @@ function Main({ week }: { week: WeekView | null }) {
                     }}
                   >
                     <Text size={11} style={{ color: colors.fg2 }}>
-                      {d.tag === '선택' ? '선택' : `D-${off}`} · {d.source}
+                      {d.tag === '선택' ? '선택' : ddayLabel(off)} · {d.source}
                     </Text>
                     <Text size={13} style={{ fontWeight: '700' }}>
                       {d.title}
@@ -286,7 +296,7 @@ function ChatPanel() {
   const push = (text: string) => {
     setItems((p) => [...p, { id: `u${p.length}`, kind: 'me', text }]);
     const fixed = padFixedAnswer(text);
-    const reply = fixed ? Promise.resolve(fixed) : answer(text, data, { now: () => new Date() });
+    const reply = fixed ? Promise.resolve(fixed) : answer(text, data, data);
     reply.then((r) => setItems((p) => [...p, { id: `a${p.length}`, kind: 'labre', text: r }]));
   };
 
@@ -347,7 +357,7 @@ export function PadBoard() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ height: 24, paddingHorizontal: 16, justifyContent: 'center' }}>
         <Text size={12} style={{ color: colors.fg2 }}>
-          11:12 3월 4일 (수)
+          {clockLabel(data.now())}
         </Text>
       </View>
       <View style={{ flex: 1, flexDirection: 'row' }}>

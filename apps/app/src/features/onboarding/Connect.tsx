@@ -4,6 +4,7 @@ import { ProgressBar } from '../../components/input';
 import { TOUCH_MIN } from '../../components/display';
 import { Text, useTheme } from '../../theme';
 import { SecureLoginCard, type LoginValues } from '../vault/SecureLoginCard';
+import { BackButton } from '../../components/BackButton';
 
 // S-02 LMS 연결 (Onboarding-2). ICS 주소 대신 보안 로그인 카드(DECISIONS 스펙 충돌 해석).
 // onSubmit은 값을 꺼내 제공자에 넘기기만 한다. 여기서는 저장·출력하지 않는다.
@@ -23,17 +24,10 @@ export function Connect({
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 20 }}
+      contentContainerStyle={{ padding: 24, gap: 20 }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          onPress={onBack}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text size={22}>‹</Text>
-        </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+        <BackButton onPress={onBack} />
         <View style={{ flex: 1 }}>
           <ProgressBar step={2} total={3} />
         </View>
@@ -41,9 +35,6 @@ export function Connect({
 
       <Text size={26} style={{ fontWeight: '700', lineHeight: 34 }} accessibilityRole="header">
         {'HY-ON 계정을\n연결해 주세요'}
-      </Text>
-      <Text size={15} style={{ color: colors.fg2 }}>
-        마감을 읽기만 해요. 과제 제출이나 글쓰기는 못 해요.
       </Text>
 
       <SecureLoginCard onValidChange={setValid} takeRef={take} />

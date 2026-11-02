@@ -10,7 +10,7 @@ export default function Screen() {
     <Department
       nextLabel={fromSettings ? '저장' : '다음'}
       onBack={() => router.back()}
-      onNext={() => (fromSettings ? router.back() : router.push('/onboarding/notifications'))}
+      onNext={() => (fromSettings ? router.back() : router.push('/onboarding/notify'))}
     />
   );
 }

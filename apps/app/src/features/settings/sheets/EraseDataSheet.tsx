@@ -21,8 +21,9 @@ export function EraseDataSheet({
       onAction={onClose}
     >
       <Text size={15} style={{ color: colors.fg2, marginBottom: 8 }}>
-        연결한 캘린더 주소, 학과·학년, 알림 기록이 지워지고 처음 화면으로 돌아가요. 되돌릴 수
-        없어요.
+        연결한 계정과 금고, 클라우드 브라우저 로그인, 학과·학년, 마감, 대화, 메모리, 알림 기록이
+        지워지고 처음 화면으로 돌아가요. 비밀번호 사용 기록만 보안 확인을 위해 1년 보관한 뒤 지워요.
+        이 기록에 비밀번호 값은 없어요. 되돌릴 수 없어요.
       </Text>
       <Button variant="secondary" title="모두 삭제" onPress={onConfirm} />
     </BottomSheet>

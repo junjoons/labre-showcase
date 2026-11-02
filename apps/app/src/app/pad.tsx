@@ -1,5 +1,10 @@
-import { Placeholder } from './_layout';
+import { Redirect } from 'expo-router';
+import { useWindowDimensions } from 'react-native';
+import { PadBoard } from '../features/pad/PadBoard';
+import { isPad } from '../features/pad/padModel';
 
 export default function Screen() {
-  return <Placeholder id="S-14" title="패드 보드" />;
+  const { width } = useWindowDimensions();
+  if (!isPad(width)) return <Redirect href="/" />;
+  return <PadBoard />;
 }

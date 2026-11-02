@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SourceChip, StatusTag, TOUCH_MIN } from '../../components/display';
 import { Text, useTheme } from '../../theme';
 import { EXAM_MATERIALS, copyConfirmText, linksToCopy } from './examModel';
+import { BackButton } from '../../components/BackButton';
 
 export function ExamScreen() {
   const { colors } = useTheme();
@@ -17,25 +18,16 @@ export function ExamScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56 }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           justifyContent: 'space-between',
           paddingHorizontal: 16,
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          onPress={() => router.back()}
-          style={{ minHeight: TOUCH_MIN, justifyContent: 'center' }}
-        >
-          <Text size={15} style={{ color: colors.accent }}>
-            ‹ 뒤로
-          </Text>
-        </Pressable>
+        <BackButton />
         <Text size={13} style={{ color: colors.fg2 }}>
           4월 9일 기준
         </Text>

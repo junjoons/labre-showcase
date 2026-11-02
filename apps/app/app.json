@@ -6,7 +6,11 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "ios": { "bundleIdentifier": "app.labre.app", "supportsTablet": false },
-    "plugins": ["expo-router", "expo-dev-client"]
+    "ios": {
+      "bundleIdentifier": "app.labre.app",
+      "supportsTablet": false,
+      "appleTeamId": "<가림:apple-id>"
+    },
+    "plugins": ["expo-router", "expo-dev-client", "expo-document-picker"]
   }
 }

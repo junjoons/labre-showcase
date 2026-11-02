@@ -13,6 +13,7 @@ import {
   togglePause,
   type Recording,
 } from './recordingModel';
+import { BackButton } from '../../components/BackButton';
 
 const START = '10:30';
 const BARS = 5;
@@ -91,16 +92,8 @@ export function RecordingScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 56, paddingHorizontal: 16 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="대화로 돌아가기"
-        onPress={() => router.back()}
-      >
-        <Text size={15} style={{ color: colors.accent }}>
-          ‹ 대화
-        </Text>
-      </Pressable>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 }}>
+      <BackButton />
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <Text size={13} style={{ color: colors.recFg, marginTop: 16 }}>
           수업 녹음

@@ -5,6 +5,7 @@ import { Button, Card, SectionLabel, TOUCH_MIN } from '../../components/display'
 import { GroupRow, Segment, Switch } from '../../components/input';
 import { useData } from '../../data';
 import type { Profile } from '../../data';
+import { useOnboarding } from '../onboarding/OnboardingContext';
 import { usePlan } from '../plan/PlanContext';
 import { Text, useTheme } from '../../theme';
 import {
@@ -20,6 +21,7 @@ import {
 } from './sections/model';
 import { CancelPlusSheet } from './sheets/CancelPlusSheet';
 import { EraseDataSheet } from './sheets/EraseDataSheet';
+import { BackButton } from '../../components/BackButton';
 
 function Section({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   const { colors } = useTheme();
@@ -51,6 +53,7 @@ export function SettingsScreen() {
   const [interests, setInterests] = useState([false, false, false, false]);
   const [talk, setTalk] = useState(true);
   const { plan, cancelled, cancel, resume, reset } = usePlan();
+  const { reset: resetOnboarding } = useOnboarding();
   const [sheet, setSheet] = useState<'cancel' | 'erase' | null>(null);
 
   useEffect(() => {
@@ -68,6 +71,7 @@ export function SettingsScreen() {
   };
   const erase = () => {
     reset();
+    resetOnboarding();
     setSheet(null);
     router.replace('/onboarding');
   };
@@ -76,14 +80,7 @@ export function SettingsScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 24 }}>
         <View style={{ gap: 4 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="대화로 돌아가기"
-            onPress={() => router.back()}
-            style={{ minHeight: TOUCH_MIN, justifyContent: 'center' }}
-          >
-            <Text style={{ color: colors.accentText }}>‹</Text>
-          </Pressable>
+          <BackButton />
           <Text size={28} style={{ fontWeight: '700' }} accessibilityRole="header">
             설정
           </Text>
@@ -193,6 +190,10 @@ export function SettingsScreen() {
 
         <Section label="일일 사용량">
           <GroupRow label="오늘 사용량" value="0회" right={<View />} />
+        </Section>
+
+        <Section label="계정 금고">
+          <GroupRow label="금고" onPress={() => router.push('/vault')} />
         </Section>
 
         <Section label="구독" note="해지는 여기서 한 번에 할 수 있어요. 위약금은 없어요.">

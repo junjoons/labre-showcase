@@ -6,9 +6,14 @@ import { Text, useTheme } from '../../theme';
 export function Composer({
   onSend,
   onRecord,
+  onAttach,
+  attachment,
 }: {
   onSend: (text: string) => void;
   onRecord: () => void;
+  /** 있으면 첨부 버튼을 보인다(Supabase 모드). */
+  onAttach?: () => void;
+  attachment?: string;
 }) {
   const { colors } = useTheme();
   const [text, setText] = useState('');
@@ -36,6 +41,18 @@ export function Composer({
           녹음
         </Text>
       </Pressable>
+      {onAttach ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={attachment ? `첨부 ${attachment}` : '파일 첨부'}
+          onPress={onAttach}
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
+        >
+          <Text size={14} style={{ color: colors.fg2 }}>
+            {attachment ? '📎✓' : '📎'}
+          </Text>
+        </Pressable>
+      ) : null}
       <TextInput
         accessibilityLabel="메시지"
         placeholder="Labre에게 묻기"

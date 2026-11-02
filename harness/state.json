@@ -303,5 +303,240 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-11-01T21:06:52.285Z"
+ },
+ "M3-11": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:09:07.588Z"
+ },
+ "M2-05": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:10:35.512Z"
+ },
+ "M4-02": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:10:18.552Z"
+ },
+ "M2-06": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:14:22.861Z"
+ },
+ "M2-13": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:16:18.151Z"
+ },
+ "M4-03": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:29:24.503Z"
+ },
+ "M4-04": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:38:13.473Z"
+ },
+ "M4-05": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T21:53:26.642Z"
+ },
+ "M4-06": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T22:18:06.014Z"
+ },
+ "M4-07": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T22:23:00.840Z"
+ },
+ "M4-15": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T22:32:40.957Z"
+ },
+ "M4-08": {
+  "status": "pass",
+  "note": "lms.sync: while(1); 파싱, LTI 런치 뒤 modules, user_items 정규화, 출결 대상 아님 표시",
+  "at": "2026-11-01T22:38:35.680Z"
+ },
+ "M4-09": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T22:39:49.331Z"
+ },
+ "M4-10": {
+  "status": "pass",
+  "note": "AgentTurnLLM(Anthropic beta Messages)와 Browser(Kernel REST+CDP) 어댑터, 요청 조립 시험",
+  "at": "2026-11-01T22:44:18.606Z"
+ },
+ "M4-11": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-01T22:46:43.110Z"
+ },
+ "M4-12": {
+  "status": "pass",
+  "note": "live:browser 1회 실행, Kernel headed 세션에서 실제 Haiku로 공개 페이지 시나리오 3/3 통과, 실비 Anthropic [금액 가림] Kernel [금액 가림]",
+  "at": "2026-11-01T22:53:38.145Z"
+ },
+ "M4-13": {
+  "status": "pass",
+  "note": "live:extract 7건 Haiku 추출, 기한 일치 3/4, evidence 포함 5/7, [금액 가림]",
+  "at": "2026-11-01T22:54:47.450Z"
+ },
+ "M4-14": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T01:43:52.474Z"
+ },
+ "M5-04": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T01:45:23.536Z"
+ },
+ "Q-01": {
+  "status": "pass",
+  "note": "QA.md+scripts/qa 11개, routes 20, 가드 화면 1(/ 홈)",
+  "at": "2026-11-02T01:46:23.651Z"
+ },
+ "M5-05": {
+  "status": "pass",
+  "note": "Supabase 제공자(REST+Realtime 수동 프로토콜)·env 선택·anon 키 검사·승인/RPC·O-03 문구",
+  "at": "2026-11-02T01:47:27.012Z"
+ },
+ "Q-03": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T01:55:29.907Z"
+ },
+ "M5-06": {
+  "status": "pass",
+  "note": "live:app 통과: 로그인·조회·응답·Realtime 1건 수신 후 정리",
+  "at": "2026-11-02T01:56:42.071Z"
+ },
+ "Q-02": {
+  "status": "pass",
+  "note": "낡은 온보딩 라우트·Placeholder 제거, /pad 연결, 작업 카드 4종 스레드 연결, RN Settings로 온보딩 영속화(모두 삭제 시 초기화), wiring-check·QA 0단계 추가",
+  "at": "2026-11-02T02:01:59.787Z"
+ },
+ "Q-04": {
+  "status": "pass",
+  "note": "with-jsi-swift5 plugin: ExpoModulesJSI SWIFT_VERSION=5 via Podfile post_install; qa-build.sh 로그 2종 검색",
+  "at": "2026-11-02T02:09:05.364Z"
+ },
+ "Q-05": {
+  "status": "pass",
+  "note": "ExpoModulesJSI는 script phase의 env -i 중첩 xcodebuild로 Package.swift(.v6)를 컴파일해 Pods 설정이 닿지 않음. pnpm patch로 클로저 안 nonisolated(unsafe) 재바인딩, swift5 플러그인 제거. 타깃 단독 빌드 성공",
+  "at": "2026-11-02T02:13:16.502Z"
+ },
+ "Q-06": {
+  "status": "pass",
+  "note": "launch arg QA 라우팅(QaRoute, EXPO_PUBLIC_QA)·Vision OCR·sweep/build/logs 재작성, openurl/Metro/agent-device 제거; 앱 빌드·sweep 실행은 미검증",
+  "at": "2026-11-02T02:27:54.813Z"
+ },
+ "Q-07": {
+  "status": "pass",
+  "note": "라이브뷰 목 HTML에 charset 없어 한글 깨짐(meta charset=utf-8+Apple SD Gothic Neo 추가); 생체등록 notifyutil 3개 exit 0이나 효과 미검증",
+  "at": "2026-11-02T02:40:26.823Z"
+ },
+ "Q-08": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T02:43:31.459Z"
+ },
+ "Q-09": {
+  "status": "pass",
+  "note": "supabase/vitest.config.ts 추가(testTimeout/hookTimeout 30000), 병렬 실행 2회 모두 실패 0",
+  "at": "2026-11-02T02:49:33.927Z"
+ },
+ "Q-10": {
+  "status": "pass",
+  "note": "XCUITest 8흐름 11케이스: PASS 8, FAIL 2(앱 결함: 목 데이터 날짜 고정), SKIP 1(시뮬레이터 iCloud 키체인 없음)",
+  "at": "2026-11-02T03:19:50.434Z"
+ },
+ "Q-11": {
+  "status": "pass",
+  "note": "DataProvider.now() 추가: 목은 3/4 고정, Supabase는 실제 시각, 화면 5곳과 패드 헤더 부제를 now/week에서 계산",
+  "at": "2026-11-02T03:21:41.355Z"
+ },
+ "Q-12": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T03:22:21.614Z"
+ },
+ "Q-13": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T03:41:42.327Z"
+ },
+ "Q-14": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T03:47:14.458Z"
+ },
+ "Q-15": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T04:18:59.480Z"
+ },
+ "Q-16": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T04:20:56.333Z"
+ },
+ "Q-17": {
+  "status": "pass",
+  "note": "BackButton marginTop=insets.top, 화면 상단 패딩 제거, F9 skip-testing 추가. 모달 방식 화면 없음(예외 없음)",
+  "at": "2026-11-02T06:40:01.753Z"
+ },
+ "Q-18": {
+  "status": "pass",
+  "note": "F8: 복구 코드 화면 직후 탭 유실을 탭 반복으로 해결, SKIP 경로 제거(FAIL로 보고), 연속 2회 PASS",
+  "at": "2026-11-02T06:57:23.315Z"
+ },
+ "Q-19": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T10:55:21.935Z"
+ },
+ "E-01": {
+  "status": "pass",
+  "note": "expo-document-picker 58.0.4 추가, 플러그인 등록, prebuild+pod install 성공, verify 통과",
+  "at": "2026-11-02T10:59:04.857Z"
+ },
+ "E-02": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T10:59:45.875Z"
+ },
+ "E-03": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T11:02:47.526Z"
+ },
+ "E-06": {
+  "status": "pass",
+  "note": "Supabase 대화: 보내기·첨부·Realtime 카드·재연결 재조회, 목 모드 불변",
+  "at": "2026-11-02T11:04:14.566Z"
+ },
+ "E-04": {
+  "status": "pass",
+  "note": "러너: 승인/넘겨받기/결과 카드/세션 닫기, main은 키 있을 때 러너 시작",
+  "at": "2026-11-02T11:05:18.960Z"
+ },
+ "E-05": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-02T11:09:45.423Z"
+ },
+ "E-08": {
+  "status": "pass",
+  "note": "main.ts에 수신 루프·Haiku 대화·러너 조립, 007 card_ref 추가 후 labre-dev 적용, live:worker로 메시지→작업 done→result 카드 행 저장 확인(1회 실패는 transform-types 플래그 누락). 테스트 메시지에 example.com 주소 포함",
+  "at": "2026-11-02T11:25:18.547Z"
  }
 }

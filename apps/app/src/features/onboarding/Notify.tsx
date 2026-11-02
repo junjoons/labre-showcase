@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text, useTheme } from '../../theme';
+import { BackButton } from '../../components/BackButton';
 
 // S-04 알림 허용 (Onboarding-4). 홈 화면 추가 안내는 네이티브 앱이라 넣지 않는다.
 type Phase = 'ask' | 'allowed' | 'denied';
@@ -46,17 +47,10 @@ export function Notify({ onDone, onBack }: { onDone: () => void; onBack: () => v
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 20 }}
+      contentContainerStyle={{ padding: 24, gap: 20 }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          onPress={onBack}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Text size={22}>‹</Text>
-        </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+        <BackButton onPress={onBack} />
         <Text size={15} style={{ color: colors.fg2 }}>
           마지막 단계
         </Text>

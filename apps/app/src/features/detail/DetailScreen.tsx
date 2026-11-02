@@ -15,8 +15,10 @@ import { levelWord } from '../../components/input/meter';
 import { useData } from '../../data';
 import type { DeadlineItem, ReportReason } from '../../data';
 import { Text, useTheme } from '../../theme';
+import { ddayLabel } from '../week/ddayLabel';
 import { dDay } from '../../../../../packages/shared/src/date/seoul';
 import { ctaLabel, isCheck, linkLabel, reasonOptions, splitMark, whenLabel } from './detailModel';
+import { BackButton } from '../../components/BackButton';
 
 function Field({ label, value }: { label: string; value: string }) {
   const { colors } = useTheme();
@@ -37,7 +39,7 @@ export function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [item, setItem] = useState<DeadlineItem | null>(null);
   const [sheet, setSheet] = useState(false);
-  const now = new Date();
+  const now = data.now();
 
   useEffect(() => {
     let alive = true;
@@ -56,7 +58,7 @@ export function DetailScreen() {
     ? { tone: 'na', label: '해당 안 됨' }
     : check
       ? { tone: 'check', label: '확인 필요' }
-      : { tone: days === 1 || days === 2 ? 'dday' : 'fill', label: `D-${days}` };
+      : { tone: days === 1 || days === 2 ? 'dday' : 'fill', label: ddayLabel(days) };
   const [pre, mark, post] = splitMark(item.quote ?? '', item.quoteMark);
 
   const report = async (reason: ReportReason) => {
@@ -72,14 +74,7 @@ export function DetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="대화로"
-          onPress={() => router.back()}
-          style={{ minHeight: TOUCH_MIN, justifyContent: 'center' }}
-        >
-          <Text style={{ color: colors.accentText }}>‹</Text>
-        </Pressable>
+        <BackButton />
 
         {reported ? (
           <View

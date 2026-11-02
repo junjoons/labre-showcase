@@ -1,0 +1,45 @@
+export type ApprovalScope = 'once' | 'task' | 'until' | 'always';
+
+export interface MessageRow {
+  id: string;
+  direction: string;
+  body: string | null;
+  card: unknown;
+  created_at: string;
+}
+export interface TaskRow {
+  id: string;
+  goal: string | null;
+  status: string;
+  created_at: string;
+}
+export interface ApprovalRow {
+  id: string;
+  task_id: string | null;
+  tier: string;
+  action: string;
+  summary: string | null;
+  status: string;
+}
+export interface StepRow {
+  id: number;
+  task_id: string;
+  action: string | null;
+  target: string | null;
+  result: string | null;
+}
+
+export interface ChatSnapshot {
+  messages: MessageRow[];
+  tasks: TaskRow[];
+  approvals: ApprovalRow[];
+  steps: StepRow[];
+}
+
+export interface ChatFile {
+  name: string;
+  bytes: Uint8Array;
+  mimeType?: string;
+}
+
+export type ChatTable = 'messages' | 'tasks' | 'approvals' | 'task_steps';

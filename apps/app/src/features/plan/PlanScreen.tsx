@@ -6,6 +6,7 @@ import { BottomSheet } from '../../components/input';
 import { Text, useTheme } from '../../theme';
 import { COMPARE, NEXT_PAYMENT, PLUS_PRICE } from './model';
 import { usePlan } from './PlanContext';
+import { BackButton } from '../../components/BackButton';
 
 function Mark({ on }: { on: boolean }) {
   const { colors } = useTheme();
@@ -25,15 +26,8 @@ export function PlanScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 24 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="설정으로 돌아가기"
-          onPress={() => router.back()}
-          style={{ minHeight: TOUCH_MIN, justifyContent: 'center' }}
-        >
-          <Text style={{ color: colors.accentText }}>‹</Text>
-        </Pressable>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 56, gap: 24 }}>
+        <BackButton />
 
         <View style={{ gap: 8 }}>
           <Text size={30} style={{ fontWeight: '800' }} accessibilityRole="header">

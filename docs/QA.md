@@ -82,3 +82,7 @@ QA 빌드는 `EXPO_PUBLIC_QA=1`로 Release 빌드한 것이며, `_layout.tsx`의
 ## 12. 맥 워커 본인 계정 자동 동기화 (E-13)
 
 [학교 시스템 연동 세부 가림]
+
+## 13. 금고 Supabase 제공자 Hermes 확인 (D-03)
+
+(보안 관련: 생략)

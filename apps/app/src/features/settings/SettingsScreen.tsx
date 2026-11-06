@@ -5,6 +5,7 @@ import { Button, Card, SectionLabel, TOUCH_MIN } from '../../components/display'
 import { GroupRow, Segment, Switch } from '../../components/input';
 import { useData } from '../../data';
 import type { Profile } from '../../data';
+import { useAuth } from '../auth/AuthContext';
 import { useOnboarding } from '../onboarding/OnboardingContext';
 import { usePlan } from '../plan/PlanContext';
 import { Text, useTheme } from '../../theme';
@@ -55,6 +56,7 @@ export function SettingsScreen() {
   const { plan, cancelled, cancel, resume, reset } = usePlan();
   const { reset: resetOnboarding } = useOnboarding();
   const [sheet, setSheet] = useState<'cancel' | 'erase' | null>(null);
+  const auth = useAuth();
 
   useEffect(() => {
     let alive = true;
@@ -213,6 +215,15 @@ export function SettingsScreen() {
             )}
           </View>
         </Section>
+
+        {auth.required ? (
+          <Section
+            label="계정"
+            note="이 기기에서만 로그아웃해요. 다시 들어오려면 Apple로 로그인해요."
+          >
+            <GroupRow label="로그아웃" onPress={() => void auth.signOut()} />
+          </Section>
+        ) : null}
 
         <Card>
           <Button variant="ghost" title="내 데이터 모두 삭제" onPress={() => setSheet('erase')} />

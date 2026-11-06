@@ -1,40 +1,29 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Settings } from 'react-native';
-import {
-  DataProviderRoot,
-  MockProvider,
-  SupabaseProvider,
-  readDataConfig,
-  type DataEnv,
-} from '../data';
-import { readQaSession } from '../data/qaSession';
+import { DataProviderRoot, MockProvider, SupabaseProvider } from '../data';
+import { AuthProvider, useAuth } from '../features/auth/AuthContext';
+import { auth, supabaseTarget } from '../features/auth/appAuth';
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingContext';
 import { PlanProvider } from '../features/plan/PlanContext';
+import { withPushCleanup } from '../features/push/pushAuth';
+import { unregisterDevicePush } from '../features/push/pushRuntime';
 import { usePushLinks } from '../features/push/usePushLinks';
+import { usePushRegistration } from '../features/push/usePushRegistration';
 import { useVaultRefresh } from '../features/vault/useVaultRefresh';
 import { ThemeProvider } from '../theme';
 
-// 정적 접근이어야 Metro가 EXPO_PUBLIC_ 값을 번들에 넣는다. 로그인 세션이 붙기 전까지 토큰은 없다.
-declare const process: { env: DataEnv & { EXPO_PUBLIC_QA?: string } };
-const dataConfig = readDataConfig({
-  EXPO_PUBLIC_DATA_PROVIDER: process.env.EXPO_PUBLIC_DATA_PROVIDER,
-  EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
-  EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
-});
+// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환한다.
+declare const process: { env: { EXPO_PUBLIC_QA?: string } };
 // 목 데이터(3/2 주 샘플)의 기준일. 목 모드의 모든 화면이 이 시각을 쓴다.
 const MOCK_NOW = new Date('2026-03-04T11:12:00+09:00');
-// QA 빌드만 launch arg로 가상 학생의 세션을 받는다(일반 빌드는 EXPO_PUBLIC_QA 치환으로 제거된다).
-const qaSession = process.env.EXPO_PUBLIC_QA === '1' ? readQaSession((k) => Settings.get(k)) : null;
-const provider = qaSession
-  ? new SupabaseProvider({
-      url: qaSession.url,
-      anonKey: qaSession.anonKey,
-      getToken: async () => qaSession.token,
-    })
-  : dataConfig.kind === 'supabase'
-    ? new SupabaseProvider({ ...dataConfig, getToken: async () => null })
-    : new MockProvider({ now: () => MOCK_NOW });
+const getToken = () => auth.getToken();
+// 로그아웃 때 이 기기의 푸시 토큰 행을 먼저 지운다.
+const appAuthSource = withPushCleanup(auth, unregisterDevicePush);
+// 세션 출처와 대상은 appAuth 하나에서 온다(금고 제공자와 같은 값).
+const provider = supabaseTarget
+  ? new SupabaseProvider({ ...supabaseTarget, getToken })
+  : new MockProvider({ now: () => MOCK_NOW });
 
 // QA 빌드 전용: launch arg -qaRoute <경로> [-qaOnboarded 1]. 일반 빌드는 EXPO_PUBLIC_QA 치환으로 제거된다.
 function QaRoute() {
@@ -51,22 +40,53 @@ function QaRoute() {
   return null;
 }
 
+// 세션이 없으면 로그인 화면만 남긴다. 새 라우트는 여기 보호 목록에 넣는다(wiring-check가 검사).
+function AppStack() {
+  const { required, status } = useAuth();
+  const signedIn = !required || status === 'signedIn';
+  usePushRegistration();
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding/index" />
+        <Stack.Screen name="onboarding/connect" />
+        <Stack.Screen name="onboarding/department" />
+        <Stack.Screen name="onboarding/notify" />
+        <Stack.Screen name="week" />
+        <Stack.Screen name="briefing" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="deadline/[id]" />
+        <Stack.Screen name="record" />
+        <Stack.Screen name="record-done" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="plan" />
+        <Stack.Screen name="exam" />
+        <Stack.Screen name="pad" />
+        <Stack.Screen name="vault" />
+        <Stack.Screen name="live" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
 export default function RootLayout() {
   usePushLinks();
   useVaultRefresh();
   return (
     <ThemeProvider>
-      <DataProviderRoot provider={provider}>
-        <OnboardingProvider>
-          <PlanProvider>
-            {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="briefing" options={{ presentation: 'fullScreenModal' }} />
-              <Stack.Screen name="record-done" options={{ presentation: 'modal' }} />
-            </Stack>
-          </PlanProvider>
-        </OnboardingProvider>
-      </DataProviderRoot>
+      <AuthProvider source={appAuthSource}>
+        <DataProviderRoot provider={provider}>
+          <OnboardingProvider>
+            <PlanProvider>
+              {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
+              <AppStack />
+            </PlanProvider>
+          </OnboardingProvider>
+        </DataProviderRoot>
+      </AuthProvider>
     </ThemeProvider>
   );
 }

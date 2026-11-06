@@ -9,8 +9,17 @@
     "ios": {
       "bundleIdentifier": "app.labre.app",
       "supportsTablet": false,
-      "appleTeamId": "<가림:apple-id>"
+      "appleTeamId": "<가림:apple-id>",
+      "usesAppleSignIn": true,
+      "entitlements": { "aps-environment": "development" }
     },
-    "plugins": ["expo-router", "expo-dev-client", "expo-document-picker"]
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      "expo-document-picker",
+      "expo-apple-authentication",
+      "expo-secure-store",
+      "expo-notifications"
+    ]
   }
 }

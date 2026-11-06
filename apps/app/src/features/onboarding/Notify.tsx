@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text, useTheme } from '../../theme';
+import { registerDevicePush } from '../push/pushRuntime';
 import { BackButton } from '../../components/BackButton';
 
 // S-04 알림 허용 (Onboarding-4). 홈 화면 추가 안내는 네이티브 앱이라 넣지 않는다.
@@ -21,6 +22,7 @@ export function Notify({ onDone, onBack }: { onDone: () => void; onBack: () => v
     try {
       const { status } = await Notifications.requestPermissionsAsync();
       setPhase(status === 'granted' ? 'allowed' : 'denied');
+      if (status === 'granted') void registerDevicePush();
     } catch {
       setPhase('denied');
     }

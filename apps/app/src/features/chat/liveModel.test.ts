@@ -127,6 +127,22 @@ describe('buildLive', () => {
     expect(items.map((i) => i.kind)).toEqual(['otp', 'easy_auth', 'handoff']);
     expect(items[0]).toMatchObject({ approvalId: 'a1' });
   });
+  it('넘겨받기 계열 카드는 작업 id를 들고 있어 라이브 뷰가 그 작업을 연다', () => {
+    const row = (id: string, action: string, task_id: string | null) => ({
+      id,
+      task_id,
+      tier: 'human',
+      action,
+      summary: '요청',
+      status: 'pending',
+    });
+    const items = buildLive(
+      snap({
+        approvals: [row('a1', 'otp', 't1'), row('a2', 'handoff', 't2'), row('a3', 'x', null)],
+      }),
+    );
+    expect(items).toMatchObject([{ taskId: 't1' }, { taskId: 't2' }, { taskId: null }]);
+  });
   it('워커의 결과 보고 행은 끝난 작업의 결과 카드가 되고 작업의 일반 카드는 숨긴다', () => {
     const items = buildLive(
       snap({

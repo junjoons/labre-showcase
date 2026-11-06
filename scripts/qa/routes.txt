@@ -2,6 +2,7 @@
 # 순회는 launch arg `-qaRoute <경로> -qaOnboarded 1` 로 연다(QA 빌드 전용, 딥링크·Metro 안 씀).
 # -qaOnboarded 1 이 온보딩 완료로 취급하므로 가드가 걸린 `/` 도 그대로 순회된다.
 # 탭해야 열리는 화면 내부 상태는 순회 대상이 아니다.
+# /sign-in 은 순회하지 않는다. QA 빌드는 -qaToken 세션으로 로그인 화면을 거치지 않아 보호 스택에서 빠진다.
 /
 /onboarding
 /onboarding/connect

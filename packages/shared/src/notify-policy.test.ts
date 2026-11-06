@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isBlockedAt,
+  NIGHT_BLOCK,
   nextAllowedTime,
   planNotifications,
   WEEKLY_PUSH_BUDGET,
+  type NightRules,
   type NotifyCandidate,
 } from './notify-policy';
 
+// 야간 차단을 다시 켠 설정(법률 검토 뒤 쓸 모양). 현재 설정 NIGHT_BLOCK은 아무것도 막지 않는다
+const PROACTIVE_ON: NightRules = { ...NIGHT_BLOCK, proactive: true };
 const kst = (s: string) => new Date(`${s}+09:00`);
 const cand = (
   id: string,
@@ -16,20 +21,61 @@ const cand = (
 
 describe('nextAllowedTime', () => {
   it('허용 시간대는 그대로', () => {
-    expect(nextAllowedTime(kst('2026-03-04T08:00:00')).getTime()).toBe(
+    expect(nextAllowedTime(kst('2026-03-04T08:00:00'), 'proactive', PROACTIVE_ON).getTime()).toBe(
       kst('2026-03-04T08:00:00').getTime(),
     );
-    expect(nextAllowedTime(kst('2026-03-04T20:59:00')).getTime()).toBe(
+    expect(nextAllowedTime(kst('2026-03-04T20:59:00'), 'proactive', PROACTIVE_ON).getTime()).toBe(
       kst('2026-03-04T20:59:00').getTime(),
     );
   });
   it('21시 이후는 다음 날 08:00', () => {
-    expect(nextAllowedTime(kst('2026-03-04T21:00:00'))).toEqual(kst('2026-03-05T08:00:00'));
-    expect(nextAllowedTime(kst('2026-03-04T23:59:00'))).toEqual(kst('2026-03-05T08:00:00'));
+    expect(nextAllowedTime(kst('2026-03-04T21:00:00'), 'proactive', PROACTIVE_ON)).toEqual(
+      kst('2026-03-05T08:00:00'),
+    );
+    expect(nextAllowedTime(kst('2026-03-04T23:59:00'), 'proactive', PROACTIVE_ON)).toEqual(
+      kst('2026-03-05T08:00:00'),
+    );
   });
   it('0~8시 이전은 같은 날 08:00', () => {
-    expect(nextAllowedTime(kst('2026-03-05T00:00:00'))).toEqual(kst('2026-03-05T08:00:00'));
-    expect(nextAllowedTime(kst('2026-03-05T07:59:00'))).toEqual(kst('2026-03-05T08:00:00'));
+    expect(nextAllowedTime(kst('2026-03-05T00:00:00'), 'proactive', PROACTIVE_ON)).toEqual(
+      kst('2026-03-05T08:00:00'),
+    );
+    expect(nextAllowedTime(kst('2026-03-05T07:59:00'), 'proactive', PROACTIVE_ON)).toEqual(
+      kst('2026-03-05T08:00:00'),
+    );
+  });
+});
+
+describe('야간 규칙 (Q-25)', () => {
+  const night = kst('2026-03-04T23:00:00');
+  const day = kst('2026-03-04T12:00:00');
+  const categories = ['proactive', 'task_response', 'ad'] as const;
+
+  it('현재 설정에서는 세 분류 모두 밤에도 보내진다', () => {
+    for (const c of categories) {
+      expect(isBlockedAt(c, night)).toBe(false);
+      expect(nextAllowedTime(night, c)).toEqual(night);
+    }
+    const r = planNotifications([cand('a', 'd1', '2026-03-05', '2026-03-04T23:00:00')]);
+    expect(r.push[0]?.sendAt).toEqual(night);
+  });
+
+  it('설정에서 proactive만 켜면 proactive만 밤에 막히고 다음 08:00으로 미뤄진다', () => {
+    expect(isBlockedAt('proactive', night, PROACTIVE_ON)).toBe(true);
+    expect(isBlockedAt('task_response', night, PROACTIVE_ON)).toBe(false);
+    expect(isBlockedAt('ad', night, PROACTIVE_ON)).toBe(false);
+    expect(isBlockedAt('proactive', day, PROACTIVE_ON)).toBe(false);
+    expect(nextAllowedTime(night, 'proactive', PROACTIVE_ON)).toEqual(kst('2026-03-05T08:00:00'));
+    expect(nextAllowedTime(night, 'task_response', PROACTIVE_ON)).toEqual(night);
+  });
+
+  it('planNotifications도 같은 설정을 따른다', () => {
+    const r = planNotifications(
+      [cand('a', 'p2', '2026-03-05', '2026-03-04T23:00:00')],
+      [],
+      PROACTIVE_ON,
+    );
+    expect(r.push[0]?.sendAt).toEqual(kst('2026-03-05T08:00:00'));
   });
 });
 
@@ -60,10 +106,14 @@ describe('planNotifications', () => {
   });
 
   it('야간 변경은 다음 날 아침 슬롯으로 밀려 그날 d1과 묶임', () => {
-    const r = planNotifications([
-      cand('a', 'change', '2026-03-10', '2026-03-04T22:00:00'),
-      cand('b', 'd1', '2026-03-06', '2026-03-05T08:00:00'),
-    ]);
+    const r = planNotifications(
+      [
+        cand('a', 'change', '2026-03-10', '2026-03-04T22:00:00'),
+        cand('b', 'd1', '2026-03-06', '2026-03-05T08:00:00'),
+      ],
+      [],
+      PROACTIVE_ON,
+    );
     expect(r.push).toHaveLength(1);
     expect(r.push[0]?.sendAt).toEqual(kst('2026-03-05T08:00:00'));
   });

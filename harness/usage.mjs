@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 서브에이전트 transcript의 message.usage를 슬라이스별로 합산한다. LLM을 쓰지 않는다.
 // 위치: ~/.claude/projects/<프로젝트>/<세션ID>/subagents/agent-*.jsonl (재귀 탐색)
-// 귀속: 첫 사용자 메시지 어디서든(Workflow는 서문이 붙고 들여쓴다) 줄머리의 SLICE:<id>. review:·관리자 등 마커 없는 것은 별도 집계. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
+// 귀속: 첫 assistant 응답 전 사용자 메시지 어디서든(Workflow는 릴레이 메시지가 먼저 오고 계산된 과제가 둘째다) 줄머리의 SLICE:<id>. review:·관리자 등 마커 없는 것은 별도 집계. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -43,8 +43,8 @@ function classify(use) {
 
 for (const f of files) {
   const lines = readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
-  const first = lines.find((l) => l.type === 'user');
-  const head = textOf(first?.message?.content);
+  const firstAsst = lines.findIndex((l) => l.type === 'assistant');
+  const head = lines.slice(0, firstAsst < 0 ? lines.length : firstAsst).filter((l) => l.type === 'user').map((l) => textOf(l.message?.content)).join('\n');
   const m = head.match(/^\s*SLICE:(\S+)/m);
   if (!m) { unattributed++; const kind = /^\s*review:/m.test(head) ? 'review' : /harness-manager/.test(head) ? 'manager' : '기타'; others[kind] = (others[kind] ?? 0) + 1; continue; }
   const s = (slices[m[1]] ??= { ...zero(), verifyRuns: 0, verifyFails: 0, models: [] });

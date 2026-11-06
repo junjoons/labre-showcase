@@ -603,5 +603,80 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-11-02T17:23:58.830Z"
+ },
+ "D-01": {
+  "status": "pass",
+  "note": "expo-apple-authentication/secure-store 58.0.2 추가, app.json 설정, prebuild+pod install 성공, entitlements에 aps-environment/applesignin, Podfile.lock에 ExpoAppleAuthentication/ExpoSecureStore 확인, QA.md 9절 추가",
+  "at": "2026-11-06T06:45:43.313Z"
+ },
+ "D-05": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T06:50:04.894Z"
+ },
+ "D-02": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T06:55:00.412Z"
+ },
+ "D-06": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T07:09:14.215Z"
+ },
+ "D-07": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T07:19:01.938Z"
+ },
+ "D-08": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T07:37:02.140Z"
+ },
+ "D-03": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T07:40:45.672Z"
+ },
+ "D-04": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T07:44:51.613Z"
+ },
+ "D-09": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T07:53:55.385Z"
+ },
+ "D-13": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T08:11:26.822Z"
+ },
+ "D-14": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T08:13:41.964Z"
+ },
+ "D-15": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T09:27:38.136Z"
+ },
+ "D-16": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T11:28:43.420Z"
+ },
+ "D-17": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T11:51:05.608Z"
+ },
+ "D-18": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T13:55:25.288Z"
  }
 }

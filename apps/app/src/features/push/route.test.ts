@@ -14,6 +14,8 @@ describe('pushTarget', () => {
     expect(pushTarget({ type: 'change' })).toEqual({ kind: 'route', href: '/' });
     expect(pushTarget({ type: 'weekly' })).toEqual({ kind: 'route', href: '/briefing' });
     expect(pushTarget({ type: 'week' })).toEqual({ kind: 'route', href: '/week' });
+    // D-08 시험 푸시
+    expect(pushTarget({ type: 'test', id: 'live-push' })).toEqual({ kind: 'route', href: '/' });
   });
   it('rejects bad input', () => {
     expect(pushTarget(null)).toBeNull();

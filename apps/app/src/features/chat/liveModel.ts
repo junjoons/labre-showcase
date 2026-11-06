@@ -17,8 +17,14 @@ export type LiveItem =
       /** AI가 쓴 과제의 제출이라 AI 사용 허용과 표기 확인이 필요하다 */
       aiUse: boolean;
     }
-  | { id: string; kind: 'handoff'; reason: string }
-  | { id: string; kind: 'otp' | 'easy_auth'; approvalId: string; reason: string }
+  | { id: string; kind: 'handoff'; taskId: string | null; reason: string }
+  | {
+      id: string;
+      kind: 'otp' | 'easy_auth';
+      taskId: string | null;
+      approvalId: string;
+      reason: string;
+    }
   | { id: string; kind: 'result'; title: string };
 
 export function toApprovalScope(s: ApprovalScope): DbScope {
@@ -90,9 +96,9 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
     const chatKind = a.action === 'otp' || a.action === 'easy_auth' ? a.action : null;
     items.push(
       a.tier === 'human' && chatKind
-        ? { id: `approval-${a.id}`, kind: chatKind, approvalId: a.id, reason }
+        ? { id: `approval-${a.id}`, kind: chatKind, taskId: a.task_id, approvalId: a.id, reason }
         : a.tier === 'human'
-          ? { id: `approval-${a.id}`, kind: 'handoff', reason }
+          ? { id: `approval-${a.id}`, kind: 'handoff', taskId: a.task_id, reason }
           : {
               id: `approval-${a.id}`,
               kind: 'approval',

@@ -10,10 +10,10 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { reportAnthropic, reportKernel } from '../../live/report.mjs';
 import { anthropicCostUsd } from '../../../packages/shared/src/live-budget';
-import { assertDevUrl } from '../../../supabase/live/ref';
 import { createWorker, startWorker, type Worker } from '../../../services/worker/src/main';
 import { createKernelClient } from '../../../services/worker/src/browser/kernel';
 import { SITE_ORIGIN, UPLOAD_PATH, createSite, type Site } from './site';
+import { admin, backendOf, createStudent, deleteStudent, rows, type Student } from './students';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const QA = join(ROOT, '.qa');
@@ -32,91 +32,6 @@ const { chromium } = workerRequire('playwright-core') as typeof import('playwrig
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log = (msg: string) => console.error(`[live:e2e] ${msg}`);
-
-interface Student {
-  id: string;
-  token: string;
-}
-
-interface Backend {
-  url: string;
-  anon: string;
-  service: string;
-}
-
-function backendOf(env: Record<string, string | undefined>): Backend | null {
-  const { SUPABASE_URL: url, SUPABASE_ANON_KEY: anon, SUPABASE_SERVICE_ROLE_KEY: service } = env;
-  if (!url || !anon || !service) return null;
-  assertDevUrl(url);
-  return { url: url.replace(/\/$/, ''), anon, service };
-}
-
-function admin(b: Backend) {
-  return (path: string, init: RequestInit = {}) =>
-    fetch(`${b.url}${path}`, {
-      ...init,
-      headers: {
-        apikey: b.service,
-        authorization: `Bearer ${b.service}`,
-        'content-type': 'application/json',
-        ...(init.headers as Record<string, string> | undefined),
-      },
-      signal: AbortSignal.timeout(30_000),
-    });
-}
-
-async function rows<T>(call: ReturnType<typeof admin>, path: string): Promise<T[]> {
-  const res = await call(`/rest/v1/${path}`);
-  if (!res.ok) throw new Error(`조회 실패 ${res.status}: ${path.split('?')[0]}`);
-  return (await res.json()) as T[];
-}
-
-async function createStudent(b: Backend, label: string): Promise<Student> {
-  const call = admin(b);
-  const email = `e2e-${label}-${randomBytes(4).toString('hex')}@labre-live.invalid`;
-  const password = randomBytes(18).toString('base64url');
-  const created = await call('/auth/v1/admin/users', {
-    method: 'POST',
-    body: JSON.stringify({ email, password, email_confirm: true }),
-  });
-  const body = (await created.json()) as { id?: string };
-  if (!created.ok || !body.id) throw new Error(`가상 학생 생성 실패 (${created.status})`);
-  const profile = await call('/rest/v1/profiles', {
-    method: 'POST',
-    body: JSON.stringify({ id: body.id }),
-  });
-  if (!profile.ok) throw new Error(`프로필 생성 실패 (${profile.status})`);
-  const login = await fetch(`${b.url}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: b.anon, 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const session = (await login.json()) as { access_token?: string };
-  if (!login.ok || !session.access_token) throw new Error(`로그인 실패 (${login.status})`);
-  return { id: body.id, token: session.access_token };
-}
-
-/** Storage 파일, Kernel 프로필, 학생(행은 cascade)을 지운다. 하나가 실패해도 나머지는 계속한다 */
-async function deleteStudent(
-  b: Backend,
-  s: Student,
-  kernel: ReturnType<typeof createKernelClient>,
-) {
-  const call = admin(b);
-  const paths = await rows<{ path: string }>(
-    call,
-    `task_files?select=path&user_id=eq.${s.id}`,
-  ).catch(() => []);
-  if (paths.length > 0) {
-    await call('/storage/v1/object/task-files', {
-      method: 'DELETE',
-      body: JSON.stringify({ prefixes: paths.map((p) => p.path) }),
-    }).catch(() => undefined);
-  }
-  await kernel?.deleteProfile(s.id).catch(() => undefined);
-  await call(`/auth/v1/admin/users/${s.id}`, { method: 'DELETE' }).catch(() => undefined);
-}
 
 /** 실패했을 때 지우기 전에 작업·단계·승인 상태를 짧게 남긴다(페이지 글은 잘라서) */
 async function dumpDiagnostics(call: ReturnType<typeof admin>, s: Student) {

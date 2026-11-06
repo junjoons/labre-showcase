@@ -17,7 +17,8 @@ const KNOWN_TARGETS = new Set([
 ]);
 
 // 도달성 예외: 시작 라우트에서 링크로 닿지 않아도 되는 라우트. 이유를 함께 적는다.
-const START_ROUTES = ['/', '/onboarding'];
+// /sign-in은 세션이 없을 때 _layout.tsx의 보호 스택이 여는 시작 화면이다(D-02).
+const START_ROUTES = ['/', '/onboarding', '/sign-in'];
 const KNOWN_UNLINKED = new Set([
   '/exam', // S-13 진입 경로 미정(SCREENS: 푸시 N-05로 추정). 푸시로만 열린다
   '/pad', // S-14 패드 루트. 링크 없이 앱 실행 시 index가 패드면 PadBoard를 직접 렌더한다
@@ -171,6 +172,18 @@ while (todo.length) {
 for (const [path, route] of entryRoute) {
   if (!visited.has(path) && !KNOWN_UNLINKED.has(routeKey(route))) {
     failures.push(`UNREACHABLE ${routeKey(route)}`);
+  }
+}
+
+// 보호 스택: 루트 _layout.tsx가 Stack.Protected를 쓰면 모든 라우트가 name="..."으로 나와야 한다.
+// 빠진 라우트는 expo-router가 보호 없이 붙여 세션 없이 열린다.
+const rootLayout = text.get(join(appDir, '_layout.tsx')) ?? '';
+if (/Stack\.Protected/.test(rootLayout)) {
+  const named = new Set([...rootLayout.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]));
+  for (const path of entries) {
+    if (/(^|\/)_layout\.tsx?$/.test(path)) continue;
+    const name = relative(appDir, path).replace(/\.tsx?$/, '');
+    if (!named.has(name)) failures.push(`UNGUARDED ${name}`);
   }
 }
 

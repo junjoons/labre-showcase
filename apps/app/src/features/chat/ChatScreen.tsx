@@ -23,6 +23,7 @@ import { TaskCard } from './cards/TaskCard';
 import { approvalReply, type TaskStep } from './cards/taskCardModel';
 import { Bubble, DateDivider, SystemChip } from './Bubble';
 import { Composer } from './Composer';
+import { liveHref } from '../live/liveAccess';
 import { QuickChips } from './QuickChips';
 
 export type CardKind =
@@ -169,7 +170,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
           <HandoffCard
             reason={item.reason}
             remainingSec={0}
-            onOpenLive={() => router.push('/live')}
+            onOpenLive={() => router.push(liveHref(item.taskId) as never)}
           />
         );
       case 'otp':
@@ -177,7 +178,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
           <OtpCard
             reason={item.reason}
             onSubmit={(code) => live!.submitOtp(item.approvalId, code)}
-            onOpenLive={() => router.push('/live')}
+            onOpenLive={() => router.push(liveHref(item.taskId) as never)}
           />
         );
       case 'easy_auth':
@@ -185,7 +186,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
           <EasyAuthCard
             reason={item.reason}
             onContinue={() => void live!.respondApproval(item.approvalId, 'approved')}
-            onOpenLive={() => router.push('/live')}
+            onOpenLive={() => router.push(liveHref(item.taskId) as never)}
           />
         );
       case 'result':

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { changedPush, d1Push, pushLines, requiredPush, uncertainPush, weeklyPush } from './push';
+import {
+  changedPush,
+  d1Push,
+  pushLines,
+  requiredPush,
+  testPush,
+  uncertainPush,
+  weeklyPush,
+} from './push';
 
 const now = new Date('2026-03-04T09:00:00Z'); // 서울 3/4 18:00
 const at = (s: string) => new Date(`${s}+09:00`);
@@ -62,5 +70,8 @@ describe('push templates', () => {
     expect(pushLines(t)).toBe(
       '[D-1] 학생회 MT 참가 신청\n3/5(목) 23:59까지 · 융합전자 1학년\n신청 링크 ›',
     );
+  });
+  it('시험 푸시는 시계 값만 담는다', () => {
+    expect(pushLines(testPush({ now }))).toBe('[시험] Labre 알림\n3/4 18:00 발송 확인');
   });
 });

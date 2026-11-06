@@ -75,3 +75,8 @@ export function requiredPush(i: {
     action: '신청 링크 ›',
   };
 }
+
+/** 시험 푸시(live:push). 날짜·시각은 호출자가 준 시계 값이다 */
+export function testPush(i: { now: Date }): PushText {
+  return { title: '[시험] Labre 알림', body: `${md(i.now)} ${hhmm(i.now)} 발송 확인`, action: '' };
+}

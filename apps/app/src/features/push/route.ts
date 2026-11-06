@@ -14,6 +14,8 @@ export function pushTarget(data: PushPayload | null | undefined): PushTarget | n
       return { kind: 'route', href: '/' };
     case 'weekly': // 월요일 브리핑 -> S-07
       return { kind: 'route', href: '/briefing' };
+    case 'test': // D-08 시험 푸시 -> 홈
+      return { kind: 'route', href: '/' };
     case 'week': // 위젯 -> S-06
       return { kind: 'route', href: '/week' };
     case 'link': {

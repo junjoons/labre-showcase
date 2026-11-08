@@ -164,3 +164,16 @@
 - D-46 pass 실학생에게 틀린 정보를 보이는 목 잔재 정리: (보안 관련: 생략)
 - D-47 pass 대화 움직임 자연스럽게: (보안 관련: 생략)
 - D-48 pass 대화 담당을 개인 비서 말투로: (보안 관련: 생략)
+- D-49 pass 대화 말투 평가: §6 시나리오 27개와 채점 기준을 오프라인 평가(가짜 LLM)와 예산 보호 live 평가로: 27개 시나리오 오프라인(pnpm eval:chat)과 live:chat-eval(진입 run.mjs 등록, evals/live/chat-eval) 구현, 코드 단언 10게이트, D-47 기준·D-48 이후 2회 live 결과를 PROBE.md에 기록, 침묵 6~7/19로 낮음(reply 대신 데이터 도구 호출·reply 밖 글), 한계: 시나리오당 1회·판정기 없음
+- D-51 pass 대화 화면에서 빠른 질문 칩 줄 없애기: ChatScreen 칩 줄·QuickChips·testChips 삭제, 오프셋은 칩 높이 비의존. 캡처 .qa/d51-{collapsed,focus}-{light,dark}.jpg, flows PASS, wiring ok, qaRoute 0
+- D-50 pass 말해야 할 때 침묵하지 않기: (보안 관련: 생략)
+- D-52 pass 출결 항목 문구 정리(날짜 중복·교수 이름·과목 꼬리 제거), 맡김 확인 한 번만, 확인 말풍선이 카드보다 먼저: 네, 바로 볼게요. 확인 하나, 카드 1ms 뒤, 출석부 이름 제거; I1~I3 수정 전 실패 수정 후 통과; 진입점 interaction.createTask/attendance(main.ts handleMessage)
+- D-54 pass 마감 질문의 기간 지키기(오늘·내일·이번 주·다음 주·특정 날짜), 개수 줄·5건 제한·자연스러운 빈 결과: 마감 기간(오늘·내일·이번 주·다음 주·날짜) 코드 판정, 개수 줄·5건·빈 결과 템플릿, 카드 card_ref로 item_update 번호 일치. 진입점 main.ts:187 createInteraction→204 handleMessage→deadlines_list. eval J1~J5 수정 전 5건 실패, 후 통과. live 실대화 1회는 미실행
+- D-53 pass Markdown 말풍선 크기(내용 폭·전체 높이)와 왼쪽 가장자리 "❯" 탭 제거: (보안 관련: 생략)
+- D-55 pass 대화 담당 족쇄 풀기: (보안 관련: 생략)
+- H-01 pass 하네스 처리량 모드 0·1단계: (보안 관련: 생략)
+- D-56 pass D-55 보안 리뷰 후속: (보안 관련: 생략)
+- D-57 pass 기억 P0: (보안 관련: 생략)
+- D-58 pass 기억한 내용 보기 화면(실제 데이터: 목록, 하나 지우기·되돌리기, 전부 지우기 확인)과 대화의 '기억했어요' 칩: 기억 화면(/memory: 묶음 목록·상세 지우기·되돌리기 바·전부 지우기 시트·빈 상태)과 대화 기억 칩 연결. 연결: SettingsScreen 기억한 내용 보기 → router.push('/memory') → MemoryScreen, LiveRow → MemoryChips(buildLive memoryChip). 증거: Release QA 빌드, qa-flows 전부 PASS(F7b_Memory 5건 포함), wiring-check ok, 일반 번들 qaRoute 0. 캡처 .qa/d58-list|undo|erase|chips-light|dark.jpg 8장(402x874). 설정 묶음은 마감 형식 있을 때·반말일 때만 표시
+- D-59 pass 루틴 P1: (보안 관련: 생략)
+- D-60 pass 알림·루틴 화면(보기, 끄기·켜기, 지우기·되돌리기)과 대화의 루틴 카드: 알림·루틴 화면(/routines: 기본 알림, 내 루틴 n/10, 끄기·켜기 RPC와 실패 시 복구, 지우기 시트·되돌리기 바)과 대화 routine_saved·routine_cancelled 카드. 연결: SettingsScreen 알림·루틴 행 → router.push('/routines') → RoutinesScreen, LiveRow → RoutineCards(buildLive routineCard), 카드 [알림·루틴 보기] → /routines. 증거: Release QA 빌드, qa-flows 31건 중 실패 0(F7c_Routines 4건 포함, 건너뜀 5는 E2E 환경), wiring-check ok, 일반 번들 qaRoute 0·QA 픽스처 0. 캡처 .qa/d60-list|off|undo|chat-light|dark.jpg 8장(402x874, iPhone 17 pt 크기. 393pt 기기 아님). 기본 알림은 notify_settings를 앱이 쓰는 곳이 없어 SYSTEM_ROUTINES 고정 행으로 표시

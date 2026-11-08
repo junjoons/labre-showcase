@@ -828,5 +828,70 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-11-08T04:13:35.206Z"
+ },
+ "D-49": {
+  "status": "pass",
+  "note": "27개 시나리오 오프라인(pnpm eval:chat)과 live:chat-eval(진입 run.mjs 등록, evals/live/chat-eval) 구현, 코드 단언 10게이트, D-47 기준·D-48 이후 2회 live 결과를 PROBE.md에 기록, 침묵 6~7/19로 낮음(reply 대신 데이터 도구 호출·reply 밖 글), 한계: 시나리오당 1회·판정기 없음",
+  "at": "2026-11-08T04:25:43.291Z"
+ },
+ "D-51": {
+  "status": "pass",
+  "note": "ChatScreen 칩 줄·QuickChips·testChips 삭제, 오프셋은 칩 높이 비의존. 캡처 .qa/d51-{collapsed,focus}-{light,dark}.jpg, flows PASS, wiring ok, qaRoute 0",
+  "at": "2026-11-08T04:36:39.527Z"
+ },
+ "D-50": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T04:49:28.519Z"
+ },
+ "D-52": {
+  "status": "pass",
+  "note": "네, 바로 볼게요. 확인 하나, 카드 1ms 뒤, 출석부 이름 제거; I1~I3 수정 전 실패 수정 후 통과; 진입점 interaction.createTask/attendance(main.ts handleMessage)",
+  "at": "2026-11-08T05:25:41.749Z"
+ },
+ "D-54": {
+  "status": "pass",
+  "note": "마감 기간(오늘·내일·이번 주·다음 주·날짜) 코드 판정, 개수 줄·5건·빈 결과 템플릿, 카드 card_ref로 item_update 번호 일치. 진입점 main.ts:187 createInteraction→204 handleMessage→deadlines_list. eval J1~J5 수정 전 5건 실패, 후 통과. live 실대화 1회는 미실행",
+  "at": "2026-11-08T06:45:43.874Z"
+ },
+ "D-53": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T08:17:04.347Z"
+ },
+ "D-55": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T16:14:29.030Z"
+ },
+ "H-01": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T16:40:42.384Z"
+ },
+ "D-56": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T17:17:49.664Z"
+ },
+ "D-57": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T17:47:44.070Z"
+ },
+ "D-58": {
+  "status": "pass",
+  "note": "기억 화면(/memory: 묶음 목록·상세 지우기·되돌리기 바·전부 지우기 시트·빈 상태)과 대화 기억 칩 연결. 연결: SettingsScreen 기억한 내용 보기 → router.push('/memory') → MemoryScreen, LiveRow → MemoryChips(buildLive memoryChip). 증거: Release QA 빌드, qa-flows 전부 PASS(F7b_Memory 5건 포함), wiring-check ok, 일반 번들 qaRoute 0. 캡처 .qa/d58-list|undo|erase|chips-light|dark.jpg 8장(402x874). 설정 묶음은 마감 형식 있을 때·반말일 때만 표시",
+  "at": "2026-11-08T18:09:14.431Z"
+ },
+ "D-59": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T18:26:15.282Z"
+ },
+ "D-60": {
+  "status": "pass",
+  "note": "알림·루틴 화면(/routines: 기본 알림, 내 루틴 n/10, 끄기·켜기 RPC와 실패 시 복구, 지우기 시트·되돌리기 바)과 대화 routine_saved·routine_cancelled 카드. 연결: SettingsScreen 알림·루틴 행 → router.push('/routines') → RoutinesScreen, LiveRow → RoutineCards(buildLive routineCard), 카드 [알림·루틴 보기] → /routines. 증거: Release QA 빌드, qa-flows 31건 중 실패 0(F7c_Routines 4건 포함, 건너뜀 5는 E2E 환경), wiring-check ok, 일반 번들 qaRoute 0·QA 픽스처 0. 캡처 .qa/d60-list|off|undo|chat-light|dark.jpg 8장(402x874, iPhone 17 pt 크기. 393pt 기기 아님). 기본 알림은 notify_settings를 앱이 쓰는 곳이 없어 SYSTEM_ROUTINES 고정 행으로 표시",
+  "at": "2026-11-08T18:47:38.011Z"
  }
 }

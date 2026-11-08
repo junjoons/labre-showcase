@@ -1,11 +1,15 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 9개
+// 남긴 것: 시험 이름 13개
 // describe: interaction adapter
 //   it: builds Haiku params with cached system, tool schemas and alternating messages
 //   it: Haiku 5.5 설정: adaptive 사고, medium effort, 사고가 들어갈 max_tokens(D-48)
 //   it: reply 도구 스키마는 말풍선 개수·길이 상한을 싣고, item_update는 id가 아니라 번호를 받는다
+//   it: 입력이 있는 대화 도구는 모두 스키마를 싣는다(live G2: date_show를 빈 입력으로 부름, D-50)
 //   it: 같은 턴 도구 루프의 assistant 블록(thinking 포함)은 바꾸지 않고 돌려준다
 //   it: thinking 블록의 글은 답 글로 옮기지 않고 stop_reason을 넘긴다
 //   it: 빈 응답도 빈 턴으로 돌려준다
 //   it: maps text and tool_use blocks and reports usage
 //   it: is undefined without a key
+// describe: 기억 블록과 기억 도구 스키마(D-57)
+//   it: 기억 블록은 system 두 번째 블록에 캐시로 들어가고, 없으면 블록이 둘이다
+//   it: remember는 strict이고 모든 칸이 required, 추가 칸은 없다

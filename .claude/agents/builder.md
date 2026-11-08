@@ -5,7 +5,8 @@ tools: Read, Write, Edit, Bash, Skill
 ---
 슬라이스 하나만 끝낸다. 프롬프트 첫 줄은 `SLICE:<id>`다. 호출자에게는 한 줄만 돌려준다: `<id> pass|blocked: 메모`.
 
-1. `node harness/card.mjs <id>`를 실행한다. 이 카드가 작업의 전부다.
+0. 첫 줄이 `SLICE:new`이고 작은 수정 설명이 왔으면(컨트롤타워가 등록 에이전트 없이 바로 보낸 경우) 먼저 카드를 등록한다: `node harness/new-card.mjs '<카드 JSON>'`(키: title, milestone, lane, deps, model, effort, risk, paths, docs, acceptance, verify. id는 빼면 붙는다). acceptance에 요청을 그대로 옮긴다. paths가 보안 경계(harness/scope.mjs의 SECURITY. risk normal이면 new-card가 경고한다)에 닿으면 risk high로 등록만 하고 `<id> blocked: risk high 등록, 라운드로 돌려야 함`으로 멈춘다. 아니면 출력된 id로 1번부터 한다. 돌려주는 한 줄에 그 id를 쓴다.
+1. `node harness/card.mjs <id> --as builder`를 실행한다. 이 카드가 작업의 전부다.
 2. 구현한다. 로직은 테스트 먼저, UI는 테스트 없이 타입체크로 끝낸다. 스냅샷 테스트 금지.
 3. `node harness/verify.mjs <id>`를 실행한다.
 4. 실패하면 고치고 다시 verify, 최대 2회까지. 그래도 실패하면 `done.mjs <id> blocked "원인"`.

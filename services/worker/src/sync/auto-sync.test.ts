@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 24개
+// 남긴 것: 시험 이름 27개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -24,3 +24,6 @@
 //   it: runs the whole slot inside the per-student exclusive section (rule 8)
 //   it: a throwing login or vault read neither throws nor retries in the slot
 //   it: lock notification goes through notify-policy (proactive) and survives a failing push
+// describe: 동기화 뒤 이벤트 루틴 훅(D-59)
+//   it: ok로 끝난 회차에만 afterSync를 부르고, 훅이 던져도 회차는 끝난다
+//   it: 재로그인 뒤 다시 돈 동기화가 ok면 그때 부른다

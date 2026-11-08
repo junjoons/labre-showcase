@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Linking, Text as RNText, View } from 'react-native';
 import { Text, useTheme } from '../../theme';
+import { listItemBodyStyle } from './bubbleSize';
 import { headingVariant, parseMarkdown, safeHref, type Block, type Inline } from './markdown';
 
 const MONO = 'Menlo';
@@ -92,7 +93,7 @@ function Blocks({ blocks, color }: { blocks: Block[]; color: string }) {
                     <Text tabular style={{ color, minWidth: b.ordered ? 24 : 12 }}>
                       {b.ordered ? `${b.start + k}.` : '•'}
                     </Text>
-                    <View style={{ flex: 1 }}>
+                    <View style={listItemBodyStyle}>
                       <Blocks blocks={item} color={color} />
                     </View>
                   </View>

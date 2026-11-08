@@ -3,8 +3,10 @@ import {
   attendanceAskText,
   attendanceCourseListText,
   STALE_NOTE,
+  attendanceItemLine,
   attendanceText,
   courseLabel,
+  shortAttendanceTitle,
   summarizeAttendance,
   type AttendanceItem,
 } from './lms';
@@ -49,7 +51,7 @@ describe('출결 요약', () => {
 });
 
 describe('출결 템플릿', () => {
-  it('과목 요약과 결석·지각 항목의 날짜·제목만 쓰고 마감 표는 쓰지 않는다', () => {
+  it('과목 요약과 결석·지각 항목을 최근 순으로 쓰고 마감 표는 쓰지 않는다', () => {
     const text = attendanceText({
       course: '과목D',
       items: [
@@ -66,8 +68,8 @@ describe('출결 템플릿', () => {
         '과목D 출결 · 330분 전에 확인한 기록 (11/7(토) 06:30)',
         STALE_NOTE,
         '총 학습요소 4개 중 출석 1, 공결 0, 지각 1, 결석 1, 미결 1',
-        '- 지각 10/27(화) 8주차 강의',
-        '- 결석 11/3(화) 9주차 강의',
+        '- 11/3(화) 영상 결석 9주차',
+        '- 10/27(화) 영상 지각 8주차',
       ].join('\n'),
     );
   });
@@ -85,7 +87,7 @@ describe('출결 템플릿', () => {
     expect(text).toContain('결석·지각 없음');
   });
 
-  it('과목을 정하지 않으면 과목마다 요약을 쓰고, 날짜 없는 항목은 제목만 쓴다', () => {
+  it('과목을 정하지 않으면 과목마다 요약을 쓰고, 날짜 없는 항목은 날짜 없이 쓴다', () => {
     const text = attendanceText({
       course: null,
       items: [
@@ -100,7 +102,7 @@ describe('출결 템플릿', () => {
       STALE_NOTE,
       '과목D: 총 학습요소 1개 중 출석 1, 공결 0, 지각 0, 결석 0, 미결 0',
       '선형대수: 총 학습요소 1개 중 출석 0, 공결 0, 지각 0, 결석 1, 미결 0',
-      '- 결석 6주차 강의',
+      '- 영상 결석 6주차',
     ]);
   });
 
@@ -109,8 +111,8 @@ describe('출결 템플릿', () => {
       item({ title: `강의 ${i + 1}`, status: 'absent' }),
     );
     const text = attendanceText({ course: '과목D', items, syncedAt: SYNCED, now: NOW });
-    expect(text).toContain('외 4건');
-    expect(text.split('\n')).toHaveLength(3 + 8 + 1);
+    expect(text).toContain('외 7건');
+    expect(text.split('\n')).toHaveLength(3 + 5 + 1);
   });
 
   it('되묻기는 DB 과목명을 그대로 나열한다', () => {
@@ -188,5 +190,74 @@ describe('과목 코드 접두 숨김과 조회 기준 (D-45)', () => {
   it('새로 읽었는데 그 과목의 출결 항목이 없으면 없다고 쓴다', () => {
     const text = attendanceText({ course: PHYS, items: [], syncedAt: NOW, now: NOW, fresh: true });
     expect(text).toContain('LMS에 이 과목의 출결 항목이 없어요.');
+  });
+});
+
+describe('출결 항목 문구 정리 (D-52)', () => {
+  // 실기기에서 본 제목 모양(이름은 지어낸 것)
+  const CLASS_TITLE = '03/05(목) 03/05(목) 김가나 / Kim, Gana';
+  const VIDEO_TITLE = 'Ch21 (과목A)_2026';
+
+  it.each([
+    ['Ch21 (과목A)_2026', 'Ch21'],
+    ['Ch.7 (과목D)_2026', 'Ch.7'],
+    ['3주차 2차시 (선형대수)_2026', '3주차 2차시'],
+    ['03/07(토) Ch21 (과목A)_2026', 'Ch21'],
+    ['Ch21 김가나 / Kim, Gana', 'Ch21'],
+    ['보충 영상 (자료구조)_2026', '보충 영상'],
+    ['매우 길고 긴 보충 영상 제목이 계속 이어지는 경우', '매우 길고 긴 보충 영상 제…'],
+    ['(과목A)_2026', ''],
+  ])('영상 제목 "%s"의 짧은 표시는 "%s"', (title, short) => {
+    expect(shortAttendanceTitle(title)).toBe(short);
+  });
+
+  it('출석부 항목은 날짜·종류·상태만 쓰고 사람 이름과 되풀이된 날짜는 나오지 않는다', () => {
+    const line = attendanceItemLine(
+      item({ title: CLASS_TITLE, due_at: '2026-03-05T00:30:00Z', status: 'absent' }),
+      NOW,
+    );
+    expect(line).toBe('3/5(목) 수업 결석');
+    expect(line).not.toMatch(/김가나|Kim|Gana/);
+  });
+
+  it('영상 항목은 짧은 표시를 뒤에 붙이고 과목·학기 꼬리를 뗀다', () => {
+    expect(
+      attendanceItemLine(
+        item({ title: VIDEO_TITLE, due_at: '2026-03-07T14:59:00Z', status: 'absent' }),
+        NOW,
+      ),
+    ).toBe('3/7(토) 영상 결석 Ch21');
+    expect(
+      attendanceItemLine(item({ title: VIDEO_TITLE, status: 'late', due_at: null }), NOW),
+    ).toBe('영상 지각 Ch21');
+  });
+
+  it('이름이 영문뿐인 출석부 제목도 쓰지 않는다', () => {
+    const line = attendanceItemLine(
+      item({ title: 'Kim, Gana / 김가나 교수님', due_at: null, status: 'late' }),
+      NOW,
+    );
+    expect(line).not.toMatch(/김가나|Kim|Gana/);
+  });
+
+  it('출결 답 전체에 사람 이름이 없고 요약 줄은 그대로다', () => {
+    const text = attendanceText({
+      course: '과목A',
+      items: [
+        item({ title: CLASS_TITLE, due_at: '2026-03-05T00:30:00Z', status: 'absent' }),
+        item({ title: VIDEO_TITLE, due_at: '2026-03-07T14:59:00Z', status: 'absent' }),
+        item({ title: 'Ch22 (과목A)_2026', status: 'present' }),
+      ],
+      syncedAt: NOW,
+      now: NOW,
+      fresh: true,
+    });
+    expect(text.split('\n')).toEqual([
+      '과목A 출결 · 방금 LMS에서 확인 (11/7(토) 12:00)',
+      '총 학습요소 3개 중 출석 1, 공결 0, 지각 0, 결석 2, 미결 0',
+      '- 3/5(목) 수업 결석',
+      '- 3/7(토) 영상 결석 Ch21',
+    ]);
+    expect(text).not.toMatch(/김가나|Kim|Gana|_2026|\(과목A\)/);
   });
 });

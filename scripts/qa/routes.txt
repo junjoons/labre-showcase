@@ -20,3 +20,5 @@
 /pad
 /vault
 /live
+/memory
+/routines

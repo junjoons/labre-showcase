@@ -45,7 +45,6 @@ import { useKeyboardFrame } from './useKeyboardFrame';
 import { liveHref } from '../live/liveAccess';
 import { needsConsent } from '../onboarding/consent';
 import { useConsent } from '../onboarding/ConsentContext';
-import { QuickChips } from './QuickChips';
 import { headerSubtitle, weekSummary } from '../week/remaining';
 import { Icon } from '../../components/icons';
 import { Logo } from '../../components/Logo';
@@ -147,7 +146,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const router = useRouter();
   const keyboard = useKeyboardFrame();
   const insets = useSafeAreaInsets();
-  // 목록·칩·입력창 전체를 하나로 묶어 키보드와 같은 프레임으로 변환(translateY)만 한다. 키보드가 움직이는 동안 레이아웃은 바뀌지 않는다.
+  // 목록·입력창 전체를 하나로 묶어 키보드와 같은 프레임으로 변환(translateY)만 한다. 키보드가 움직이는 동안 레이아웃은 바뀌지 않는다.
   // 위로 밀려 나간 부분은 헤더 아래 영역에서 잘려, 뒤집힌 목록의 마지막 메시지가 입력창 위에 붙은 채 올라간다.
   const shellStyle = useAnimatedStyle(() => ({
     transform: [
@@ -448,7 +447,6 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                 contentContainerStyle={LIST_CONTENT}
                 style={FILL}
               />
-              <QuickChips onPick={push} />
               {error ? <SystemChip label={error} /> : null}
               <Composer
                 onSend={push}

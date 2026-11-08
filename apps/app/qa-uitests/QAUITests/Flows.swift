@@ -36,17 +36,8 @@ final class F1_Onboarding: QABase {
     }
 }
 
-// 2. 대화: 칩 질의, 브리핑·D-1 카드
+// 2. 대화: 브리핑·D-1 카드
 final class F2_Chat: QABase {
-    func testChips() {
-        launch("/")
-        see(button("녹음"), "대화 화면 도착")
-        tap(button("이번 주 남은 마감"), "칩 이번 주 남은 마감")
-        see(text(containing: ["이번 주 남은 마감"], anyOf: ["건이에요", "없어요"]), "이번 주 응답 표시")
-        tap(button("다음 주 미리 보기"), "칩 다음 주 미리 보기")
-        see(text(containing: ["다음 주 마감"]), "다음 주 응답 표시")
-    }
-
     func testCards() {
         launch("/")
         see(button("녹음"), "대화 화면 도착")
@@ -327,7 +318,7 @@ final class F1b_RealStudent: QABase {
         see(any("이번 주 마감 4건 · 내일 2건"), "헤더 부제는 주간 데이터로 계산")
         gone(any("3건 · 내일 1건"), "고정 부제 없음")
         gone(button("MT 신청은요?"), "와이어프레임 칩 없음")
-        see(button("출결 알려줘"), "실제 칩")
+        gone(button("출결 알려줘"), "빠른 질문 칩 없음")
     }
 
     func testWeekAndBriefing() {
@@ -350,5 +341,120 @@ final class F1b_RealStudent: QABase {
         gone(any("다음 결제"), "구독 중 문구 없음")
         gone(button("구독 해지"), "구독 해지 버튼 없음")
         keep("d46-settings-subscription")
+    }
+}
+
+// 7b. 기억(D-58, F1_Onboarding보다 앞서면 온보딩 초기 상태가 깨지므로 F10이 아니라 F7b): 설정에서 기억 화면 진입, 하나 지우기·되돌리기, 전부 지우기, 대화의 기억 칩
+final class F7b_Memory: QABase {
+    private let chat = ["-qaChatFixture", "memory"]
+
+    func testSettingsToList() {
+        launch("/settings")
+        see(any("연결된 데이터"), "설정 화면 도착")
+        reveal(button("기억한 내용 보기"), "기억 진입 행 도달", older: false)
+        tap(button("기억한 내용 보기"), "설정에서 기억 화면 진입")
+        see(any("답은 세 줄 안으로 짧게"), "기억 목록")
+        see(any("응답 규칙", exact: true), "응답 규칙 묶음")
+        see(any("11월 9일 대화 · 직접 말함"), "날짜와 출처 줄")
+        tap(button("뒤로"), "기억에서 뒤로")
+        see(any("연결된 데이터"), "설정 복귀")
+    }
+
+    func testDeleteAndUndo() {
+        launch("/memory")
+        tap(any("이모지는 쓰지 않기"), "행 상세 열기")
+        see(any("이 기억을 지울까요?"), "상세 시트")
+        tap(button("지우기"), "지우기")
+        see(any("지웠어요", exact: true), "되돌리기 바")
+        gone(any("이모지는 쓰지 않기"), "지운 행이 목록에서 빠짐")
+        tap(button("되돌리기"), "되돌리기")
+        see(any("이모지는 쓰지 않기"), "되돌린 행이 돌아옴")
+    }
+
+    func testDeleteAll() {
+        launch("/memory")
+        reveal(button("기억 모두 지우기"), "전부 지우기 버튼 도달", older: false)
+        tap(button("기억 모두 지우기"), "전부 지우기")
+        see(any("기억을 모두 지울까요?"), "확인 시트")
+        tap(button("취소"), "시트 취소")
+        gone(any("기억을 모두 지울까요?"), "시트 닫힘")
+        see(any("답은 세 줄 안으로 짧게"), "취소하면 기억 유지")
+        reveal(button("기억 모두 지우기"), "전부 지우기 버튼 다시 도달", older: false)
+        tap(button("기억 모두 지우기"), "전부 지우기 다시")
+        see(any("기억을 모두 지울까요?"), "확인 시트 다시")
+        tap(button("모두 지우기"), "모두 지우기 확인")
+        see(any("아직 기억한 게 없어요"), "빈 상태")
+    }
+
+    func testChips() {
+        launch("/", extra: chat)
+        see(any("기억했어요 · 답은 세 줄 안으로 짧게"), "기억했어요 칩")
+        see(any("잊었어요"), "잊었어요 칩")
+        tap(button("보기"), "칩에서 기억 화면으로")
+        see(any("답은 세 줄 안으로 짧게"), "기억 화면 도착")
+    }
+
+    func testForgottenUndo() {
+        launch("/memory", extra: chat)
+        tap(any("이모지는 쓰지 않기"), "행 상세 열기")
+        tap(button("지우기"), "지우기")
+        see(any("지웠어요", exact: true), "되돌리기 바")
+        tap(button("뒤로"), "대화로 돌아가기")
+        tap(button("되돌리기"), "칩의 되돌리기")
+        see(any("되돌렸어요"), "칩이 되돌렸다고 알림")
+    }
+}
+
+// 7c. 알림·루틴(D-60): 설정에서 화면 진입, 끄기, 지우기·되돌리기, 대화의 루틴 카드
+final class F7c_Routines: QABase {
+    private let chat = ["-qaChatFixture", "routine"]
+    private let onceRow = "동아리 회의 알림, 11/10(화) 15:00 · 동아리 회의 알림"
+
+    func testSettingsToList() {
+        launch("/settings")
+        see(any("연결된 데이터"), "설정 화면 도착")
+        reveal(button("알림·루틴"), "알림·루틴 진입 행 도달", older: false)
+        tap(button("알림·루틴"), "설정에서 알림·루틴 진입")
+        see(any("기본 알림", exact: true), "기본 알림 묶음")
+        see(any("마감 전날 저녁 묶음"), "기본 알림 행")
+        see(any("내가 만든 루틴 (2/10)"), "켜진 루틴 개수")
+        see(any(onceRow), "루틴 행")
+        see(any("꺼져 있어요"), "꺼진 행")
+        tap(button("뒤로"), "알림·루틴에서 뒤로")
+        see(any("연결된 데이터"), "설정 복귀")
+    }
+
+    func testToggle() {
+        launch("/routines")
+        see(any(onceRow), "루틴 행")
+        tap(any("동아리 회의 알림 켜기"), "끄기 스위치")
+        see(any(onceRow + ", 꺼져 있어요"), "끈 행")
+        see(any("내가 만든 루틴 (1/10)"), "켜진 개수 줄어듦")
+        tap(any("동아리 회의 알림 켜기"), "다시 켜기")
+        see(any(onceRow + ", 다음 11/10(화) 15:00"), "켠 행")
+    }
+
+    func testDeleteAndUndo() {
+        launch("/routines")
+        tap(any(onceRow), "행 상세 열기")
+        see(any("이 루틴을 지울까요?"), "지우기 시트")
+        tap(button("지우기"), "지우기")
+        see(any("지웠어요", exact: true), "되돌리기 바")
+        gone(any(onceRow), "지운 행이 목록에서 빠짐")
+        tap(button("되돌리기"), "되돌리기")
+        see(any(onceRow), "되돌린 행이 돌아옴")
+    }
+
+    func testChatCards() {
+        launch("/", extra: chat)
+        see(any("매주 월 09:00 · 이번 주 마감", exact: true), "루틴 카드 설명")
+        see(any("다음: 11/16(월) 09:00"), "다음 실행")
+        tap(button("끄기"), "카드에서 끄기")
+        see(any("꺼짐", exact: true), "카드에 꺼짐 표시")
+        see(any("알림을 취소했어요", exact: true), "취소 카드")
+        tap(button("되돌리기"), "취소 카드 되돌리기")
+        see(any("알림을 되돌렸어요"), "되돌림 알림")
+        tap(button("알림·루틴 보기"), "카드에서 알림·루틴 화면으로")
+        see(any("기본 알림", exact: true), "알림·루틴 화면 도착")
     }
 }

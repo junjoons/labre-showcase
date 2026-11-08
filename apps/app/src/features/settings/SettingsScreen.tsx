@@ -158,6 +158,7 @@ export function SettingsScreen() {
             label="카카오 알림톡 Plus"
             right={<Switch label="카카오 알림톡" value={talk} onChange={setTalk} />}
           />
+          <GroupRow label="알림·루틴" onPress={() => router.push('/routines')} />
         </Section>
 
         <Section label="화면">
@@ -171,8 +172,8 @@ export function SettingsScreen() {
           </View>
         </Section>
 
-        <Section label="메모리 편집" note="Labre가 기억하는 내용을 보고 고칠 수 있어요.">
-          <GroupRow label="기억한 내용 보기" onPress={() => {}} />
+        <Section label="메모리 편집" note="Labre가 기억하는 내용을 보고 지울 수 있어요.">
+          <GroupRow label="기억한 내용 보기" onPress={() => router.push('/memory')} />
         </Section>
 
         <Section label="행동 허용 범위" note="미리 허락해 둔 작업만 물어보지 않고 해요.">

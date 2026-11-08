@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_ACTIVE_ROUTINES,
+  USER_ROUTINE_DAILY_CAP,
+  budgetedSends,
   isBlockedAt,
+  userRoutineVerdict,
   NIGHT_BLOCK,
   nextAllowedTime,
   planNotifications,
@@ -166,5 +170,43 @@ describe('planNotifications', () => {
     const copy = structuredClone(input);
     planNotifications(input);
     expect(input).toEqual(copy);
+  });
+});
+
+describe('user_routine 분류(D-59, Q-27)', () => {
+  const night = kst('2026-03-04T23:30:00');
+
+  it('학생당 하루 6건까지, 넘으면 cap', () => {
+    expect(USER_ROUTINE_DAILY_CAP).toBe(6);
+    expect(MAX_ACTIVE_ROUTINES).toBe(10);
+    expect(userRoutineVerdict(5, night)).toEqual({ send: true });
+    expect(userRoutineVerdict(6, night)).toEqual({ send: false, reason: 'cap' });
+  });
+
+  it('야간 제한은 꺼져 있고 분류 설정 한 곳에서만 켠다(Q-25)', () => {
+    expect(NIGHT_BLOCK.user_routine).toBe(false);
+    expect(isBlockedAt('user_routine', night)).toBe(false);
+    expect(userRoutineVerdict(0, night, { ...NIGHT_BLOCK, user_routine: true })).toEqual({
+      send: false,
+      reason: 'night',
+    });
+  });
+
+  it('루틴 알림은 주 5건 예산에 세지 않는다', () => {
+    const at = kst('2026-03-02T09:00:00');
+    const sent = [
+      ...Array.from({ length: 6 }, () => ({ category: 'user_routine' as const, at })),
+      { category: 'p2' as const, at },
+    ];
+    expect(budgetedSends(sent)).toEqual([at]);
+    // 루틴 6건을 보낸 주에도 p2 4건은 더 푸시된다(예산 5 - p2 1)
+    const r = planNotifications(
+      ['03-03', '03-04', '03-05', '03-06'].map((d, i) =>
+        cand(`p${i}`, 'p2', `2026-${d}`, `2026-${d}T12:00:00`),
+      ),
+      budgetedSends(sent),
+    );
+    expect(r.push).toHaveLength(WEEKLY_PUSH_BUDGET - 1);
+    expect(r.briefing).toEqual([]);
   });
 });

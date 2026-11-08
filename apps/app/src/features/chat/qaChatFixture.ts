@@ -35,6 +35,18 @@ const RESULT_REPORT = [
   '자세한 내용은 [출결 안내](https://academic.example.com/attendance)에서 볼 수 있어요.',
 ].join('\n');
 
+// D-53 실기기 재현: 제목 줄 하나 + 영어 긴 제목 6개 번호 목록. 실제 학생 데이터 없음.
+export const DEADLINES_REPLY = [
+  '남은 마감이에요',
+  '',
+  '1. 과제1 (3/9)',
+  '2. 과제2 (3/9)',
+  '3. 과제3 (3/23)',
+  '4. 과제4 (4/17)',
+  '5. 과제5 (4/17)',
+  '6. 과제6 (4/17)',
+].join('\n');
+
 const base = { card: null, card_ref: null } as const;
 
 // 입력 중은 만료 전이어야 보이므로 넉넉히 앞 시각을 쓴다(QA 캡처 전용).
@@ -81,6 +93,121 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
         body: MARKDOWN_REPLY,
         ...base,
         created_at: '2026-03-04T01:00:05Z',
+      },
+    ],
+    tasks: [],
+    approvals: [],
+    steps: [],
+  },
+  deadlines: {
+    messages: [
+      {
+        id: 'm1',
+        direction: 'in',
+        body: '[실사용 대화 가림]',
+        ...base,
+        created_at: '2026-03-04T01:00:00Z',
+      },
+      {
+        id: 'm2',
+        direction: 'out',
+        body: DEADLINES_REPLY,
+        ...base,
+        created_at: '2026-03-04T01:00:05Z',
+      },
+    ],
+    tasks: [],
+    approvals: [],
+    steps: [],
+  },
+  // D-58: 기억 칩 둘('기억했어요'와 '잊었어요'). 번호는 data/qaMemories와 맞춘다.
+  memory: {
+    messages: [
+      {
+        id: 'm1',
+        direction: 'in',
+        body: '앞으로 답은 세 줄 안으로 짧게 해 줘',
+        card: null,
+        card_ref: null,
+        created_at: '2026-03-04T01:00:00Z',
+      },
+      {
+        id: 'm2',
+        direction: 'out',
+        body: '기억했어요: 답은 세 줄 안으로 짧게',
+        card: { type: 'memory_saved', ref: 'm1', body: '답은 세 줄 안으로 짧게' },
+        card_ref: null,
+        created_at: '2026-03-04T01:00:03Z',
+      },
+      {
+        id: 'm3',
+        direction: 'out',
+        body: '네, 앞으로 짧게 답할게요.',
+        ...base,
+        created_at: '2026-03-04T01:00:04Z',
+      },
+      {
+        id: 'm4',
+        direction: 'in',
+        body: '이모지 쓰지 말라는 건 잊어 줘',
+        ...base,
+        created_at: '2026-03-04T01:05:00Z',
+      },
+      {
+        id: 'm5',
+        direction: 'out',
+        body: '말씀하신 기억은 지웠어요.',
+        card: { type: 'memory_forgotten', refs: ['m2'], undo: true },
+        card_ref: null,
+        created_at: '2026-03-04T01:05:03Z',
+      },
+    ],
+    tasks: [],
+    approvals: [],
+    steps: [],
+  },
+  // D-60: 루틴 카드 둘('알림을 만들었어요'와 '취소했어요'). 번호는 data/qaRoutines와 맞춘다.
+  routine: {
+    messages: [
+      {
+        id: 'm1',
+        direction: 'in',
+        body: '매주 월요일 아침 9시에 이번 주 마감 알려 줘',
+        ...base,
+        created_at: '2026-03-04T01:00:00Z',
+      },
+      {
+        id: 'm2',
+        direction: 'out',
+        body: '알림을 만들었어요: 매주 월 09:00 · 이번 주 마감',
+        card: {
+          type: 'routine_saved',
+          ref: 'r2',
+          description: '매주 월 09:00 · 이번 주 마감',
+          next_runs: [
+            '2026-11-16T00:00:00.000Z',
+            '2026-11-23T00:00:00.000Z',
+            '2026-11-30T00:00:00.000Z',
+          ],
+          status: 'active',
+        },
+        card_ref: null,
+        created_at: '2026-03-04T01:00:03Z',
+      },
+      {
+        id: 'm3',
+        direction: 'in',
+        body: '동아리 회의 알림은 취소해 줘',
+        ...base,
+        created_at: '2026-03-04T01:05:00Z',
+      },
+      {
+        id: 'm4',
+        direction: 'out',
+        body: '알림을 취소했어요: 11/10(화) 15:00 · 동아리 회의 알림',
+        card: { type: 'routine_cancelled', ref: 'r1' },
+        card_ref: null,
+        created_at: '2026-03-04T01:05:03Z',
       },
     ],
     tasks: [],

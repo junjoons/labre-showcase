@@ -127,6 +127,152 @@ function provider(respond: (url: string, init: RequestInit) => unknown) {
   return { p, calls };
 }
 
+describe('SupabaseProvider 기억(D-58)', () => {
+  it('memories와 profiles 설정 값을 읽어 화면 모양으로 바꾼다', async () => {
+    const { p, calls } = provider((url) =>
+      url.includes('/memories?')
+        ? [
+            {
+              seq: 3,
+              kind: 'rule',
+              body: '답은 짧게',
+              scope: 'global',
+              source: 'explicit',
+              created_at: '2026-11-09T01:00:00Z',
+            },
+            {
+              seq: 4,
+              kind: 'weird',
+              body: '버린다',
+              scope: 'global',
+              source: 'explicit',
+              created_at: 'z',
+            },
+          ]
+        : [{ deadline_line: '{title} · {due}', reply_tone: 'banmal' }],
+    );
+    const o = await p.getMemories();
+    expect(o.items).toEqual([
+      {
+        seq: 3,
+        kind: 'rule',
+        body: '답은 짧게',
+        scope: 'global',
+        source: 'explicit',
+        createdAt: '2026-11-09T01:00:00Z',
+      },
+    ]);
+    expect(o.settings).toEqual({ deadlineLine: '{title} · {due}', replyTone: 'banmal' });
+    expect(calls.map((c) => c.url.split('?')[0])).toEqual([
+      'https://<가림:supabase-주소>/rest/v1/memories',
+      'https://<가림:supabase-주소>/rest/v1/profiles',
+    ]);
+  });
+  it('프로필 행이 없으면 설정은 기본값', async () => {
+    const { p } = provider((url) => (url.includes('/memories?') ? [] : []));
+    expect((await p.getMemories()).settings).toEqual({ deadlineLine: null, replyTone: 'haeyo' });
+  });
+  it('지우기·되돌리기·전부 지우기는 RPC 이름과 인자로 부른다', async () => {
+    const { p, calls } = provider(() => null);
+    await p.deleteMemory(5);
+    await p.restoreMemory(5);
+    await p.deleteAllMemories();
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://<가림:supabase-주소>/rest/v1/rpc/memory_user_delete',
+      'https://<가림:supabase-주소>/rest/v1/rpc/memory_user_restore',
+      'https://<가림:supabase-주소>/rest/v1/rpc/memory_user_delete_all',
+    ]);
+    expect(calls.map((c) => JSON.parse(c.init.body as string))).toEqual([
+      { p_seq: 5 },
+      { p_seq: 5 },
+      { p_confirm: '기억 모두 지우기' },
+    ]);
+  });
+  it('RPC가 실패하면 던진다(화면이 행을 되살린다)', async () => {
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => 'user-jwt',
+      fetch: (async () => ({
+        ok: false,
+        status: 404,
+        text: async () => '',
+      })) as unknown as typeof fetch,
+    });
+    await expect(p.deleteMemory(1)).rejects.toThrow('404');
+    await expect(p.restoreMemory(1)).rejects.toThrow('404');
+  });
+});
+
+describe('SupabaseProvider 루틴(D-60)', () => {
+  it('routines를 읽어 화면 모양으로 바꾼다(켜짐·꺼짐만 요청, 시작 시각은 분까지)', async () => {
+    const { p, calls } = provider(() => [
+      {
+        seq: 2,
+        title: '주간 마감 알림',
+        trigger_type: 'recurring',
+        run_at: null,
+        rrule: 'FREQ=WEEKLY;BYDAY=MO',
+        dtstart_local: '2026-11-09T09:00:00',
+        event_offset: null,
+        event_filter: null,
+        action: { type: 'briefing', content: 'deadlines_week' },
+        status: 'active',
+        next_run_at: '2026-11-16T00:00:00Z',
+      },
+    ]);
+    const r = await p.getRoutines();
+    expect(r).toEqual([
+      {
+        seq: 2,
+        title: '주간 마감 알림',
+        trigger_type: 'recurring',
+        run_at: null,
+        rrule: 'FREQ=WEEKLY;BYDAY=MO',
+        dtstart_local: '2026-11-09T09:00',
+        event_offset: null,
+        event_filter: null,
+        action: { type: 'briefing', content: 'deadlines_week' },
+        status: 'active',
+        nextRunAt: '2026-11-16T00:00:00Z',
+      },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toContain('/rest/v1/routines?');
+    expect(calls[0]?.url).toContain('status=in.(active,paused)');
+  });
+  it('행이 없으면 빈 목록', async () => {
+    const { p } = provider(() => []);
+    expect(await p.getRoutines()).toEqual([]);
+  });
+  it('상태 바꾸기는 RPC 이름과 인자로 부른다', async () => {
+    const { p, calls } = provider(() => null);
+    await p.setRoutineStatus(3, 'paused');
+    await p.setRoutineStatus(3, 'cancelled');
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://<가림:supabase-주소>/rest/v1/rpc/routine_user_set_status',
+      'https://<가림:supabase-주소>/rest/v1/rpc/routine_user_set_status',
+    ]);
+    expect(calls.map((c) => JSON.parse(c.init.body as string))).toEqual([
+      { p_seq: 3, p_status: 'paused' },
+      { p_seq: 3, p_status: 'cancelled' },
+    ]);
+  });
+  it('RPC가 실패하면 던진다(화면이 원래 상태로 돌린다)', async () => {
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => 'user-jwt',
+      fetch: (async () => ({
+        ok: false,
+        status: 400,
+        text: async () => '',
+      })) as unknown as typeof fetch,
+    });
+    await expect(p.setRoutineStatus(1, 'paused')).rejects.toThrow('400');
+  });
+});
+
 describe('SupabaseProvider', () => {
   it('승인 응답은 pending 행만 바꾼다', async () => {
     const { p, calls } = provider(() => [{ id: 'a1' }]);

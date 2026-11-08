@@ -28,6 +28,16 @@ const qaRealStudent =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('../data/qaRealStudent') as typeof import('../data/qaRealStudent'))
     : null;
+// QA 빌드 전용: 목 제공자의 기억 화면 픽스처(일반 번들에서는 빠진다).
+const qaMemories =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('../data/qaMemories') as typeof import('../data/qaMemories'))
+    : null;
+// QA 빌드 전용: 목 제공자의 루틴 화면 픽스처(일반 번들에서는 빠진다).
+const qaRoutines =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('../data/qaRoutines') as typeof import('../data/qaRoutines'))
+    : null;
 const realStudentFixture = qaRealStudent?.readQaRealStudent((k) => Settings.get(k)) ?? false;
 // 데이터 연결 정보가 없는 일반 Release 빌드는 목 제공자를 만들지 않고 오류 화면만 보인다. QA 전용 -qaConfigError 1 은 그 화면을 강제로 연다.
 const misconfigured =
@@ -49,6 +59,9 @@ const provider = misconfigured
           // QA 빌드 전용: -qaNoName 1 은 이름·학과가 없는 실제 로그인 사용자 상태를 목 데이터로 만든다.
           process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaNoName')) === '1'
             ? { name: '', department: null, grade: null }
+            : undefined,
+          qaMemories && qaRoutines
+            ? { memories: qaMemories.QA_MEMORIES, routines: qaRoutines.QA_ROUTINES }
             : undefined,
         );
 // 실학생(supabase)은 구독 중이 아닌 무료로 시작한다. 목 샘플(QA 화면 흐름)만 Plus 상태를 픽스처로 쓴다.
@@ -92,6 +105,8 @@ function AppStack() {
         <Stack.Screen name="exam" />
         <Stack.Screen name="pad" />
         <Stack.Screen name="vault" />
+        <Stack.Screen name="memory" />
+        <Stack.Screen name="routines" />
         <Stack.Screen name="live" />
         <Stack.Screen name="consent" />
       </Stack.Protected>

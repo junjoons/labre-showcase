@@ -10,6 +10,11 @@
 | `node harness/done.mjs <id> pass\|blocked "메모" [--unverified "내용"]` | 상태·진행 갱신, pass면 카드 paths와 레인 패키지 안의 바뀐 파일만 커밋 |
 | `node harness/usage.mjs [--since ISO] [--round n] [--session id]` | transcript 토큰 집계, `metrics.jsonl`에 라운드당 한 줄 |
 | `node harness/round-summary.mjs` | `{mode, cases[]}` 출력. 관리자 모드 결정 |
+| `node harness/new-card.mjs '<JSON>' [--no-commit] [--dry-run]` | 카드 등록 한 번에: 스키마 검사, 다음 빈 id(milestone 접두어), backlog lock 안에서 한 줄 형식 쓰기, 그 파일만 커밋 |
+| `node harness/round.mjs compile --round N [--ids A,B \| --from-queue]` | Workflow args JSON(`{round, mode, wip, slices}`). 모드 자동 복귀 판정, 진행 중 표(claims.json) 기록 |
+| `node harness/round.mjs queue add\|remove\|show <id...>` | 준비 큐(queue.json). 다음 라운드에 넣을 카드 |
+| `node harness/mode.mjs status\|on\|off\|check` | 처리량 모드 스위치(아래) |
+| `node harness/timing.mjs --round N` | 슬라이스별 대기·빌드·verify·리뷰 시간, 평균·최대 동시 진행 |
 
 ## 라운드
 한 라운드 = Workflow 한 번(마일스톤 또는 그 일부). 빌더들 → `usage.mjs --round n` → `round-summary.mjs` → `harness-manager`(normal은 sonnet/low, hearing은 opus/high) → 다음 라운드.
@@ -18,7 +23,8 @@
 - 실패 전문은 `harness/.logs/<id>.txt`에 남는다.
 
 ## 돌리는 법
-1. `next.mjs`로 레인별 목록을 받는다. 레인마다 맨 앞 하나씩만 동시에 돌린다. 같은 레인 안은 순서대로 한다(경로 겹침은 레인 사이만 막혀 있다).
+1. `node harness/round.mjs compile --round N`(또는 `--ids`, `--from-queue`)의 출력 JSON을 그대로 Workflow `args`로 넘긴다. 레인(처리량 모드는 하위 레인)끼리 동시에, 같은 그룹 안은 순서대로 돈다. `next.mjs`는 목록 보기용이다.
+   끝나면 `node harness/round.mjs finish --round N --result '<Workflow 반환 JSON>'`.
 2. 슬라이스마다 builder를 그 슬라이스의 model, effort로 띄운다. **프롬프트 첫 줄은 반드시 `SLICE:<id>`**(토큰 귀속용). 리뷰어도 같은 마커를 쓴다.
 3. `risk: high`는 끝난 뒤 `security-reviewer`를 띄운다. 리뷰는 paths 밖 파일을 포함해 커밋 전체를 본다. 심각한 지적이 나오면 사람이 본다.
 4. `blocked`는 `next.mjs`에서 빠지고 뒤따르는 슬라이스도 멈춘다. 고친 뒤 `done.mjs <id> pass "..."`로 푼다.
@@ -36,3 +42,29 @@
 - `docs` 참조: `ARCH#4.3`, `SCREENS#S-03`, `SCREENS#4`, `PRODUCT#F-12`, `PRODUCT#N-01`, `DECISIONS#함정`, `THREAT#G-05`(표 행 하나).
 - `pnpm-lock.yaml`은 M0에만 있다. 이후 패키지가 필요하면 슬라이스 `paths`에 넣고, 그 슬라이스는 다른 레인과 동시에 돌리지 않는다.
 - 빌더는 git을 직접 쓰지 않는다. 커밋은 `done.mjs`가 lock으로 직렬화한다.
+- 공유 파일(backlog.json, state.json, progress.md, metrics.jsonl, live-budget.json, claims.json, queue.json, mode.json, timing.jsonl)은 `harness/lock.mjs`의 이름별 mkdir lock 안에서 임시 파일에 쓰고 rename한다. lock은 `harness/.locks/<이름>`, 주인 pid가 죽었거나 오래되면 치운다. git 쓰기(done.mjs, new-card.mjs)는 모든 worktree가 공유하는 `<git 공통 디렉터리>/labre-locks/git` 뮤텍스로 직렬화한다. 그래서 Workflow 두 개가 동시에 돌아도 파일이 깨지지 않는다. backlog.json을 Edit로 직접 고치는 것은 라운드가 돌지 않을 때만 한다.
+
+## 카드 등록
+- 등록 전용 에이전트 없이 누구나 `new-card.mjs` 한 번으로 등록한다. id를 빼면 milestone 접두어의 다음 번호가 붙는다. 보안 경계 paths인데 risk normal이면 경고한다.
+- 작은 수정은 컨트롤타워가 builder를 `SLICE:new`로 바로 띄워도 된다. 빌더가 카드를 등록하고 이어서 구현한다(builder.md). risk high가 되면 등록만 하고 라운드로 돌린다(보안 리뷰는 Workflow에 있다).
+
+## 처리량 모드
+정의: 품질 게이트는 normal과 같다(테스트 먼저, verify, 진입점 연결, 카드가 요구하는 시각 확인, risk high의 opus 보안 리뷰와 수정). 동시에 진행하는 슬라이스를 늘리고 기다림을 없애 시간당 토큰과 완료 수를 늘릴 뿐이다. 기본은 normal이다.
+- 켜기: 사용자가 요청했을 때만 컨트롤타워가 `node harness/mode.mjs on --confirm-user-request --by "<사용자>" --reason "<요청 내용>" [--wip 3]`. wip 상한 6. 자동 복귀 cooldown 중이면 거부(사용자가 다시 요청하면 `--force`), 사용률·live 트리거가 이미 걸려 있으면 거부.
+- 끄기: `node harness/mode.mjs off --by "<누가>"`. 누구나 끌 수 있다. 상태: `mode.mjs status`.
+- 적용: 다음 `round.mjs compile`부터. compile이 같은 레인에서 패키지가 겹치지 않는 슬라이스를 하위 레인(`server.1`, `server.2` …)으로 나누고, Workflow가 그룹을 동시에 돌리되 동시 슬라이스를 wip로 묶는다. 하위 레인의 패키지는 claims.json에 잡히고, 같은 레인의 다른 하위 레인 verify·done 범위에서 빠진다(scope.mjs). 앱 레인처럼 패키지가 하나면 나뉘지 않는다.
+- 추가 게이트: 처리량 라운드 끝에 `round.mjs integration-verify`가 합쳐진 트리에서 pass 슬라이스의 verify를 다시 돌린다. 실패한 슬라이스는 수정 카드로 만든다.
+- 진행 중 슬라이스는 복귀해도 게이트까지 마친다. Workflow는 시작할 때 받은 모드로 끝까지 돈다.
+
+## 사용률 트리거 켜기 (사용자 승인 필요)
+`scripts/harness/statusline.mjs`는 Claude Code statusline 입력의 `rate_limits`를 `harness/.usage-window.json`(이력 `.usage-window-history.jsonl`)에 남긴다. 설정은 하네스가 바꾸지 않는다. 사용자가 승인하면 `~/.claude/settings.json`(또는 프로젝트 `.claude/settings.local.json`)에 다음을 넣는다:
+`"statusLine": { "type": "command", "command": "node /Users/<가림:사용자>/Coding/labre/.claude/worktrees/app-v0/scripts/harness/statusline.mjs", "refreshInterval": 30 }`
+켜기 전에는 5시간·주간 트리거가 꺼져 있고 `mode.mjs status`가 그렇게 알린다. 값이 30분보다 오래되면 판정에서 뺀다.
+
+## 파이프라이닝 (컨트롤타워 절차, 두 모드 공통)
+1. 라운드 N이 도는 동안 다음 카드를 준비한다: 진단·계획 에이전트(또는 builder `SLICE:new`)가 `new-card.mjs`로 등록하고 `round.mjs queue add <id>`로 큐에 넣는다. 레인당 2장 정도만 쌓는다(요구가 바뀌면 버리게 된다).
+2. 라운드 N이 끝나면 `finish` 다음 바로 `compile --round N+1 --from-queue`로 다음 라운드를 띄운다. 그 다음에 마이그레이션 적용, 워커 재시작(`scripts/worker/dev-watch.mjs`를 켜 두었으면 자동), iOS 빌드·설치와 사용자 기기 확인을 한다. 기기 확인을 기다리는 동안 N+1이 빌드한다.
+3. 두 Workflow를 동시에 돌려도 된다. compile이 claims.json으로 진행 중 카드와 사용 중 레인(처리량 모드는 사용 중 패키지)을 피해서 고르고 `미룸 <id>: 이유`를 알린다. lockfile(pnpm-lock.yaml) 카드는 혼자만 돈다.
+4. 사용자 기기 확인에서 나온 버그는 새 카드로 큐 앞에 넣는다(fix-forward, 되돌리지 않는다).
+5. Workflow가 중간에 죽어 finish를 못 했으면 `round.mjs release --round N`. claim은 6시간 뒤 저절로 무효다.
+6. 단계 시간은 `timing.mjs --round N`으로 본다. 평균 동시 진행(빌드 시간 합/벽시계)이 처리량 모드의 효과 지표다.

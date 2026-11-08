@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { routineCardSchema } from '../schema/routine';
+import {
+  LATE_PREFIX,
+  MISSED_ROUTINE_LINE,
+  ROUTINE_LIMIT_TEXT,
+  ROUTINE_SAVE_FAILED,
+  SYSTEM_ROUTINES,
+  describeRoutine,
+  routineCancelledMessage,
+  routineClarifyText,
+  routineListText,
+  routineNotifyText,
+  routineSavedMessage,
+  routineUpdatedMessage,
+  type RoutineView,
+} from './routine';
+
+const kst = (s: string) => new Date(`${s}+09:00`);
+const base = {
+  run_at: null,
+  rrule: null,
+  dtstart_local: null,
+  event_offset: null,
+  event_filter: null,
+} as const;
+const weekly: RoutineView = {
+  ...base,
+  title: '이번 주 마감',
+  trigger_type: 'recurring',
+  rrule: 'FREQ=WEEKLY;BYDAY=MO',
+  dtstart_local: '2026-11-09T09:00',
+  action: { type: 'briefing', content: 'deadlines_week' },
+};
+
+describe('describeRoutine(D-59)', () => {
+  it('종류마다 DB 칸으로 한 줄 설명을 만든다', () => {
+    expect(describeRoutine(weekly)).toBe('매주 월 09:00 · 이번 주 마감');
+    expect(
+      describeRoutine({
+        ...base,
+        title: '팀플 회의',
+        trigger_type: 'once',
+        run_at: kst('2026-11-10T15:00:00').toISOString(),
+        action: { type: 'notify', content: 'custom', text: '팀플 회의' },
+      }),
+    ).toBe('11/10(화) 15:00 · 팀플 회의');
+    expect(
+      describeRoutine({
+        ...base,
+        title: '마감 당일 알림',
+        trigger_type: 'event',
+        event_offset: { day_offset: 0, time: '08:00' },
+        event_filter: { item_types: ['all'] },
+        action: { type: 'notify', content: 'deadline_items' },
+      }),
+    ).toBe('마감 당일 08:00 · 그날 마감 묶음');
+    expect(
+      describeRoutine({
+        ...base,
+        title: '마감 전 알림',
+        trigger_type: 'event',
+        event_offset: { minutes_before: 180 },
+        event_filter: { item_types: ['attendance'] },
+        action: { type: 'notify', content: 'deadline_items' },
+      }),
+    ).toBe('마감 3시간 전 (출결 반영만) · 마감 알림');
+    expect(
+      describeRoutine({
+        ...weekly,
+        title: '물 마시기',
+        rrule: 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3',
+        action: { type: 'notify', content: 'custom' },
+      }),
+    ).toBe('매달 말일 09:00 · 3번 · 물 마시기');
+  });
+});
+
+describe('카드(D-59)', () => {
+  it('저장·바꾸기·취소 카드는 스키마를 지나고 다음 실행은 3개까지', () => {
+    const runs = ['11-16', '11-23', '11-30', '12-07'].map((d) => kst(`2026-${d}T09:00:00`));
+    const saved = routineSavedMessage('r3', weekly, runs);
+    expect(routineCardSchema.parse(saved.card)).toMatchObject({
+      type: 'routine_saved',
+      ref: 'r3',
+      description: '매주 월 09:00 · 이번 주 마감',
+    });
+    expect((saved.card as { next_runs: string[] }).next_runs).toHaveLength(3);
+    expect(saved.body).toBe(
+      '알림을 만들었어요: 매주 월 09:00 · 이번 주 마감\n다음: 11/16(월) 09:00, 11/23(월) 09:00, 11/30(월) 09:00',
+    );
+    const paused = routineUpdatedMessage('r3', { ...weekly, status: 'paused' }, runs);
+    expect(paused.body).toBe('알림을 껐어요: 매주 월 09:00 · 이번 주 마감');
+    expect(routineCardSchema.parse(paused.card)).toMatchObject({ status: 'paused', next_runs: [] });
+    const cancelled = routineCancelledMessage('r3', weekly);
+    expect(routineCardSchema.parse(cancelled.card)).toEqual({
+      type: 'routine_cancelled',
+      ref: 'r3',
+    });
+  });
+
+  it('이벤트 루틴에 다가오는 마감이 없으면 그렇게 적는다', () => {
+    const view: RoutineView = {
+      ...base,
+      title: '마감 당일 알림',
+      trigger_type: 'event',
+      event_offset: { day_offset: 0, time: '08:00' },
+      event_filter: { item_types: ['all'] },
+      action: { type: 'notify', content: 'deadline_items' },
+    };
+    expect(routineSavedMessage('r1', view, []).body).toMatch(/해당하는 마감이 없어요/);
+  });
+});
+
+describe('고정 문구(D-59)', () => {
+  it('목록은 기본 알림 둘을 붙인다', () => {
+    const text = routineListText([
+      { ref: 'r1', view: { ...weekly, status: 'paused' }, next: null },
+    ]);
+    expect(text).toContain('매주 월 09:00 · 이번 주 마감 · 꺼짐');
+    for (const s of SYSTEM_ROUTINES) expect(text).toContain(s.description);
+  });
+  it('되묻기와 알림 글', () => {
+    expect(routineClarifyText('ampm', ['오전 3시', '오후 3시'])).toBe(
+      '오전 3시인가요, 오후 3시인가요?',
+    );
+    expect(routineClarifyText('time')).toBe('몇 시에 알려 드릴까요?');
+    expect(routineNotifyText('팀플 회의', '팀플 회의', true)).toBe(
+      `${LATE_PREFIX}\n[알림] 팀플 회의`,
+    );
+  });
+  it('안내 문장은 해요체다', () => {
+    for (const text of [ROUTINE_LIMIT_TEXT, ROUTINE_SAVE_FAILED, MISSED_ROUTINE_LINE]) {
+      expect(text).toMatch(/요\.$/);
+      expect(text).not.toMatch(/습니다/);
+    }
+  });
+});

@@ -19,6 +19,13 @@ android/
 .turbo/
 .next/
 harness/.lock
+harness/.locks/
+# 처리량 모드·파이프라이닝 로컬 상태(harness/README.md)
+harness/mode.json
+harness/mode-events.jsonl
+harness/claims.json
+harness/queue.json
+harness/timing.jsonl
 harness/.logs/
 *.tsbuildinfo
 next-env.d.ts

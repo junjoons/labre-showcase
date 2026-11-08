@@ -1,4 +1,7 @@
 import type { Clock } from '../../../../packages/shared/src/ports/index';
+import type { MemoryKind, ReplyTone } from '../../../../packages/shared/src/schema/memory';
+import type { RoutineStatus } from '../../../../packages/shared/src/schema/routine';
+import type { RoutineView } from '../../../../packages/shared/src/templates/routine';
 
 export type { Clock };
 
@@ -71,6 +74,41 @@ export interface AiConsent {
   consentedAt: string;
 }
 
+/** 학생에게 보이는 기억 하나(memories 행). seq는 대화의 기억 번호 m<seq>와 같다. */
+export interface MemoryItem {
+  seq: number;
+  kind: MemoryKind;
+  body: string;
+  /** global, course:<과목>, feature:<이름> */
+  scope: string;
+  /** memories.source: explicit, correction, inferred, app_edit */
+  source: string;
+  /** 서버 ISO 시각 */
+  createdAt: string;
+}
+
+/** 기억 화면의 설정 표시 행(profiles). 지우기 대상이 아니라 대화로 바꾼다. */
+export interface MemorySettings {
+  deadlineLine: string | null;
+  replyTone: ReplyTone;
+}
+
+export interface MemoryOverview {
+  items: MemoryItem[];
+  settings: MemorySettings;
+}
+
+/** 학생에게 보이는 루틴 하나(routines 행). seq는 대화의 루틴 번호 r<seq>와 같다. 설명 문구는 D-59 describeRoutine이 칸에서 만든다. */
+export type RoutineItem = Omit<RoutineView, 'status'> & {
+  seq: number;
+  status: RoutineStatus;
+  /** 다음 실행 ISO. 없으면 null */
+  nextRunAt: string | null;
+};
+
+/** routine_user_set_status가 받는 값 */
+export type RoutineSet = 'active' | 'paused' | 'cancelled';
+
 /** 화면이 쓰는 조회와 응답 전부. Supabase 제공자도 같은 인터페이스를 구현한다. */
 export interface DataProvider {
   /** 화면이 쓰는 현재 시각. 목 모드는 데이터 기준일에 고정, Supabase는 실제 시각. */
@@ -89,4 +127,16 @@ export interface DataProvider {
   getAiConsent(): Promise<AiConsent | null>;
   /** 문구 버전으로 동의를 기록한다. null이면 철회. 기록 뒤 상태를 돌려준다. */
   setAiConsent(version: string | null): Promise<AiConsent | null>;
+  /** 학생이 볼 수 있는 기억 전부와 설정 표시 값(RLS). */
+  getMemories(): Promise<MemoryOverview>;
+  /** 기억 하나 지우기(memory_user_delete). 승인 카드 없이 바로. 대화 원문은 남는다. */
+  deleteMemory(seq: number): Promise<void>;
+  /** 24시간 안에 지운 기억 되돌리기(memory_user_restore). 못 되돌리면 던진다. */
+  restoreMemory(seq: number): Promise<void>;
+  /** 기억 모두 지우기(memory_user_delete_all, 고정 확인 문자열). 되돌릴 수 없다. */
+  deleteAllMemories(): Promise<void>;
+  /** 내 루틴 중 켜짐·꺼짐 행(RLS). 지운 것은 없다. */
+  getRoutines(): Promise<RoutineItem[]>;
+  /** 끄기·켜기·지우기·24시간 안 되돌리기(routine_user_set_status). 승인 카드 없이 바로(Q-27). 실패하면 던진다. */
+  setRoutineStatus(seq: number, status: RoutineSet): Promise<void>;
 }

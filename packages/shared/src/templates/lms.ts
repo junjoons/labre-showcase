@@ -39,7 +39,6 @@ const LABEL: Record<AttendanceState, string> = {
 };
 /** 요약 줄에 늘 쓰는 순서. unknown은 있을 때만 붙인다 */
 const SHOWN: AttendanceState[] = ['present', 'excused', 'late', 'absent', 'pending'];
-const MAX_LINES = 8;
 const OFFSET_MS = 9 * 3600_000;
 
 function hm(d: Date): string {
@@ -74,15 +73,68 @@ function summaryLine(s: AttendanceSummary): string {
   return `총 학습요소 ${s.total}개 중 ${parts.join(', ')}`;
 }
 
-/** 결석·지각 항목 줄. 날짜 순, 날짜 없는 항목은 뒤 */
+/** 제목의 날짜 표기("03/05(목)", "3/5") */
+const TITLE_DATE = /\d{1,2}\/\d{1,2}\s*(?:\([월화수목금토일]\))?/g;
+/** 사람 이름: "Last, First"(영문 쉼표 꼴). 앞뒤에 "/"로 붙은 한글 이름까지 뗀다 */
+const NAME_PAIR = /[A-Za-z][A-Za-z.'-]*,\s*[A-Za-z][A-Za-z.'-]*(?:\s+[A-Za-z][A-Za-z.'-]*)*/;
+const TITLE_NAME = new RegExp(
+  `(?:[가-힣]{2,4}\\s*/\\s*)?${NAME_PAIR.source}(?:\\s*/\\s*[가-힣]{2,4})?`,
+  'g',
+);
+const TITLE_PROF = /[가-힣]{2,4}\s*교수(?:님)?/g;
+/** 과목·학기 꼬리: "(과목A)_2026" */
+const TITLE_TAIL = /\s*\([^()]*\)\s*_?\s*(?:\d{4}(?:-\d)?)?\s*$/;
+/** 짧은 표시로 쓸 만한 회차 낱말 */
+const TITLE_UNIT = /Ch\.?\s?\d+|\d+\s*주차(?:\s*\d+\s*차시)?|\d+\s*차시|Lecture\s?\d+/i;
+const MAX_SHORT = 16;
+
+/** 수업 출석부(smart_attendance)는 제목이 날짜와 교수 이름이다. DB에 종류 칸이 없어 제목 모양으로 가른다 */
+function isClassTitle(title: string): boolean {
+  return /^\s*\d{1,2}\/\d{1,2}\s*\(/.test(title) || NAME_PAIR.test(title);
+}
+
+/**
+ * 영상 항목 제목의 짧은 표시(D-52). 되풀이된 날짜, 사람 이름, 과목·학기 꼬리를 떼고 "Ch21"처럼 회차만 남긴다.
+ * 회차를 못 찾으면 다듬은 제목을 줄여 쓰고, 다 떼서 비면 빈 글이다
+ */
+export function shortAttendanceTitle(title: string): string {
+  const cleaned = title
+    .replace(TITLE_PROF, ' ')
+    .replace(TITLE_NAME, ' ')
+    .replace(/(^|\s)\/(?=\s|$)/g, ' ')
+    .replace(TITLE_DATE, ' ')
+    .replace(TITLE_TAIL, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  const unit = TITLE_UNIT.exec(cleaned)?.[0];
+  if (unit) return unit.replace(/\s+/g, ' ');
+  return cleaned.length > MAX_SHORT ? `${cleaned.slice(0, MAX_SHORT - 1)}…` : cleaned;
+}
+
+/**
+ * 출결 항목 한 줄(D-52): "<M/D(요일)> <수업|영상> <결석|지각|공결>", 영상이면 짧은 표시를 붙인다.
+ * 날짜·종류·상태는 DB 필드에서 넣고, 출석부 제목은 쓰지 않아 사람 이름이 보일 수 없다(규칙 6)
+ */
+export function attendanceItemLine(item: AttendanceItem, now: Date): string {
+  const klass = isClassTitle(item.title);
+  const day = item.due_at ? `${formatDay(seoulYmd(new Date(item.due_at)), now, 'short')} ` : '';
+  const short = klass ? '' : shortAttendanceTitle(item.title);
+  return `${day}${klass ? '수업' : '영상'} ${LABEL[item.status]}${short ? ` ${short}` : ''}`;
+}
+
+/** 목록에 보이는 결석·지각 항목 수. 나머지는 "외 N건"이다 */
+const MAX_LINES = 5;
+
+/** 결석·지각 항목 줄. 최근 날짜 순(날짜 없는 항목은 뒤), 5건까지 */
 function problemLines(items: AttendanceItem[], now: Date): string[] {
   const rows = items
     .filter((r) => r.status === 'absent' || r.status === 'late')
-    .sort((a, b) => (a.due_at ?? '￿').localeCompare(b.due_at ?? '￿'));
-  const lines = rows.slice(0, MAX_LINES).map((r) => {
-    const day = r.due_at ? `${formatDay(seoulYmd(new Date(r.due_at)), now, 'short')} ` : '';
-    return `- ${LABEL[r.status]} ${day}${r.title}`;
-  });
+    .sort((a, b) =>
+      a.due_at === null || b.due_at === null
+        ? Number(a.due_at === null) - Number(b.due_at === null)
+        : b.due_at.localeCompare(a.due_at),
+    );
+  const lines = rows.slice(0, MAX_LINES).map((r) => `- ${attendanceItemLine(r, now)}`);
   if (rows.length > MAX_LINES) lines.push(`외 ${rows.length - MAX_LINES}건`);
   return lines;
 }

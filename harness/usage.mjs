@@ -2,9 +2,11 @@
 // 서브에이전트 transcript의 message.usage를 슬라이스별로 합산한다. LLM을 쓰지 않는다.
 // 위치: ~/.claude/projects/<프로젝트>/<세션ID>/subagents/agent-*.jsonl (재귀 탐색)
 // 귀속: 첫 assistant 응답 전 사용자 메시지 어디서든(Workflow는 릴레이 메시지가 먼저 오고 계산된 과제가 둘째다) 줄머리의 SLICE:<id>. review:·관리자 등 마커 없는 것은 별도 집계. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
-import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { withLock, writeAtomic } from './lock.mjs';
 
 const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const metricsPath = new URL('metrics.jsonl', import.meta.url);
@@ -87,9 +89,11 @@ const hit = (o) => { const d = o.input + o.cacheRead + o.cacheCreate; return d ?
 const retries = Object.values(slices).reduce((a, s) => a + s.verifyFails, 0); // verify 횟수가 아니라 실제 FAIL 수
 const n = Object.keys(slices).length;
 const entry = { round, since, until: until ?? new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, reviews, sliceCount: n, slices, models, big };
-const keep = old.filter((m) => m.round !== round);
-writeFileSync(metricsPath, keep.map((m) => JSON.stringify(m) + '\n').join(''));
-appendFileSync(metricsPath, JSON.stringify(entry) + '\n');
+// 다른 라운드의 usage.mjs와 동시에 돌아도 줄을 잃지 않게 lock 안에서 다시 읽고 원자적으로 쓴다
+withLock('metrics', () => {
+  const now = existsSync(metricsPath) ? readFileSync(metricsPath, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  writeAtomic(fileURLToPath(metricsPath), [...now.filter((m) => m.round !== round), entry].map((m) => JSON.stringify(m) + '\n').join(''));
+});
 
 const k = (x) => `${Math.round(x / 1000)}k`;
 const rows = Object.entries(slices).sort((a, b) => effective(b[1]) - effective(a[1]));

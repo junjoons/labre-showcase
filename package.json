@@ -13,6 +13,7 @@
     "dev:worker": "pnpm --filter @labre/worker dev",
     "eval:extract": "pnpm --filter @labre/evals eval:extract",
     "eval:tasks": "pnpm --filter @labre/evals eval:tasks",
+    "eval:chat": "pnpm --filter @labre/evals eval:chat",
     "check:secrets": "node scripts/check-secrets.mjs",
     "live:db": "node scripts/live/run.mjs live:db",
     "live:app": "node scripts/live/run.mjs live:app",
@@ -34,6 +35,7 @@
     "live:hy-autosync-once": "node scripts/live/run.mjs live:hy-autosync-once",
     "live:hy-attendance-probe": "node scripts/live/run.mjs live:hy-attendance-probe",
     "live:extract": "node scripts/live/run.mjs live:extract",
+    "live:chat-eval": "node scripts/live/run.mjs live:chat-eval",
     "live:e2e": "node scripts/live/run.mjs live:e2e",
     "qa:e2e:dry": "node --env-file=.env.local --experimental-transform-types scripts/qa/e2e/index.mjs --dry",
     "db:dev:apply": "node scripts/live/run.mjs db:dev:apply"

@@ -5,10 +5,14 @@ import type {
   DataProvider,
   DeadlineItem,
   DeadlineSource,
+  MemoryItem,
+  MemoryOverview,
   OralDecision,
   OralNotice,
   Profile,
   ReportReason,
+  RoutineItem,
+  RoutineSet,
   WeekView,
 } from '../types';
 import { latestIso } from '../syncLabel';
@@ -41,6 +45,7 @@ export interface SupabaseDeps {
 export type ApprovalDecision = 'approved' | 'denied';
 export type ApprovalScope = 'once' | 'task' | 'until' | 'always';
 
+const MEMORY_KINDS: MemoryItem['kind'][] = ['rule', 'like', 'dislike', 'pattern', 'entity', 'fact'];
 const REASONS: ReportReason[] = ['not-target', 'done', 'wrong-date', 'other'];
 const SOURCES: Record<string, DeadlineSource> = {
   lms: 'LMS',
@@ -420,6 +425,75 @@ export class SupabaseProvider implements DataProvider {
   async setAiConsent(version: string | null): Promise<AiConsent | null> {
     await this.rpc('set_ai_consent', { p_version: version });
     return this.getAiConsent();
+  }
+
+  /** 기억 화면(D-58). memories는 RLS가 보이는 상태만 주고, 설정 표시 값은 profiles에서 읽는다. */
+  async getMemories(): Promise<MemoryOverview> {
+    const [rows, prof] = await Promise.all([
+      this.call(
+        'memories?select=seq,kind,body,scope,source,created_at&order=created_at.desc&limit=500',
+      ),
+      this.call('profiles?select=deadline_line,reply_tone&limit=1'),
+    ]);
+    const items = (
+      (rows ?? []) as {
+        seq: number;
+        kind: string;
+        body: string;
+        scope: string;
+        source: string;
+        created_at: string;
+      }[]
+    )
+      .filter((r) => (MEMORY_KINDS as string[]).includes(r.kind))
+      .map((r) => ({
+        seq: r.seq,
+        kind: r.kind as MemoryItem['kind'],
+        body: r.body,
+        scope: r.scope,
+        source: r.source,
+        createdAt: r.created_at,
+      }));
+    const p = (prof as { deadline_line: string | null; reply_tone: string }[] | null)?.[0];
+    return {
+      items,
+      settings: {
+        deadlineLine: p?.deadline_line ?? null,
+        replyTone: p?.reply_tone === 'banmal' ? 'banmal' : 'haeyo',
+      },
+    };
+  }
+
+  /** 승인 카드 없이 바로(Q-27). 없거나 남의 번호면 서버가 실패시킨다. */
+  async deleteMemory(seq: number): Promise<void> {
+    await this.rpc('memory_user_delete', { p_seq: seq });
+  }
+
+  /** 지운 지 24시간 안일 때만. 같은 slot의 새 기억이 있으면 서버가 실패시킨다. */
+  async restoreMemory(seq: number): Promise<void> {
+    await this.rpc('memory_user_restore', { p_seq: seq });
+  }
+
+  async deleteAllMemories(): Promise<void> {
+    await this.rpc('memory_user_delete_all', { p_confirm: '기억 모두 지우기' });
+  }
+
+  /** 루틴 화면(D-60). RLS가 내 행만 주고, 지운 것·끝난 것·멈춘 것은 거르고 켜짐·꺼짐만 읽는다. */
+  async getRoutines(): Promise<RoutineItem[]> {
+    const rows = (await this.call(
+      'routines?select=seq,title,trigger_type,run_at,rrule,dtstart_local,event_offset,event_filter,action,status,next_run_at&status=in.(active,paused)&order=seq.desc&limit=50',
+    )) as (Omit<RoutineItem, 'nextRunAt'> & { next_run_at: string | null })[] | null;
+    return (rows ?? []).map(({ next_run_at, dtstart_local, ...r }) => ({
+      ...r,
+      // timestamp 칸은 초가 붙어 온다('2026-11-09T09:00:00'). 템플릿은 분까지만 받는다.
+      dtstart_local: dtstart_local ? dtstart_local.slice(0, 16) : null,
+      nextRunAt: next_run_at,
+    }));
+  }
+
+  /** 승인 카드 없이 바로(Q-27). 없거나 남의 번호·24시간 지난 되돌리기·켜짐 10개 초과면 서버가 실패시킨다. */
+  async setRoutineStatus(seq: number, status: RoutineSet): Promise<void> {
+    await this.rpc('routine_user_set_status', { p_seq: seq, p_status: status });
   }
 
   /** 위임 끊기(M4-14). itemId를 생략하면 모든 항목이다. */

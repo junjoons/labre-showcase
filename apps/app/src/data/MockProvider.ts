@@ -4,9 +4,14 @@ import type {
   Clock,
   DataProvider,
   DeadlineItem,
+  MemoryItem,
+  MemoryOverview,
+  MemorySettings,
   OralDecision,
   OralNotice,
   Profile,
+  RoutineItem,
+  RoutineSet,
   ReportReason,
   WeekView,
 } from './types';
@@ -109,12 +114,23 @@ export interface MockData {
   /** ISO 또는 null(동기화 기록 없음) */
   lastSync?: string | null;
   oral?: OralNotice[];
+  /** 기억 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaMemories). */
+  memories?: MemoryOverview;
+  /** 루틴 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaRoutines). */
+  routines?: RoutineItem[];
 }
+
+const NO_SETTINGS: MemorySettings = { deadlineLine: null, replyTone: 'haeyo' };
+const UNDO_WINDOW_MS = 24 * 3600_000;
 
 export class MockProvider implements DataProvider {
   private deadlines: DeadlineItem[];
   private oral = ORAL_SEED.map((o) => ({ ...o }));
   private consent: AiConsent | null = null;
+  private memories: MemoryItem[];
+  private deleted: { item: MemoryItem; at: number }[] = [];
+  private routines: RoutineItem[];
+  private cancelled: { item: RoutineItem; at: number }[] = [];
 
   constructor(
     private readonly clock: Clock,
@@ -123,6 +139,8 @@ export class MockProvider implements DataProvider {
   ) {
     this.deadlines = (data.seed ?? SEED).map((d) => ({ ...d }));
     if (data.oral) this.oral = data.oral.map((o) => ({ ...o }));
+    this.memories = (data.memories?.items ?? []).map((m) => ({ ...m }));
+    this.routines = (data.routines ?? []).map((r) => ({ ...r }));
   }
 
   now(): Date {
@@ -184,6 +202,64 @@ export class MockProvider implements DataProvider {
   async setAiConsent(version: string | null): Promise<AiConsent | null> {
     this.consent = version ? { version, consentedAt: this.clock.now().toISOString() } : null;
     return this.consent;
+  }
+
+  async getMemories(): Promise<MemoryOverview> {
+    return {
+      items: this.memories.map((m) => ({ ...m })),
+      settings: { ...(this.data.memories?.settings ?? NO_SETTINGS) },
+    };
+  }
+
+  async deleteMemory(seq: number): Promise<void> {
+    const item = this.memories.find((m) => m.seq === seq);
+    if (!item) throw new Error(`없는 기억: ${seq}`);
+    this.memories = this.memories.filter((m) => m !== item);
+    this.deleted.push({ item, at: this.clock.now().getTime() });
+  }
+
+  async restoreMemory(seq: number): Promise<void> {
+    const d = this.deleted.find(
+      (x) => x.item.seq === seq && this.clock.now().getTime() - x.at <= UNDO_WINDOW_MS,
+    );
+    if (!d) throw new Error(`되돌릴 수 없는 기억: ${seq}`);
+    this.deleted = this.deleted.filter((x) => x !== d);
+    this.memories = [...this.memories, d.item];
+  }
+
+  async deleteAllMemories(): Promise<void> {
+    this.memories = [];
+    this.deleted = [];
+  }
+
+  async getRoutines(): Promise<RoutineItem[]> {
+    return this.routines.map((r) => ({ ...r }));
+  }
+
+  /** 서버 routine_set_status_core와 같은 규칙: 24시간 안 되돌리기, 켜짐 10개 상한 */
+  async setRoutineStatus(seq: number, status: RoutineSet): Promise<void> {
+    const now = this.clock.now().getTime();
+    const live = this.routines.find((r) => r.seq === seq);
+    if (status === 'cancelled') {
+      if (!live) throw new Error(`없는 루틴: ${seq}`);
+      this.routines = this.routines.filter((r) => r !== live);
+      this.cancelled.push({ item: live, at: now });
+      return;
+    }
+    const gone = live ? undefined : this.cancelled.find((c) => c.item.seq === seq);
+    const row = live ?? gone?.item;
+    if (!row) throw new Error(`없는 루틴: ${seq}`);
+    if (gone && now - gone.at > UNDO_WINDOW_MS) throw new Error(`되돌릴 수 없는 루틴: ${seq}`);
+    if (status === 'active' && row.status !== 'active') {
+      if (this.routines.filter((r) => r.status === 'active').length >= 10)
+        throw new Error('루틴은 10개까지');
+    }
+    if (gone) {
+      this.cancelled = this.cancelled.filter((c) => c !== gone);
+      this.routines = [...this.routines, { ...gone.item, status }];
+    } else {
+      this.routines = this.routines.map((r) => (r === row ? { ...r, status } : r));
+    }
   }
 
   private mustFind(id: string): DeadlineItem {

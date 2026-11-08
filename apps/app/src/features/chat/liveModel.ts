@@ -28,6 +28,19 @@ export type LiveItem =
       reason: string;
     }
   | { id: string; kind: 'result'; title: string; plain?: boolean }
+  /** 기억 도구가 올린 카드(D-57). 작은 칩이다 */
+  | { id: string; kind: 'memory_saved'; ref: string; body: string }
+  | { id: string; kind: 'memory_forgotten'; refs: string[]; undo: boolean }
+  /** 루틴 도구가 올린 카드(D-59). 설명과 다음 실행은 서버가 저장된 행에서 만든 값이다 */
+  | {
+      id: string;
+      kind: 'routine_saved';
+      ref: string;
+      description: string;
+      nextRuns: string[];
+      status: 'active' | 'paused';
+    }
+  | { id: string; kind: 'routine_cancelled'; ref: string }
   /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
   | { id: string; kind: 'typing' };
 
@@ -53,6 +66,57 @@ export function timeOf(iso: string | null | undefined): number {
 }
 
 type Entry = { at: number; item: LiveItem };
+
+const MEMORY_REF = /^m[1-9][0-9]{0,5}$/;
+
+/** messages.card가 기억 카드면 칩 항목으로. 모르는 종류나 모양이 틀린 카드는 null이라 글 말풍선으로 남는다 */
+export function memoryChip(id: string, card: unknown): LiveItem | null {
+  if (typeof card !== 'object' || card === null) return null;
+  const c = card as Record<string, unknown>;
+  if (c.type === 'memory_saved')
+    return typeof c.ref === 'string' &&
+      MEMORY_REF.test(c.ref) &&
+      typeof c.body === 'string' &&
+      c.body
+      ? { id, kind: 'memory_saved', ref: c.ref, body: c.body }
+      : null;
+  if (c.type === 'memory_forgotten') {
+    const refs = c.refs;
+    return Array.isArray(refs) &&
+      refs.length > 0 &&
+      refs.every((r) => typeof r === 'string' && MEMORY_REF.test(r))
+      ? { id, kind: 'memory_forgotten', refs: refs as string[], undo: c.undo === true }
+      : null;
+  }
+  return null;
+}
+
+const ROUTINE_REF = /^r[1-9][0-9]{0,5}$/;
+
+/** messages.card가 루틴 카드면 항목으로. 모양이 틀리면 null이라 글 말풍선으로 남는다 */
+export function routineCard(id: string, card: unknown): LiveItem | null {
+  if (typeof card !== 'object' || card === null) return null;
+  const c = card as Record<string, unknown>;
+  if (typeof c.ref !== 'string' || !ROUTINE_REF.test(c.ref)) return null;
+  if (c.type === 'routine_cancelled') return { id, kind: 'routine_cancelled', ref: c.ref };
+  if (c.type !== 'routine_saved') return null;
+  const runs = c.next_runs;
+  if (
+    typeof c.description !== 'string' ||
+    !c.description ||
+    !Array.isArray(runs) ||
+    !runs.every((r) => typeof r === 'string' && Number.isFinite(Date.parse(r)))
+  )
+    return null;
+  return {
+    id,
+    kind: 'routine_saved',
+    ref: c.ref,
+    description: c.description,
+    nextRuns: (runs as string[]).slice(0, 3),
+    status: c.status === 'paused' ? 'paused' : 'active',
+  };
+}
 
 const RESULT_REF = 'result:';
 /** 워커가 비밀번호 감지로 작업을 막고 남기는 안내 행. card.task_id로 그 작업과 이어진다 */
@@ -89,9 +153,11 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
     entries.push({
       at,
       item:
-        taskId && done.has(taskId)
+        memoryChip(m.id, m.card) ??
+        routineCard(m.id, m.card) ??
+        (taskId && done.has(taskId)
           ? { id: m.id, kind: 'result', title: text }
-          : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text },
+          : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text }),
     });
   }
   const taskAt = new Map<string, number>();

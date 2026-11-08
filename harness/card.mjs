@@ -2,7 +2,8 @@
 // 슬라이스 카드 출력. 참조된 문서 구간만 발췌한다.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { LANE_DIRS, SECURITY } from './scope.mjs';
+import { LANE_DIRS, SECURITY, excludedDirs, readClaims } from './scope.mjs';
+import { mark } from './timing.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DOCS = { ARCH: 'docs/ARCHITECTURE.md', SCREENS: 'docs/spec/SCREENS.md', PRODUCT: 'docs/spec/PRODUCT.md', DECISIONS: 'docs/DECISIONS.md', THREAT: 'docs/THREAT_MODEL.md' };
@@ -43,6 +44,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const backlog = JSON.parse(readFileSync(root + 'harness/backlog.json', 'utf8'));
   const s = backlog.find((x) => x.id === id);
   if (!s) { console.error(`없는 슬라이스: ${id}`); process.exit(2); }
+  // 단계 시각: builder.md는 --as builder, 보안 리뷰는 --as review, 보안 수정은 --as fix로 부른다. 그냥 읽을 때는 남기지 않는다
+  const as = process.argv[process.argv.indexOf('--as') + 1];
+  if (process.argv.includes('--as') && ['builder', 'review', 'fix'].includes(as)) mark(id, `${as}_start`);
+  const claim = readClaims()[id];
+  const excluded = excludedDirs(s);
+  const allowed = claim?.dirs
+    ? `수정 허용: 위 paths와 이 하위 레인의 패키지(${claim.dirs.join(', ') || '없음'}). 처리량 모드 하위 레인이라 같은 레인의 다른 패키지는 다른 빌더가 작업 중이다${excluded.length ? `(${excluded.join(', ')})` : ''}. 그 밖은 수정 금지, 꼭 필요하면 blocked.`
+    : `수정 허용: 위 paths와 레인 패키지(${LANE_DIRS[s.lane].join(', ')})${excluded.length ? `. 단 ${excluded.join(', ')}는 다른 하위 레인이 작업 중이라 제외` : ''}. 그 밖은 수정 금지, 꼭 필요하면 blocked.`;
   const read = (f) => (existsSync(root + f) ? readFileSync(root + f, 'utf8') : '');
   const lessons = read('harness/lessons.md').split('\n').filter((l) => l.startsWith(`- [${s.lane}]`) || l.startsWith('- [all]')).slice(-8);
   const rulings = read('docs/RULINGS.md').split(/^(?=## R-)/m).filter((r) => {
@@ -56,7 +65,7 @@ milestone ${s.milestone} · lane ${s.lane} · risk: ${s.risk} · deps: ${s.deps.
 verify: ${s.verify}
 paths (주 작업 범위):
 ${s.paths.map((p) => `- ${p}`).join('\n')}
-수정 허용: 위 paths와 레인 패키지(${LANE_DIRS[s.lane].join(', ')}). 그 밖은 수정 금지, 꼭 필요하면 blocked.
+${allowed}
 ${s.risk === 'high' ? '' : `보안 경계는 paths에 없으면 수정 금지(done이 거부): ${SECURITY.join(', ')}\n`}
 ## 완료 조건 (문서와 어긋나면 이쪽이 우선)
 ${s.acceptance.map((a) => `- ${a}`).join('\n')}

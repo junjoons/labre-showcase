@@ -3,6 +3,7 @@ import { Animated, useWindowDimensions, View } from 'react-native';
 import ReAnimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text, useTheme } from '../../theme';
 import { useReduceMotion } from '../recording/RecordingScreen';
+import { bubbleMaxWidth } from './bubbleSize';
 import { MarkdownText } from './MarkdownText';
 import { ReduceMotionContext, useSettled } from './motion';
 
@@ -30,7 +31,7 @@ export function Bubble({
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
       <View
         style={{
-          maxWidth: Math.min(mine ? 280 : 296, width * 0.82),
+          maxWidth: bubbleMaxWidth(mine, width),
           borderRadius: 20,
           paddingVertical: 10,
           paddingHorizontal: 14,

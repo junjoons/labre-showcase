@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { classificationSchema, sourceSchema } from './enums';
+import { deadlineLineSchema, replyToneSchema } from './memory';
 
 export * from './enums';
+export * from './memory';
+export * from './routine';
 
 const id = z.string().uuid();
 const ts = z.string().datetime({ offset: true });
@@ -15,6 +18,10 @@ export const profileSchema = z.object({
   theme: z.enum(['auto', 'light', 'dark']).default('auto'),
   interests: z.array(z.enum(['장학', '학사·행사', '학생회', '특강'])).default([]),
   created_at: ts,
+  /** 마감 답 한 줄 형식(D-57). 없으면 기본 형식 */
+  deadline_line: deadlineLineSchema.nullable().optional(),
+  /** 답 말투(D-57). DB 기본 haeyo */
+  reply_tone: replyToneSchema.optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
@@ -52,6 +59,10 @@ export const messageSchema = z.object({
   created_at: ts,
   /** 워커가 수신 행을 집은 시각(D-33). 워커만 쓴다 */
   read_at: ts.nullable().optional(),
+  /** 템플릿 카드 데이터(jsonb). 기억 카드는 memoryCardSchema(D-57), 루틴 카드는 routineCardSchema(D-59) */
+  card: json.nullable().optional(),
+  /** 잊은 기억의 근거 메시지(D-57). 정의자 RPC만 쓴다 */
+  memory_excluded: z.boolean().optional(),
 });
 export type Message = z.infer<typeof messageSchema>;
 

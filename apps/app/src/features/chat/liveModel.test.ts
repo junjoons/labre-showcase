@@ -531,3 +531,157 @@ describe('입력 중', () => {
     expect(typingChange({ type: 'DELETE', record: { user_id: 'u1' } })).toBeNull();
   });
 });
+
+describe('buildLive 기억 카드(D-58)', () => {
+  const row = (id: string, card: unknown, body = '기억했어요: 답은 짧게') => ({
+    id,
+    direction: 'out',
+    body,
+    card,
+    created_at: `2026-03-04T01:0${id.slice(1)}:00Z`,
+  });
+  it('memory_saved·memory_forgotten 카드 행은 칩 항목이 된다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          row('m1', { type: 'memory_saved', ref: 'm3', body: '답은 짧게' }),
+          row('m2', { type: 'memory_forgotten', refs: ['m3', 'm4'], undo: true }, '지웠어요'),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      { id: 'm1', kind: 'memory_saved', ref: 'm3', body: '답은 짧게' },
+      { id: 'm2', kind: 'memory_forgotten', refs: ['m3', 'm4'], undo: true },
+    ]);
+  });
+  it('모르는 카드 종류와 모양이 틀린 기억 카드는 지금처럼 글 말풍선', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          row('m1', { type: 'zzz_unknown' }, '낯선 카드'),
+          row('m2', { type: 'memory_saved', ref: 'bad', body: '답은 짧게' }, '틀린 번호'),
+          row('m3', { type: 'memory_forgotten', refs: [], undo: true }, '빈 목록'),
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.kind, 'text' in i ? i.text : ''])).toEqual([
+      ['labre', '낯선 카드'],
+      ['labre', '틀린 번호'],
+      ['labre', '빈 목록'],
+    ]);
+  });
+  it('지울 때 undo가 false인 카드는 되돌리기 없이', () => {
+    const items = buildLive(
+      snap({
+        messages: [row('m1', { type: 'memory_forgotten', refs: ['m1'], undo: false }, '지움')],
+      }),
+    );
+    expect(items[0]).toMatchObject({ kind: 'memory_forgotten', undo: false });
+  });
+});
+
+describe('buildLive 루틴 카드(D-60)', () => {
+  const row = (id: string, card: unknown, body = '알림을 만들었어요') => ({
+    id,
+    direction: 'out',
+    body,
+    card,
+    created_at: `2026-03-04T01:0${id.slice(1)}:00Z`,
+  });
+  it('routine_saved·routine_cancelled 카드 행은 루틴 카드 항목이 된다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          row('m1', {
+            type: 'routine_saved',
+            ref: 'r3',
+            description: '매주 월 09:00 · 이번 주 마감',
+            next_runs: ['2026-11-16T00:00:00.000Z', '2026-11-23T00:00:00.000Z'],
+            status: 'active',
+          }),
+          row('m2', { type: 'routine_cancelled', ref: 'r3' }, '알림을 취소했어요'),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'routine_saved',
+        ref: 'r3',
+        description: '매주 월 09:00 · 이번 주 마감',
+        nextRuns: ['2026-11-16T00:00:00.000Z', '2026-11-23T00:00:00.000Z'],
+        status: 'active',
+      },
+      { id: 'm2', kind: 'routine_cancelled', ref: 'r3' },
+    ]);
+  });
+  it('status가 없으면 켜짐, 다음 실행은 3개까지만', () => {
+    const iso = (d: number) => `2026-11-${10 + d}T00:00:00.000Z`;
+    const [item] = buildLive(
+      snap({
+        messages: [
+          row('m1', {
+            type: 'routine_saved',
+            ref: 'r1',
+            description: 'x',
+            next_runs: [iso(0), iso(1), iso(2), iso(3)],
+          }),
+        ],
+      }),
+    );
+    expect(item).toMatchObject({ kind: 'routine_saved', status: 'active' });
+    expect(item && 'nextRuns' in item ? item.nextRuns : []).toHaveLength(3);
+  });
+  it('꺼짐 카드는 paused', () => {
+    const [item] = buildLive(
+      snap({
+        messages: [
+          row('m1', {
+            type: 'routine_saved',
+            ref: 'r1',
+            description: 'x',
+            next_runs: [],
+            status: 'paused',
+          }),
+        ],
+      }),
+    );
+    expect(item).toMatchObject({ kind: 'routine_saved', status: 'paused', nextRuns: [] });
+  });
+  it('모양이 틀린 루틴 카드는 글 말풍선으로 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          row(
+            'm1',
+            { type: 'routine_saved', ref: 'm3', description: 'x', next_runs: [] },
+            '틀린 번호',
+          ),
+          row(
+            'm2',
+            { type: 'routine_saved', ref: 'r3', description: '', next_runs: [] },
+            '빈 설명',
+          ),
+          row(
+            'm3',
+            { type: 'routine_saved', ref: 'r3', description: 'x', next_runs: 'no' },
+            '배열 아님',
+          ),
+          row(
+            'm4',
+            { type: 'routine_saved', ref: 'r3', description: 'x', next_runs: ['어제'] },
+            '시각 아님',
+          ),
+          row('m5', { type: 'routine_cancelled', ref: 'x' }, '번호 없음'),
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.kind, 'text' in i ? i.text : ''])).toEqual([
+      ['labre', '틀린 번호'],
+      ['labre', '빈 설명'],
+      ['labre', '배열 아님'],
+      ['labre', '시각 아님'],
+      ['labre', '번호 없음'],
+    ]);
+  });
+});

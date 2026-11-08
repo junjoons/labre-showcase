@@ -6,11 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packageOf, scopeSpecs } from './scope.mjs';
+import { mark } from './timing.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const id = process.argv[2];
 const s = JSON.parse(readFileSync(root + 'harness/backlog.json', 'utf8')).find((x) => x.id === id);
 if (!s) { console.error(`없는 슬라이스: ${id}`); process.exit(2); }
+const started = Date.now();
+// 단계 시각. round.mjs integration-verify는 LABRE_TIMING_PHASE=integration_verify로 부른다
+const finish = (ok) => { mark(id, process.env.LABRE_TIMING_PHASE || 'verify', { ms: Date.now() - started, ok }); process.exit(ok ? 0 : 1); };
 
 // turbo가 부르는 pnpm을 corepack으로 연결한다. corepack enable 없이도 돈다.
 const shim = mkdtempSync(join(tmpdir(), 'labre-pnpm-'));
@@ -24,17 +28,21 @@ const changed = run('git', ['ls-files', '-m', '-o', '-d', '--exclude-standard', 
 const present = changed.filter((f) => existsSync(root + f));
 if (present.length) run('corepack', ['pnpm', 'exec', 'prettier', '--write', '--ignore-unknown', '--log-level=silent', ...present]);
 
-const tokens = s.verify.split(/\s+/);
-const filters = [...new Set([...tokens.map((t) => t.replace('+bundle', '')), ...changed.map(packageOf).filter(Boolean)])];
+// verify 토큰 `harness`는 turbo 패키지가 아니라 하네스 시험(node --test harness/test)이다. 하네스·scripts의 JS가 바뀌어도 돈다.
+const tokens = s.verify.split(/\s+/).filter(Boolean);
+const filters = [...new Set([...tokens.filter((t) => t !== 'harness').map((t) => t.replace('+bundle', '')), ...changed.map(packageOf).filter(Boolean)])];
 const bundle = tokens.filter((t) => t.endsWith('+bundle')).map((t) => t.replace('+bundle', ''));
 const turbo = (tasks, fs) => run('corepack', ['pnpm', 'exec', 'turbo', 'run', ...tasks, ...fs.map((f) => `--filter=${f}`), '--output-logs=errors-only', '--log-order=grouped', '--continue', '--ui=stream']);
-const runs = [turbo(['typecheck', 'test'], filters)];
+const runs = [];
+if (filters.length) runs.push(turbo(['typecheck', 'test'], filters));
 if (bundle.length) runs.push(turbo(['bundle'], bundle));
+const harnessTests = tokens.includes('harness') || changed.some((f) => /^(harness|scripts)\/.*\.m?js$/.test(f));
+if (harnessTests) runs.push(run('node', ['--test', '--test-reporter=dot', 'harness/test/*.test.mjs']));
 if (existsSync(root + 'scripts/check-secrets.mjs')) runs.push(run('node', ['scripts/check-secrets.mjs']));
 
 if (runs.every((r) => r.status === 0)) {
-  console.log(`PASS ${id} (${filters.join(' ')})`);
-  process.exit(0);
+  console.log(`PASS ${id} (${[...filters, ...(harnessTests ? ['harness'] : [])].join(' ')})`);
+  finish(true);
 }
 const text = runs.filter((r) => r.status !== 0).map((r) => r.stdout + r.stderr).join('\n');
 mkdirSync(root + 'harness/.logs', { recursive: true });
@@ -43,4 +51,4 @@ const lines = [...new Set(text.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map((l
 const hits = lines.filter((l) => /error|fail|✗|×|❯|expected|received|secret|cannot find/i.test(l) && !/^\s*(Tasks|Cached|Time):|ELIFECYCLE|finished with error|run failed|ERROR\s+command/.test(l));
 const shown = hits.length ? hits : lines.slice(-39);
 console.log(`FAIL ${id}\n${shown.slice(0, 39).map((l) => l.slice(0, 200)).join('\n')}`);
-process.exit(1);
+finish(false);

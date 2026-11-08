@@ -9,8 +9,9 @@ export type OralDecision = 'register' | 'ignore';
 
 export interface Profile {
   name: string;
-  department: string;
-  grade: number;
+  /** 모르면 null. 화면은 있는 값만 보인다. */
+  department: string | null;
+  grade: number | null;
 }
 
 export interface DeadlineItem {
@@ -24,6 +25,8 @@ export interface DeadlineItem {
   source: DeadlineSource;
   tag: DeadlineTag;
   todo: string;
+  /** LMS 항목 유형. 영상(출결 항목)이면 'video', 그 밖(과제·토론·퀴즈 등)은 비운다 */
+  itemKind?: 'video';
   why: string;
   originalUrl: string;
   confidence: number;
@@ -61,6 +64,13 @@ export interface OralNotice {
   decision?: OralDecision;
 }
 
+/** 살아 있는 AI 데이터 공유 동의(D-11). 철회했거나 동의한 적 없으면 null로 다룬다. */
+export interface AiConsent {
+  version: string;
+  /** 서버(또는 목 시계) 기준 ISO 시각 */
+  consentedAt: string;
+}
+
 /** 화면이 쓰는 조회와 응답 전부. Supabase 제공자도 같은 인터페이스를 구현한다. */
 export interface DataProvider {
   /** 화면이 쓰는 현재 시각. 목 모드는 데이터 기준일에 고정, Supabase는 실제 시각. */
@@ -74,4 +84,9 @@ export interface DataProvider {
   getOralNotices(): Promise<OralNotice[]>;
   decideOralNotice(id: string, decision: OralDecision): Promise<void>;
   undoOralDecision(id: string): Promise<void>;
+  /** 마지막으로 공지·일정을 가져온 시각(ISO). 기록이 없으면 null이라 화면은 시각 줄을 숨긴다. */
+  getLastSync(): Promise<string | null>;
+  getAiConsent(): Promise<AiConsent | null>;
+  /** 문구 버전으로 동의를 기록한다. null이면 철회. 기록 뒤 상태를 돌려준다. */
+  setAiConsent(version: string | null): Promise<AiConsent | null>;
 }

@@ -37,15 +37,15 @@ export function ApprovalCard({
     ['어떤 값으로', value],
   ];
   return (
-    <Card>
+    <Card kind="chat">
       <StatusTag tone="check">승인 필요</StatusTag>
       <View style={{ marginTop: 10, gap: 4 }}>
         {rows.map(([k, v]) => (
           <View key={k} style={{ flexDirection: 'row', gap: 8 }}>
-            <Text size={13} style={{ color: colors.fg2, width: 72 }}>
+            <Text variant="subhead" style={{ color: colors.fg2, width: 88 }}>
               {k}
             </Text>
-            <Text size={13} style={{ flex: 1, fontWeight: '600' }}>
+            <Text variant="subhead" style={{ flex: 1, fontWeight: '600' }}>
               {v}
             </Text>
           </View>
@@ -61,7 +61,7 @@ export function ApprovalCard({
       ) : null}
       {aiUse ? (
         <View style={{ marginTop: 12, gap: 6 }}>
-          <Text size={13} style={{ fontWeight: '600' }}>
+          <Text variant="subhead" style={{ fontWeight: '600' }}>
             AI가 쓴 과제예요. 제출 전에 확인해 주세요.
           </Text>
           {AI_USE_CHECKS.map((c) => {
@@ -87,7 +87,7 @@ export function ApprovalCard({
                     backgroundColor: on ? colors.accent : colors.fill,
                   }}
                 />
-                <Text size={13} style={{ flex: 1 }}>
+                <Text variant="subhead" style={{ flex: 1 }}>
                   {c.label}
                 </Text>
               </Pressable>
@@ -96,7 +96,7 @@ export function ApprovalCard({
         </View>
       ) : (
         <>
-          <Text size={12} style={{ color: colors.fg2, marginTop: 12 }}>
+          <Text variant="footnote" style={{ color: colors.fg2, marginTop: 12 }}>
             허용 범위
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>

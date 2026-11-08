@@ -17,6 +17,23 @@ describe('pushTarget', () => {
     // D-08 시험 푸시
     expect(pushTarget({ type: 'test', id: 'live-push' })).toEqual({ kind: 'route', href: '/' });
   });
+  it('handoff opens live view, approval opens home with task', () => {
+    expect(pushTarget({ type: 'handoff', id: 't-1' })).toEqual({
+      kind: 'route',
+      href: '/live?task=t-1',
+    });
+    expect(pushTarget({ type: 'handoff', id: '../x', url: 'https://e.com' })).toEqual({
+      kind: 'route',
+      href: '/live',
+    });
+    expect(pushTarget({ type: 'handoff' })).toEqual({ kind: 'route', href: '/live' });
+    expect(pushTarget({ type: 'approval', id: 't-1', url: 'https://e.com' })).toEqual({
+      kind: 'route',
+      href: '/?task=t-1',
+    });
+    expect(pushTarget({ type: 'approval', id: 'a b' })).toEqual({ kind: 'route', href: '/' });
+    expect(pushTarget({ type: 'approval' })).toEqual({ kind: 'route', href: '/' });
+  });
   it('rejects bad input', () => {
     expect(pushTarget(null)).toBeNull();
     expect(pushTarget({ type: 'deadline' })).toBeNull();

@@ -1,9 +1,12 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Settings } from 'react-native';
 import { DataProviderRoot, MockProvider, SupabaseProvider } from '../data';
 import { AuthProvider, useAuth } from '../features/auth/AuthContext';
-import { auth, supabaseTarget } from '../features/auth/appAuth';
+import { auth, dataConfig, supabaseTarget } from '../features/auth/appAuth';
+import { ConfigErrorScreen } from '../features/auth/ConfigErrorScreen';
+import { ConsentProvider } from '../features/onboarding/ConsentContext';
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingContext';
 import { PlanProvider } from '../features/plan/PlanContext';
 import { withPushCleanup } from '../features/push/pushAuth';
@@ -20,10 +23,36 @@ const MOCK_NOW = new Date('2026-03-04T11:12:00+09:00');
 const getToken = () => auth.getToken();
 // 로그아웃 때 이 기기의 푸시 토큰 행을 먼저 지운다.
 const appAuthSource = withPushCleanup(auth, unregisterDevicePush);
+// QA 빌드 전용: -qaRealStudent 1 은 이름·학과·학년이 없는 실학생 모양 데이터를 목 제공자로 그린다(일반 번들에서는 빠진다).
+const qaRealStudent =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('../data/qaRealStudent') as typeof import('../data/qaRealStudent'))
+    : null;
+const realStudentFixture = qaRealStudent?.readQaRealStudent((k) => Settings.get(k)) ?? false;
+// 데이터 연결 정보가 없는 일반 Release 빌드는 목 제공자를 만들지 않고 오류 화면만 보인다. QA 전용 -qaConfigError 1 은 그 화면을 강제로 연다.
+const misconfigured =
+  dataConfig.kind === 'misconfigured' ||
+  (process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaConfigError')) === '1');
 // 세션 출처와 대상은 appAuth 하나에서 온다(금고 제공자와 같은 값).
-const provider = supabaseTarget
-  ? new SupabaseProvider({ ...supabaseTarget, getToken })
-  : new MockProvider({ now: () => MOCK_NOW });
+const provider = misconfigured
+  ? null
+  : supabaseTarget
+    ? new SupabaseProvider({ ...supabaseTarget, getToken })
+    : realStudentFixture && qaRealStudent
+      ? new MockProvider(
+          { now: () => qaRealStudent.REAL_STUDENT_NOW },
+          qaRealStudent.REAL_STUDENT_PROFILE,
+          qaRealStudent.REAL_STUDENT_DATA,
+        )
+      : new MockProvider(
+          { now: () => MOCK_NOW },
+          // QA 빌드 전용: -qaNoName 1 은 이름·학과가 없는 실제 로그인 사용자 상태를 목 데이터로 만든다.
+          process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaNoName')) === '1'
+            ? { name: '', department: null, grade: null }
+            : undefined,
+        );
+// 실학생(supabase)은 구독 중이 아닌 무료로 시작한다. 목 샘플(QA 화면 흐름)만 Plus 상태를 픽스처로 쓴다.
+const initialPlan = provider instanceof MockProvider && !realStudentFixture ? 'plus' : 'free';
 
 // QA 빌드 전용: launch arg -qaRoute <경로> [-qaOnboarded 1]. 일반 빌드는 EXPO_PUBLIC_QA 치환으로 제거된다.
 function QaRoute() {
@@ -64,6 +93,7 @@ function AppStack() {
         <Stack.Screen name="pad" />
         <Stack.Screen name="vault" />
         <Stack.Screen name="live" />
+        <Stack.Screen name="consent" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
@@ -75,18 +105,29 @@ function AppStack() {
 export default function RootLayout() {
   usePushLinks();
   useVaultRefresh();
+  if (!provider) {
+    return (
+      <ThemeProvider>
+        <ConfigErrorScreen />
+      </ThemeProvider>
+    );
+  }
   return (
-    <ThemeProvider>
-      <AuthProvider source={appAuthSource}>
-        <DataProviderRoot provider={provider}>
-          <OnboardingProvider>
-            <PlanProvider>
-              {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
-              <AppStack />
-            </PlanProvider>
-          </OnboardingProvider>
-        </DataProviderRoot>
-      </AuthProvider>
-    </ThemeProvider>
+    <KeyboardProvider>
+      <ThemeProvider>
+        <AuthProvider source={appAuthSource}>
+          <DataProviderRoot provider={provider}>
+            <ConsentProvider>
+              <OnboardingProvider>
+                <PlanProvider initial={initialPlan}>
+                  {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
+                  <AppStack />
+                </PlanProvider>
+              </OnboardingProvider>
+            </ConsentProvider>
+          </DataProviderRoot>
+        </AuthProvider>
+      </ThemeProvider>
+    </KeyboardProvider>
   );
 }

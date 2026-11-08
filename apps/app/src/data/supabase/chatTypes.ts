@@ -8,12 +8,15 @@ export interface MessageRow {
   /** 워커가 붙이는 카드 표시. 결과 보고는 result:<task_id> */
   card_ref?: string | null;
   created_at: string;
+  /** 워커가 이 학생 메시지를 집은 시각(D-33). 학생 메시지에만 채워진다 */
+  read_at?: string | null;
 }
 export interface TaskRow {
   id: string;
   goal: string | null;
   status: string;
   created_at: string;
+  finished_at?: string | null;
 }
 export interface ApprovalRow {
   id: string;
@@ -36,6 +39,8 @@ export interface ChatSnapshot {
   tasks: TaskRow[];
   approvals: ApprovalRow[];
   steps: StepRow[];
+  /** conversation_state.typing_until. 없거나 지났으면 입력 중이 아니다 */
+  typingUntil?: string | null;
 }
 
 export interface ChatFile {
@@ -44,4 +49,4 @@ export interface ChatFile {
   mimeType?: string;
 }
 
-export type ChatTable = 'messages' | 'tasks' | 'approvals' | 'task_steps';
+export type ChatTable = 'messages' | 'tasks' | 'approvals' | 'task_steps' | 'conversation_state';

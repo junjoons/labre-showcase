@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildLive, mergeRow, toApprovalScope, type ChatSnapshot } from './liveModel';
+import {
+  buildLive,
+  focusTarget,
+  isTyping,
+  mergeRow,
+  toApprovalScope,
+  typingChange,
+  type ChatSnapshot,
+} from './liveModel';
 
 const snap = (over: Partial<ChatSnapshot> = {}): ChatSnapshot => ({
   messages: [],
@@ -181,6 +189,57 @@ describe('buildLive', () => {
     );
     expect(items.map((i) => i.kind)).toEqual(['labre']);
   });
+  it('card.task_id가 있는 secure_login 차단 행은 그 작업의 보고라 실패 문장이 따로 또 나오지 않는다(D-38)', () => {
+    const block = {
+      id: 'm1',
+      direction: 'out',
+      body: '비밀번호는 보안 로그인으로 입력해 주세요.',
+      card: { task_id: 't1' },
+      card_ref: 'secure_login',
+      created_at: '2026-03-04T01:00:09Z',
+    };
+    const failed = {
+      id: 't1',
+      goal: '조회',
+      status: 'failed',
+      created_at: '2026-03-04T01:00:00Z',
+      finished_at: '2026-03-04T01:00:08Z',
+    };
+    const items = buildLive(snap({ tasks: [failed], messages: [block] }));
+    expect(items).toEqual([
+      { id: 'm1', kind: 'labre', text: '비밀번호는 보안 로그인으로 입력해 주세요.' },
+    ]);
+    // task_id가 없는 secure_login 행은 작업과 이어지지 않아 실패 문장도 그대로 보인다
+    const loose = buildLive(snap({ tasks: [failed], messages: [{ ...block, card: null }] }));
+    expect(loose.map((i) => i.id)).toEqual(['fail-t1', 'm1']);
+  });
+  it('어시스턴트가 쓴 글(보고 행·답변)은 Markdown, 작업 제목으로 만든 템플릿 문구는 plain이다(D-38)', () => {
+    const goal = '**장학** 신청';
+    const mk = (status: string) =>
+      buildLive(snap({ tasks: [{ id: 't1', goal, status, created_at: '2026-03-04T01:00:00Z' }] }));
+    expect(mk('done')).toEqual([
+      { id: 'result-t1', kind: 'result', title: '**장학** 신청을 마쳤어요', plain: true },
+    ]);
+    expect(mk('failed')[0]).toMatchObject({ kind: 'labre', plain: true });
+    expect(mk('cancelled')[0]).toMatchObject({ kind: 'labre', plain: true });
+    const row = (id: string, card_ref: string | null) => ({
+      id,
+      direction: 'out',
+      body: '**결석은 없습니다.**',
+      card: null,
+      card_ref,
+      created_at: '2026-03-04T01:00:09Z',
+    });
+    const [report] = buildLive(
+      snap({
+        tasks: [{ id: 't1', goal, status: 'done', created_at: '2026-03-04T01:00:00Z' }],
+        messages: [row('m1', 'result:t1')],
+      }),
+    );
+    expect(report).toEqual({ id: 'm1', kind: 'result', title: '**결석은 없습니다.**' });
+    const [reply] = buildLive(snap({ messages: [row('m2', null)] }));
+    expect(reply).toEqual({ id: 'm2', kind: 'labre', text: '**결석은 없습니다.**' });
+  });
   it('첨부와 보낸 말은 card.text로 내 말풍선, 작업 제목에서 첨부 줄은 뺀다', () => {
     const items = buildLive(
       snap({
@@ -222,6 +281,154 @@ describe('buildLive', () => {
   });
 });
 
+describe('buildLive 시간순(D-32)', () => {
+  const msg = (id: string, direction: string, body: string, at: string) => ({
+    id,
+    direction,
+    body,
+    card: null,
+    created_at: at,
+  });
+  const ids = (items: { id: string }[]) => items.map((i) => i.id);
+
+  it('앞서 끝난 작업 카드와 넘겨받기 카드보다 나중에 보낸 말은 아래에 온다(실기기 재현)', () => {
+    const items = buildLive(
+      snap({
+        tasks: [
+          { id: 't1', goal: '과제 A', status: 'done', created_at: '2026-03-04T01:00:00Z' },
+          { id: 't2', goal: '과제 B', status: 'waiting_human', created_at: '2026-03-04T01:05:00Z' },
+          { id: 't3', goal: '과제 C', status: 'waiting_human', created_at: '2026-03-04T01:06:00Z' },
+        ],
+        approvals: [
+          {
+            id: 'a2',
+            task_id: 't2',
+            tier: 'human',
+            action: 'captcha',
+            summary: '직접 필요',
+            status: 'pending',
+          },
+          {
+            id: 'a3',
+            task_id: 't3',
+            tier: 'human',
+            action: 'captcha',
+            summary: '직접 필요',
+            status: 'pending',
+          },
+        ],
+        messages: [msg('m1', 'in', '새로 보낸 말', '2026-03-04T02:00:00Z')],
+      }),
+    );
+    expect(ids(items).at(-1)).toBe('m1');
+    expect(items.map((i) => i.kind)).toEqual([
+      'result',
+      'task',
+      'handoff',
+      'task',
+      'handoff',
+      'me',
+    ]);
+  });
+
+  it('메시지와 카드가 생성 시각 하나로 섞인다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          msg('m1', 'in', '첫 말', '2026-03-04T01:00:00Z'),
+          msg('m2', 'out', '답', '2026-03-04T03:00:00Z'),
+        ],
+        tasks: [{ id: 't1', goal: '작업', status: 'running', created_at: '2026-03-04T02:00:00Z' }],
+      }),
+    );
+    expect(ids(items)).toEqual(['m1', 'task-t1', 'm2']);
+  });
+
+  it('승인 카드는 자기 작업 카드 바로 뒤에 온다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [
+          {
+            id: 't1',
+            goal: '작업',
+            status: 'waiting_approval',
+            created_at: '2026-03-04T02:00:00Z',
+          },
+        ],
+        approvals: [
+          {
+            id: 'a1',
+            task_id: 't1',
+            tier: 'approve',
+            action: 'submit',
+            summary: '제출',
+            status: 'pending',
+          },
+        ],
+        messages: [msg('m1', 'in', '말', '2026-03-04T02:00:00Z')],
+      }),
+    );
+    expect(ids(items)).toEqual(['m1', 'task-t1', 'approval-a1']);
+  });
+
+  it('끝난 작업의 보고 카드는 끝난 시각(finished_at)에 놓인다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [
+          {
+            id: 't1',
+            goal: '작업',
+            status: 'done',
+            created_at: '2026-03-04T01:00:00Z',
+            finished_at: '2026-03-04T04:00:00Z',
+          },
+        ],
+        messages: [msg('m1', 'in', '그 사이에 보낸 말', '2026-03-04T02:00:00Z')],
+      }),
+    );
+    expect(ids(items)).toEqual(['m1', 'result-t1']);
+  });
+
+  it('같은 시각이면 id 순으로 안정 정렬한다', () => {
+    const at = '2026-03-04T01:00:00Z';
+    const a = buildLive(snap({ messages: [msg('b', 'in', '2', at), msg('a', 'out', '1', at)] }));
+    const b = buildLive(snap({ messages: [msg('a', 'out', '1', at), msg('b', 'in', '2', at)] }));
+    expect(ids(a)).toEqual(['a', 'b']);
+    expect(ids(b)).toEqual(['a', 'b']);
+  });
+
+  it('시각 표기가 달라도(마이크로초, +00:00) 시간 순서로 비교한다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          msg('m1', 'in', '나중', '2026-03-04T01:00:00.500000+00:00'),
+          msg('m2', 'in', '먼저', '2026-03-04T01:00:00Z'),
+        ],
+      }),
+    );
+    expect(ids(items)).toEqual(['m2', 'm1']);
+  });
+
+  it('작업을 찾지 못한 승인 카드는 맨 끝에 둔다', () => {
+    const items = buildLive(
+      snap({
+        approvals: [
+          {
+            id: 'a1',
+            task_id: 'gone',
+            tier: 'human',
+            action: 'x',
+            summary: '요청',
+            status: 'pending',
+          },
+        ],
+        messages: [msg('m1', 'in', '말', '2026-03-04T01:00:00Z')],
+      }),
+    );
+    expect(ids(items)).toEqual(['m1', 'approval-a1']);
+  });
+});
+
 describe('mergeRow', () => {
   it('같은 id는 바꾸고 새 id는 붙인다', () => {
     const a = [{ id: 'x', v: 1 }];
@@ -234,5 +441,93 @@ describe('toApprovalScope', () => {
   it('기간은 until로', () => {
     expect(toApprovalScope('period')).toBe('until');
     expect(toApprovalScope('task')).toBe('task');
+  });
+});
+
+describe('focusTarget', () => {
+  const item = (id: string, kind: 'task' | 'approval' | 'handoff', taskId: string) =>
+    ({ id, kind, taskId }) as never;
+  it('prefers the approval card of the task', () => {
+    const items = [
+      item('task-t1', 'task', 't1'),
+      item('approval-a', 'approval', 't1'),
+      item('x', 'handoff', 't1'),
+    ];
+    expect(focusTarget(items, 't1')).toBe('approval-a');
+  });
+  it('falls back to the latest card of the task', () => {
+    const items = [
+      item('task-t1', 'task', 't1'),
+      item('h', 'handoff', 't1'),
+      item('o', 'task', 't2'),
+    ];
+    expect(focusTarget(items, 't1')).toBe('h');
+  });
+  it('is null while the card has not arrived', () => {
+    expect(focusTarget([item('o', 'task', 't2')], 't1')).toBeNull();
+    expect(focusTarget([], 't1')).toBeNull();
+  });
+});
+
+const msg = (id: string, direction: string, at: string, read_at?: string | null) => ({
+  id,
+  direction,
+  body: id,
+  card: null,
+  created_at: at,
+  read_at,
+});
+
+describe('읽음 표시', () => {
+  it('학생이 보낸 가장 최근 말풍선에만 read가 붙고 이전 것에는 붙지 않는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          msg('a', 'in', '2026-03-04T01:00:00Z', '2026-03-04T01:00:02Z'),
+          msg('b', 'out', '2026-03-04T01:00:05Z'),
+          msg('c', 'in', '2026-03-04T01:01:00Z', '2026-03-04T01:01:02Z'),
+        ],
+      }),
+    );
+    expect(items.map((i) => ('read' in i ? i.read : undefined))).toEqual([false, undefined, true]);
+  });
+  it('가장 최근 학생 말풍선의 read_at이 비었으면 아무 데도 읽음이 없다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          msg('a', 'in', '2026-03-04T01:00:00Z', '2026-03-04T01:00:02Z'),
+          msg('c', 'in', '2026-03-04T01:01:00Z', null),
+        ],
+      }),
+    );
+    expect(items.every((i) => !('read' in i) || !i.read)).toBe(true);
+  });
+});
+
+describe('입력 중', () => {
+  const now = Date.parse('2026-03-04T01:00:10Z');
+  const base = [msg('a', 'in', '2026-03-04T01:00:00Z', '2026-03-04T01:00:02Z')];
+  it('typing_until이 미래면 보이고 지났거나 없으면 숨긴다', () => {
+    expect(isTyping(snap({ messages: base, typingUntil: '2026-03-04T01:00:40Z' }), now)).toBe(true);
+    expect(isTyping(snap({ messages: base, typingUntil: '2026-03-04T01:00:10Z' }), now)).toBe(
+      false,
+    );
+    expect(isTyping(snap({ messages: base, typingUntil: null }), now)).toBe(false);
+    expect(isTyping(snap({ messages: base }), now)).toBe(false);
+    expect(isTyping(snap({ messages: base, typingUntil: 'garbage' }), now)).toBe(false);
+  });
+  it('답이 도착하면 시각이 남아도 숨긴다', () => {
+    const s = snap({
+      messages: [...base, msg('b', 'out', '2026-03-04T01:00:08Z')],
+      typingUntil: '2026-03-04T01:00:40Z',
+    });
+    expect(isTyping(s, now)).toBe(false);
+  });
+  it('conversation_state 변경 행을 시각으로 바꾼다. 삭제는 null', () => {
+    expect(typingChange({ type: 'UPDATE', record: { typing_until: '2026-03-04T01:00:40Z' } })).toBe(
+      '2026-03-04T01:00:40Z',
+    );
+    expect(typingChange({ type: 'UPDATE', record: { typing_until: null } })).toBeNull();
+    expect(typingChange({ type: 'DELETE', record: { user_id: 'u1' } })).toBeNull();
   });
 });

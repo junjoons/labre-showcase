@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TextInput } from 'react-native';
 import { Button, Card, StatusTag } from '../../../components/display';
-import { Text, useTheme } from '../../../theme';
+import { inputTextProps, Text, useTheme } from '../../../theme';
 
 /** 보낸 값은 입력칸에서 바로 지운다. 성공하든 실패하든 이 화면에 남기지 않는다. */
 export function OtpCard({
@@ -14,6 +14,7 @@ export function OtpCard({
   onOpenLive: () => void;
 }) {
   const { colors } = useTheme();
+  const input = inputTextProps('headline');
   const [code, setCode] = useState('');
   const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState(false);
@@ -29,16 +30,16 @@ export function OtpCard({
     );
   };
   return (
-    <Card>
+    <Card kind="chat">
       <StatusTag tone="changed">인증번호</StatusTag>
-      <Text size={16} style={{ fontWeight: '700', marginTop: 10 }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {reason}
       </Text>
-      <Text size={13} style={{ color: colors.fg2, marginTop: 4 }}>
+      <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
         내가 로그인하려던 사이트가 아니면 입력하지 말고 라이브 뷰로 확인해 주세요.
       </Text>
       {sent ? (
-        <Text size={13} style={{ color: colors.fg2, marginTop: 8 }}>
+        <Text variant="subhead" style={{ color: colors.fg2, marginTop: 8 }}>
           보냈어요. Labre가 입력하고 이어서 진행해요.
         </Text>
       ) : (
@@ -53,18 +54,21 @@ export function OtpCard({
             autoCorrect={false}
             autoCapitalize="none"
             maxLength={12}
-            style={{
-              minHeight: 44,
-              borderRadius: 12,
-              paddingHorizontal: 14,
-              marginTop: 10,
-              fontSize: 18,
-              color: colors.fg,
-              backgroundColor: colors.fill,
-            }}
+            {...input}
+            style={[
+              input.style,
+              {
+                minHeight: 44,
+                borderRadius: 12,
+                paddingHorizontal: 14,
+                marginTop: 10,
+                color: colors.fg,
+                backgroundColor: colors.fill,
+              },
+            ]}
           />
           {failed ? (
-            <Text size={13} style={{ color: colors.fg2, marginTop: 6 }}>
+            <Text variant="subhead" style={{ color: colors.fg2, marginTop: 6 }}>
               보내지 못했어요. 다시 입력해 주세요.
             </Text>
           ) : null}

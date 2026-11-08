@@ -26,8 +26,8 @@ describe('확인 필요 응답', () => {
 });
 
 describe('D-day 칩 톤', () => {
-  it('D-1만 강조색이고 나머지는 중립색이다', () => {
-    expect(briefingDdayTone(1)).toBe('dday');
+  it('브리핑의 D-day 칩은 모두 중립색이다', () => {
+    expect(briefingDdayTone(1)).toBe('fill');
     expect(briefingDdayTone(2)).toBe('fill');
     expect(briefingDdayTone(0)).toBe('fill');
     expect(briefingDdayTone(4)).toBe('fill');

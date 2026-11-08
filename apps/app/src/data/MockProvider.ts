@@ -1,5 +1,6 @@
 import { weekStart } from '../../../../packages/shared/src/date/seoul';
 import type {
+  AiConsent,
   Clock,
   DataProvider,
   DeadlineItem,
@@ -20,6 +21,7 @@ const SEED: DeadlineItem[] = [
     source: 'LMS',
     tag: 'D-1',
     todo: '강의 영상 끝까지 시청 (52분) · 출결 반영',
+    itemKind: 'video',
     why: '회로이론 수강 중 · HY-ON 수강 목록 기준',
     originalUrl: 'https://lms.example.com/circuit/w1',
     confidence: 0.97,
@@ -98,18 +100,37 @@ const ORAL_SEED: OralNotice[] = [
   },
 ];
 
-export class MockProvider implements DataProvider {
-  private deadlines = SEED.map((d) => ({ ...d }));
-  private oral = ORAL_SEED.map((o) => ({ ...o }));
+/** 목 데이터의 마지막 동기화 시각. 데이터 기준일(3/4) 서울 06:00. */
+const MOCK_LAST_SYNC = '2026-03-03T21:00:00Z';
 
-  constructor(private readonly clock: Clock) {}
+/** 시험·QA용 대체 데이터. 없으면 기본 3/2 주 샘플. */
+export interface MockData {
+  seed?: DeadlineItem[];
+  /** ISO 또는 null(동기화 기록 없음) */
+  lastSync?: string | null;
+  oral?: OralNotice[];
+}
+
+export class MockProvider implements DataProvider {
+  private deadlines: DeadlineItem[];
+  private oral = ORAL_SEED.map((o) => ({ ...o }));
+  private consent: AiConsent | null = null;
+
+  constructor(
+    private readonly clock: Clock,
+    private readonly profile: Profile = { name: '김한양', department: '융합전자공학부', grade: 1 },
+    private readonly data: MockData = {},
+  ) {
+    this.deadlines = (data.seed ?? SEED).map((d) => ({ ...d }));
+    if (data.oral) this.oral = data.oral.map((o) => ({ ...o }));
+  }
 
   now(): Date {
     return this.clock.now();
   }
 
   async getProfile(): Promise<Profile> {
-    return { name: '김한양', department: '융합전자공학부', grade: 1 };
+    return this.profile;
   }
 
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {
@@ -150,6 +171,19 @@ export class MockProvider implements DataProvider {
 
   async undoOralDecision(id: string): Promise<void> {
     delete this.mustFindOral(id).decision;
+  }
+
+  async getLastSync(): Promise<string | null> {
+    return this.data.lastSync === undefined ? MOCK_LAST_SYNC : this.data.lastSync;
+  }
+
+  async getAiConsent(): Promise<AiConsent | null> {
+    return this.consent;
+  }
+
+  async setAiConsent(version: string | null): Promise<AiConsent | null> {
+    this.consent = version ? { version, consentedAt: this.clock.now().toISOString() } : null;
+    return this.consent;
   }
 
   private mustFind(id: string): DeadlineItem {

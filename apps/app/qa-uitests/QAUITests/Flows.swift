@@ -56,6 +56,26 @@ final class F2_Chat: QABase {
         see(any("브리핑 전체 보기"), "브리핑 링크")
         check(any("이번 주 마감 0건").exists == false, "브리핑 카드에 이번 주 마감이 있음")
     }
+
+    // D-35: 입력창. 탭하면 녹음 버튼이 접히고, return 한 번은 줄바꿈 한 개, 비면 포커스를 잃을 때 접힌다.
+    func testComposerExpand() {
+        launch("/")
+        see(button("녹음"), "대화 화면 도착")
+        let tv = app.textViews.firstMatch
+        let field = tv.waitForExistence(timeout: 8) ? tv : app.textFields.firstMatch
+        tap(field, "입력칸 탭")
+        gone(button("녹음"), "포커스하면 녹음 버튼이 접힘")
+        check(button("보내기").exists, "펼친 상태에 보내기 버튼")
+        field.typeText("가\n나")
+        let value = (field.value as? String) ?? ""
+        check(value == "가\n나", "return 한 번은 줄바꿈 한 개(값=\(value.debugDescription))")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        check(!button("녹음").exists, "글이 있으면 포커스를 잃어도 펼친 채")
+        tap(button("보내기"), "보내기")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        see(button("녹음"), "비어 있고 포커스가 없으면 접힘")
+    }
 }
 
 // 3. 변경·확인 카드: 인라인 응답, 결과 문구, 되돌리기
@@ -146,6 +166,16 @@ final class F6_Week: QABase {
         gone(any("어떤 점이 안 맞나요?"), "신고 시트 닫힘")
         see(button("나한테 해당 안 됨"), "닫은 뒤 상세 유지")
     }
+
+    // 마감 상세: 끝까지 스크롤하면 확신도 카드가 CTA 바 위에 온전히 보인다.
+    func testConfidenceAboveBar() {
+        launch("/deadline/dl-circuit-w1")
+        let meter = any("확신도 높음, 97점")
+        see(meter, "확신도 미터 존재")
+        let bar = button("LMS에서 영상 보기")
+        for _ in 0..<4 { app.swipeUp() }
+        check(meter.frame.maxY <= bar.frame.minY, "확신도 카드가 CTA 바 위에 보임")
+    }
 }
 
 // 7. 설정: 항목 진입, 구독 해지 취소, 데이터 삭제
@@ -159,10 +189,6 @@ final class F7_Settings: QABase {
         see(any("연결된 데이터"), "설정 화면 도착")
         tap(button("무료·Plus 비교"), "무료·Plus 비교 진입")
         tap(button("뒤로"), "플랜 화면에서 돌아가기")
-        tap(button("변경"), "프로필 변경 진입")
-        see(button("저장"), "학과 변경 화면")
-        tap(button("뒤로"), "학과 변경에서 뒤로")
-        see(any("연결된 데이터"), "설정 복귀")
 
         reveal(button("금고"), "금고 진입 항목 도달", older: false)
         tap(button("금고"), "설정에서 금고 진입")
@@ -224,6 +250,45 @@ final class F8_Vault: QABase {
     }
 }
 
+// 9a. AI 데이터 공유 동의(D-11, 이름은 F1 뒤에 돌도록 F9a): 설정 토글 -> 동의 화면 -> 동의하면 켜짐, 끄면 철회. 나중에는 대화로.
+final class F9a_Consent: QABase {
+    /// 시각 인수용 캡처(xcresult 첨부 -> .qa/flow-shots). 이름으로 찾는다.
+    private func keep(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func testSettingsToggle() {
+        launch("/settings")
+        see(any("연결된 데이터"), "설정 화면 도착")
+        let sw = app.switches["AI 데이터 공유"]
+        reveal(sw, "AI 데이터 공유 토글 도달", older: false)
+        see(any("꺼짐", exact: true), "처음에는 꺼짐")
+        keep("d11-settings-off")
+        tap(sw, "토글 켜기")
+        see(any("AI에게 맡기기 전에 확인해 주세요"), "동의 화면 표시")
+        see(any("Anthropic(Claude)"), "Anthropic 문구")
+        see(any("Kernel(미국)"), "Kernel 문구")
+        see(any("평문은 AI에게 가지 않아요"), "평문 문구")
+        tap(button("동의하고 계속"), "동의하고 계속")
+        see(any("동의함 · v0-draft"), "설정에 동의 상태 표시")
+        keep("d11-settings-on")
+        tap(sw, "토글 끄기")
+        see(any("꺼짐", exact: true), "철회 뒤 꺼짐")
+        gone(any("동의함 · v0-draft"), "동의 상태 사라짐")
+    }
+
+    func testLater() {
+        launch("/consent")
+        see(any("AI에게 맡기기 전에 확인해 주세요"), "동의 화면 표시")
+        tap(button("나중에 할게요"), "나중에 할게요")
+        see(button("녹음"), "대화로 돌아감")
+    }
+}
+
 // 9. 실기기 키체인(Q-15): 일반 빌드를 `devicectl ... --payload-url labre://vault`로 열어 둔 뒤 실행한다.
 // 이미 떠 있는 앱에 붙어 상태 문구만 읽는다. Face ID는 사람이 승인한다.
 final class F9_DeviceKeychain: QABase {
@@ -242,5 +307,48 @@ final class F9_DeviceKeychain: QABase {
         if code.exists { XCTFail("STATE=created_recovery_code (ok)"); return }
         if ready.exists { XCTFail("STATE=ready (ok)"); return }
         XCTFail("STATE=waiting")
+    }
+}
+
+// 1b. 실학생 모양 픽스처(D-46): 이름·학과·학년이 없고 지난 마감이 섞인 한 주. 목 잔재(고정 부제, 가짜 해제, 구독 중 표시)가 없어야 한다.
+final class F1b_RealStudent: QABase {
+    private let real = ["-qaRealStudent", "1", "-qaChatFixture", "order"]
+
+    private func keep(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func testHomeHeader() {
+        launch("/", extra: real)
+        see(any("이번 주 마감 4건 · 내일 2건"), "헤더 부제는 주간 데이터로 계산")
+        gone(any("3건 · 내일 1건"), "고정 부제 없음")
+        gone(button("MT 신청은요?"), "와이어프레임 칩 없음")
+        see(button("출결 알려줘"), "실제 칩")
+    }
+
+    func testWeekAndBriefing() {
+        launch("/week", extra: real)
+        see(any("남은 마감 4건"), "지난 마감을 빼고 센 남은 마감")
+        gone(any("에서 가져옴"), "출처 목록 상수 없음")
+        launch("/briefing", extra: real)
+        see(any("이번 주는 마감 4건이에요."), "이름 없는 인사")
+        gone(any(" 님,"), "빈 이름 호칭 없음")
+        gone(any("월요일 브리핑"), "수요일에 월요일 라벨 없음")
+    }
+
+    func testSettings() {
+        launch("/settings", extra: real)
+        see(any("마지막 동기화 오늘 10:30"), "실제 동기화 시각 한 줄")
+        gone(button("해제"), "가짜 해제 버튼 없음")
+        gone(button("다시 연결"), "가짜 다시 연결 버튼 없음")
+        gone(any("1학년"), "1학년 대체값 없음")
+        reveal(button("Plus 시작하기"), "구독 중이 아닌 무료 상태", older: false)
+        gone(any("다음 결제"), "구독 중 문구 없음")
+        gone(button("구독 해지"), "구독 해지 버튼 없음")
+        keep("d46-settings-subscription")
     }
 }

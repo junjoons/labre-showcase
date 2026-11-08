@@ -46,18 +46,18 @@ export function CheckCard() {
         : null;
 
   return (
-    <Card>
+    <Card kind="chat">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <StatusTag tone="check">확인 필요</StatusTag>
         <SourceChip>{item.source}</SourceChip>
       </View>
-      <Text size={16} style={{ fontWeight: '700', marginTop: 10 }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {item.title}
       </Text>
-      <Text size={13} style={{ color: colors.fg2, marginTop: 4 }}>
+      <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
         {`${shortDate(item.ymd)}(${weekdayOf(item.ymd)}) ${item.time}까지 · 대상이 3학년 이상일 수 있어요`}
       </Text>
-      <Text size={13} style={{ marginTop: 8 }}>
+      <Text variant="subhead" style={{ marginTop: 8 }}>
         공지에 ‘재학생’과 ‘3학년 이상’이 함께 적혀 있어요. 알려주시면 다음부터 맞춰 드릴게요.
       </Text>
       <InlineResponse

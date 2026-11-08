@@ -134,3 +134,33 @@
 - D-16 pass 자동 사용 항목으로 채운 로그인 폼 제출을 승인 카드 없이 자동으로(Q-26): (보안 관련: 생략)
 - D-17 pass 실측 회귀: (보안 관련: 생략)
 - D-18 pass 실측 회귀: (보안 관련: 생략)
+- D-19 pass 실측 회귀: (보안 관련: 생략)
+- D-20 pass 한양대 학번 선택: (보안 관련: 생략)
+- D-30 pass 예약 LMS 동기화(06:30·17:00)에 무인 재로그인 연결(HANDOFF 6절 2번): (보안 관련: 생략)
+- D-21 pass UI 기반 1: 글자 크기 기준(본문 17pt)·시스템 글꼴·Dynamic Type: 타입 스케일 11변형(theme/textStyle.ts, vitest 7건)·Text variant 전 화면 이전(size= 0줄)·시스템 글꼴(Pretendard·useFonts 삭제)·공통 상자 minHeight·GroupRow 라벨 보존; 진입점 app/_layout ThemeProvider→모든 화면 Text. QA: wiring ok, sweep 8라우트 OK(.qa/view/d21/a|b-top/bottom/blur/gray.jpg) 17pt 본문·13pt 미만 없음, 흐림·흑백 판독 OK, accessibility-medium / ·/settings 잘림·사라진 라벨 없음(dt-after.jpg, s-cmp.jpg; 값은 좁게 줄바꿈), qa-flows 11 PASS, 일반 번들 qaRoute 0
+- D-22 pass UI 기반 2: 아이콘·로고·유리 헤더·화면 배경과 안전 영역·공통 카드: icons/Logo/ScreenHeader/Screen/Card 공통화, 전 화면 적용, BackButton 제거; tsc·verify·qa-flows·wiring PASS, 메신저 헤더 시뮬레이터 확인(나머지 라우트 개별 캡처는 미확인)
+- D-23 pass 앱 아이콘 자산: (보안 관련: 생략)
+- D-24 pass 넘겨받기·승인 푸시를 탭하면 해당 카드나 /live로, 라이브 뷰가 inactive에서 비지 않게: (보안 관련: 생략)
+- D-25 pass 메신저 홈(/) 와이어프레임 맞춤: 카드 테두리·말풍선·날짜 구분·퀵 칩·컴포저: 대화 카드 10종 Card chat 통일, 말풍선·날짜구분·칩·컴포저·브리핑 3열 치수 맞춤. verify 통과, 시각·qa-flows 미실행
+- D-26 pass 이번 주(/week)·월요일 브리핑(/briefing) 와이어프레임 맞춤: week/briefing 와이어프레임 맞춤(Segment·카드·sep·푸터, 브리핑 D-day 중립). 진입은 기존 /week·/briefing 라우트, 기기 시각 검수는 미실행
+- D-27 pass 마감 상세·설정·Plus 안내·시험 범위 화면 와이어프레임 맞춤: deadline·settings·plan·exam 와이어프레임 맞춤, Button destructive·GroupRow 줄바꿈·ConfidenceMeter precise 추가, 기존 라우트로 진입
+- D-28 pass 온보딩 4화면·수업 녹음·녹음 끝 화면 와이어프레임 맞춤: 온보딩 4화면 공통 Button(large)·헤더 진행 막대, 샘플푸시 로고카드, 녹음 컨트롤 가운데·[금액 가림], 확신도 미터; main 라우트 연결 기존, wiring ok
+- D-29 pass UI 회귀 수정: 설정 행 배치, 아래 안전 영역, 상세 확신도 카드 가림, 시험·녹음 끝 다듬기: GroupRow 한 줄/큰글자 2줄, Screen 아래 안전영역(Composer·상세 바 포함), 상세 스크롤 여백, 시험 기준일 가운데, meter.ts 0.91→4칸. 캡처 .qa/d29-base-{settings,deadline_dl-circuit-w1,exam,record-done,root,live}.png, d29-axm-{settings,deadline_dl-circuit-w1}.png(content_size large 복귀). qa-flows 전부 PASS(+F6 testConfidenceAboveBar), wiring ok, 일반 번들 qaRoute 0
+- D-31 pass 워커 상시 실행 준비: (보안 관련: 생략)
+- D-11 pass AI 데이터 공유 동의 화면 (App Store 5.1.2(i)): (보안 관련: 생략)
+- D-33 pass 대화 읽음 표시와 입력 중 상태(서버): (보안 관련: 생략)
+- D-32 pass 실기기 다크 모드 피드백: 글자 한 단계 키우기, 다크 글자 대비, 대화 시간순 정렬, 이번 주 중복 부제·실제 확인 시각, 답변 Markdown: 글자 한 단계(35/31/23/18/16/15/14)·다크 fg #FCFCFE fg2 #C7C7CF fg3 #A0A0A8(7:1/4.5:1 시험)·liveModel 단일 시간순 타임라인+전송 시 맨 아래 스크롤·/week 부제 제목 중복 제거+getLastSync 실제 확인 시각(week·briefing·settings)·Markdown 파서/링크 http(s)만. 진입점: ChatScreen→Bubble→MarkdownText, WeekScreen/Briefing/Settings→useSyncLabel. 캡처 .qa/d32-{root,week,settings,deadline,chat-markdown,chat-order}-{light,dark}.png(+view/*-blur.jpg 흐림 검사 읽힘), 다크 17개 라우트 순회 정상, qa-flows 전부 PASS(F1은 시뮬레이터 암호 저장 알림으로 1회 불안정 후 재실행 PASS), wiring ok, 일반 번들 qaRoute 0
+- D-34 pass 대화에 읽음 표시와 입력 중 말풍선(앱): 읽음(마지막 학생 말풍선만)·입력 중(만료 타이머, 동작 줄이기 정적) 연결: loadChat+Realtime conversation_state, ChatScreen/useLiveChat, 캡처 .qa/d34-chat-{read,typing}-{light,dark}.png, flows·wiring ok, 일반 번들 qaRoute 0
+- D-36 pass 대화 경로 비밀번호 감지 정밀도와 맡김 경계: (보안 관련: 생략)
+- D-35 pass 대화 입력창: 줄바꿈 두 번 깜빡임 버그, 탭하면 넓어지는 입력창: Composer 탭 확장(순수 composerLogic+vitest, LayoutAnimation/동작 줄이기, 타입스케일 높이), return=줄바꿈 1개(XCUITest F2_Chat/testComposerExpand 값 '가\n나' 확인), 진입점 ChatScreen/PadBoard Composer, -qaComposer QA 전용. 캡처 .qa/d35-{collapsed,focus-empty,focus-multi}-{light,dark}.png, flows 전부 PASS, wiring ok, dist qaRoute/qaComposer 0. 키보드 가림은 시뮬레이터 하드웨어 키보드라 소프트 키보드 미확인
+- D-37 pass 실기기 다크 모드 다듬기: 카드 마지막 행 구분선, 실제 사용자 프로필 표시, 상세 CTA·사유 문구, 확신도 카드 여백: 마지막 행 선 제거(Section·Plan·Department), profileView, itemKind 기반 CTA와 whyLabel, 확신도 여백. 캡처 .qa/d37-settings-{light,dark}.png, d37-settings-noname-{light,dark}.png, d37-detail-hw-{light,dark}.png. 진입점은 SettingsScreen·DetailScreen. flows PASS(E2E는 환경 없어 SKIP), wiring ok, qaRoute 0
+- D-39 pass 맡김 멱등성: (보안 관련: 생략)
+- D-38 pass 결과 카드 Markdown, 입력창 펼침을 키보드 애니메이션과 동기화, secure_login 막힘 행 중복 표시 제거: (보안 관련: 생략)
+- D-40 pass 비용 줄이기와 가시성: (보안 관련: 생략)
+- D-41 pass 출결 데이터 동기화와 출결 전용 답: (보안 관련: 생략)
+- D-42 pass 입력창과 대화 목록을 iOS 키보드와 같은 프레임으로 움직이기(D-38 키보드 동기화 실패 후속): (보안 관련: 생략)
+- D-44 pass 과목명 줄임말 맞추기(과목A·과목B·과목C)와 출결 질문의 "모르는 과목" 대 "출결 행 없는 과목" 구분: 과목A·과목B·과목C 음절 줄임말(점수 0.5, 낱말 첫 글자 경로)과 모르는 과목은 목록·출결 행 없는 과목은 작업(lms.course_unmatched/no_attendance). 진입점 main.ts:147 createInteraction attendance_list, live 대화 확인 못 함
+- D-45 pass 출결은 물을 때마다 새로 가져오기: (보안 관련: 생략)
+- D-46 pass 실학생에게 틀린 정보를 보이는 목 잔재 정리: (보안 관련: 생략)
+- D-47 pass 대화 움직임 자연스럽게: (보안 관련: 생략)
+- D-48 pass 대화 담당을 개인 비서 말투로: (보안 관련: 생략)

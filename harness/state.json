@@ -678,5 +678,155 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-11-06T13:55:25.288Z"
+ },
+ "D-19": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T15:10:08.149Z"
+ },
+ "D-20": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T15:58:59.787Z"
+ },
+ "D-30": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T23:18:46.218Z"
+ },
+ "D-21": {
+  "status": "pass",
+  "note": "타입 스케일 11변형(theme/textStyle.ts, vitest 7건)·Text variant 전 화면 이전(size= 0줄)·시스템 글꼴(Pretendard·useFonts 삭제)·공통 상자 minHeight·GroupRow 라벨 보존; 진입점 app/_layout ThemeProvider→모든 화면 Text. QA: wiring ok, sweep 8라우트 OK(.qa/view/d21/a|b-top/bottom/blur/gray.jpg) 17pt 본문·13pt 미만 없음, 흐림·흑백 판독 OK, accessibility-medium / ·/settings 잘림·사라진 라벨 없음(dt-after.jpg, s-cmp.jpg; 값은 좁게 줄바꿈), qa-flows 11 PASS, 일반 번들 qaRoute 0",
+  "at": "2026-11-06T23:30:08.722Z"
+ },
+ "D-22": {
+  "status": "pass",
+  "note": "icons/Logo/ScreenHeader/Screen/Card 공통화, 전 화면 적용, BackButton 제거; tsc·verify·qa-flows·wiring PASS, 메신저 헤더 시뮬레이터 확인(나머지 라우트 개별 캡처는 미확인)",
+  "at": "2026-11-06T23:37:35.362Z"
+ },
+ "D-23": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T23:48:13.326Z"
+ },
+ "D-24": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-06T23:49:41.614Z"
+ },
+ "D-25": {
+  "status": "pass",
+  "note": "대화 카드 10종 Card chat 통일, 말풍선·날짜구분·칩·컴포저·브리핑 3열 치수 맞춤. verify 통과, 시각·qa-flows 미실행",
+  "at": "2026-11-06T23:50:47.523Z"
+ },
+ "D-26": {
+  "status": "pass",
+  "note": "week/briefing 와이어프레임 맞춤(Segment·카드·sep·푸터, 브리핑 D-day 중립). 진입은 기존 /week·/briefing 라우트, 기기 시각 검수는 미실행",
+  "at": "2026-11-06T23:51:46.181Z"
+ },
+ "D-27": {
+  "status": "pass",
+  "note": "deadline·settings·plan·exam 와이어프레임 맞춤, Button destructive·GroupRow 줄바꿈·ConfidenceMeter precise 추가, 기존 라우트로 진입",
+  "at": "2026-11-06T23:53:09.641Z"
+ },
+ "D-28": {
+  "status": "pass",
+  "note": "온보딩 4화면 공통 Button(large)·헤더 진행 막대, 샘플푸시 로고카드, 녹음 컨트롤 가운데·[금액 가림], 확신도 미터; main 라우트 연결 기존, wiring ok",
+  "at": "2026-11-06T23:54:38.252Z"
+ },
+ "D-29": {
+  "status": "pass",
+  "note": "GroupRow 한 줄/큰글자 2줄, Screen 아래 안전영역(Composer·상세 바 포함), 상세 스크롤 여백, 시험 기준일 가운데, meter.ts 0.91→4칸. 캡처 .qa/d29-base-{settings,deadline_dl-circuit-w1,exam,record-done,root,live}.png, d29-axm-{settings,deadline_dl-circuit-w1}.png(content_size large 복귀). qa-flows 전부 PASS(+F6 testConfidenceAboveBar), wiring ok, 일반 번들 qaRoute 0",
+  "at": "2026-11-07T00:16:35.575Z"
+ },
+ "D-11": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T01:35:05.901Z"
+ },
+ "D-31": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T01:06:40.527Z"
+ },
+ "D-33": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T02:15:50.217Z"
+ },
+ "D-32": {
+  "status": "pass",
+  "note": "글자 한 단계(35/31/23/18/16/15/14)·다크 fg #FCFCFE fg2 #C7C7CF fg3 #A0A0A8(7:1/4.5:1 시험)·liveModel 단일 시간순 타임라인+전송 시 맨 아래 스크롤·/week 부제 제목 중복 제거+getLastSync 실제 확인 시각(week·briefing·settings)·Markdown 파서/링크 http(s)만. 진입점: ChatScreen→Bubble→MarkdownText, WeekScreen/Briefing/Settings→useSyncLabel. 캡처 .qa/d32-{root,week,settings,deadline,chat-markdown,chat-order}-{light,dark}.png(+view/*-blur.jpg 흐림 검사 읽힘), 다크 17개 라우트 순회 정상, qa-flows 전부 PASS(F1은 시뮬레이터 암호 저장 알림으로 1회 불안정 후 재실행 PASS), wiring ok, 일반 번들 qaRoute 0",
+  "at": "2026-11-07T02:32:26.342Z"
+ },
+ "D-34": {
+  "status": "pass",
+  "note": "읽음(마지막 학생 말풍선만)·입력 중(만료 타이머, 동작 줄이기 정적) 연결: loadChat+Realtime conversation_state, ChatScreen/useLiveChat, 캡처 .qa/d34-chat-{read,typing}-{light,dark}.png, flows·wiring ok, 일반 번들 qaRoute 0",
+  "at": "2026-11-07T02:42:50.804Z"
+ },
+ "D-36": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T02:50:46.782Z"
+ },
+ "D-35": {
+  "status": "pass",
+  "note": "Composer 탭 확장(순수 composerLogic+vitest, LayoutAnimation/동작 줄이기, 타입스케일 높이), return=줄바꿈 1개(XCUITest F2_Chat/testComposerExpand 값 '가\\n나' 확인), 진입점 ChatScreen/PadBoard Composer, -qaComposer QA 전용. 캡처 .qa/d35-{collapsed,focus-empty,focus-multi}-{light,dark}.png, flows 전부 PASS, wiring ok, dist qaRoute/qaComposer 0. 키보드 가림은 시뮬레이터 하드웨어 키보드라 소프트 키보드 미확인",
+  "at": "2026-11-07T02:57:17.689Z"
+ },
+ "D-37": {
+  "status": "pass",
+  "note": "마지막 행 선 제거(Section·Plan·Department), profileView, itemKind 기반 CTA와 whyLabel, 확신도 여백. 캡처 .qa/d37-settings-{light,dark}.png, d37-settings-noname-{light,dark}.png, d37-detail-hw-{light,dark}.png. 진입점은 SettingsScreen·DetailScreen. flows PASS(E2E는 환경 없어 SKIP), wiring ok, qaRoute 0",
+  "at": "2026-11-07T03:15:19.158Z"
+ },
+ "D-39": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T03:39:28.219Z"
+ },
+ "D-38": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T03:40:13.350Z"
+ },
+ "D-40": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T03:51:02.672Z"
+ },
+ "D-41": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T16:27:28.364Z"
+ },
+ "D-42": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-07T16:41:42.809Z"
+ },
+ "D-44": {
+  "status": "pass",
+  "note": "과목A·과목B·과목C 음절 줄임말(점수 0.5, 낱말 첫 글자 경로)과 모르는 과목은 목록·출결 행 없는 과목은 작업(lms.course_unmatched/no_attendance). 진입점 main.ts:147 createInteraction attendance_list, live 대화 확인 못 함",
+  "at": "2026-11-08T02:59:12.659Z"
+ },
+ "D-45": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T03:33:23.560Z"
+ },
+ "D-46": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T03:33:54.310Z"
+ },
+ "D-47": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T04:01:02.775Z"
+ },
+ "D-48": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-08T04:13:35.206Z"
  }
 }

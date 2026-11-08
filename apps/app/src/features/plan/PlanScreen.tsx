@@ -6,13 +6,18 @@ import { BottomSheet } from '../../components/input';
 import { Text, useTheme } from '../../theme';
 import { COMPARE, NEXT_PAYMENT, PLUS_PRICE } from './model';
 import { usePlan } from './PlanContext';
-import { BackButton } from '../../components/BackButton';
+import { Screen } from '../../components/Screen';
+import { ScreenHeader } from '../../components/ScreenHeader';
+import { Icon } from '../../components/icons';
 
 function Mark({ on }: { on: boolean }) {
   const { colors } = useTheme();
   return (
-    <Text size={15} style={{ width: 56, textAlign: 'center', color: on ? colors.fg : colors.fg3 }}>
-      {on ? '✓' : '–'}
+    <Text
+      variant="subhead"
+      style={{ width: 56, textAlign: 'center', color: on ? colors.fg : colors.fg3 }}
+    >
+      {on ? <Icon name="check" size={18} color={colors.fg} /> : '–'}
     </Text>
   );
 }
@@ -25,15 +30,16 @@ export function PlanScreen() {
   const subscribed = plan === 'plus';
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 56, gap: 24 }}>
-        <BackButton />
-
+    <Screen tone="grouped">
+      <ScreenHeader />
+      <ScrollView
+        contentContainerStyle={{ padding: 16, paddingTop: 6, paddingBottom: 56, gap: 24 }}
+      >
         <View style={{ gap: 8 }}>
-          <Text size={30} style={{ fontWeight: '800' }} accessibilityRole="header">
+          <Text variant="title1" style={{ fontWeight: '800' }} accessibilityRole="header">
             {'무료와 Plus,\n이것만 달라요'}
           </Text>
-          <Text size={15} style={{ color: colors.fg2 }}>
+          <Text variant="subhead" style={{ color: colors.fg2 }}>
             마감 알림은 무료로 전부 받아요. Plus는 교수님이 말로 한 공지까지 챙겨요.
           </Text>
         </View>
@@ -49,23 +55,23 @@ export function PlanScreen() {
               borderBottomColor: colors.sep,
             }}
           >
-            <Text size={13} style={{ flex: 1, color: colors.fg2, fontWeight: '600' }}>
+            <Text variant="sectionLabel" style={{ flex: 1, color: colors.fg2, fontWeight: '600' }}>
               항목
             </Text>
             <Text
-              size={13}
+              variant="sectionLabel"
               style={{ width: 56, textAlign: 'center', color: colors.fg2, fontWeight: '600' }}
             >
               무료
             </Text>
             <Text
-              size={13}
+              variant="sectionLabel"
               style={{ width: 56, textAlign: 'center', color: colors.fg2, fontWeight: '600' }}
             >
               Plus
             </Text>
           </View>
-          {COMPARE.map((r) => (
+          {COMPARE.map((r, i) => (
             <View
               key={r.label}
               style={{
@@ -73,12 +79,15 @@ export function PlanScreen() {
                 alignItems: 'center',
                 paddingHorizontal: 16,
                 minHeight: 52,
-                borderBottomWidth: 1,
+                borderBottomWidth: i === COMPARE.length - 1 ? 0 : 1,
                 borderBottomColor: colors.sep,
                 backgroundColor: r.plusOnly ? colors.accentSoft : undefined,
               }}
             >
-              <Text size={15} style={{ flex: 1, fontWeight: r.plusOnly ? '700' : '400' }}>
+              <Text
+                variant="bodyStrong"
+                style={{ flex: 1, fontWeight: r.plusOnly ? '700' : '400' }}
+              >
                 {r.label}
               </Text>
               <Mark on={r.free} />
@@ -89,34 +98,34 @@ export function PlanScreen() {
 
         {subscribed && !cancelled ? (
           <Card>
-            <Text size={15} style={{ fontWeight: '600' }}>
+            <Text variant="bodyStrong" style={{ fontWeight: '600' }}>
               {`Plus 사용 중 · 다음 결제 ${NEXT_PAYMENT}`}
             </Text>
           </Card>
         ) : subscribed ? (
           <Card>
-            <Text size={15} style={{ fontWeight: '600' }}>
+            <Text variant="bodyStrong" style={{ fontWeight: '600' }}>
               해지됨 · 4월 1일까지 이용
             </Text>
           </Card>
         ) : (
-          <View style={{ gap: 8 }}>
-            <Text size={17} style={{ fontWeight: '700' }}>
+          <Card style={{ gap: 8 }}>
+            <Text variant="headline" style={{ fontWeight: '700' }}>
               {`Plus ${PLUS_PRICE}`}
             </Text>
             <Button title="Plus 시작하기" onPress={() => setSheet(true)} />
-            <Text size={13} style={{ color: colors.fg2, textAlign: 'center' }}>
+            <Text variant="subhead" style={{ color: colors.fg2, textAlign: 'center' }}>
               결제 전 언제든 해지할 수 있어요
             </Text>
-          </View>
+          </Card>
         )}
 
         <Card style={{ gap: 8 }}>
-          <Text size={17} style={{ fontWeight: '700' }}>
+          <Text variant="headline" style={{ fontWeight: '700' }}>
             해지 방법
           </Text>
-          <Text size={15}>설정 › 구독 › 구독 해지 한 번이면 끝나요.</Text>
-          <Text size={14} style={{ color: colors.fg2 }}>
+          <Text variant="body">설정 › 구독 › 구독 해지 한 번이면 끝나요.</Text>
+          <Text variant="subhead" style={{ color: colors.fg2 }}>
             남은 기간까지 그대로 써요. 위약금이나 다시 묻는 단계는 없어요.
           </Text>
           <Button variant="ghost" title="구독 설정 열기 ›" onPress={() => router.back()} />
@@ -130,9 +139,9 @@ export function PlanScreen() {
         onAction={() => setSheet(false)}
       >
         <View style={{ gap: 8, marginBottom: 8 }}>
-          <Text size={15}>{`요금 ${PLUS_PRICE}`}</Text>
-          <Text size={15}>{`다음 결제 ${NEXT_PAYMENT}`}</Text>
-          <Text size={15}>해지 설정 › 구독에서 한 번에</Text>
+          <Text variant="body">{`요금 ${PLUS_PRICE}`}</Text>
+          <Text variant="body">{`다음 결제 ${NEXT_PAYMENT}`}</Text>
+          <Text variant="body">해지 설정 › 구독에서 한 번에</Text>
         </View>
         <Button
           title="구독하기"
@@ -142,6 +151,6 @@ export function PlanScreen() {
           }}
         />
       </BottomSheet>
-    </View>
+    </Screen>
   );
 }

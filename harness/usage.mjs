@@ -11,6 +11,7 @@ const metricsPath = new URL('metrics.jsonl', import.meta.url);
 const old = existsSync(metricsPath) ? readFileSync(metricsPath, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 const round = Number(arg('--round') ?? (old.at(-1)?.round ?? 0) + 1);
 const prior = old.filter((m) => m.round < round).at(-1);
+const until = arg('--until');
 const since = arg('--since') ?? old.find((m) => m.round === round)?.since ?? prior?.until ?? '1970-01-01T00:00:00Z';
 const sid = arg('--session') ?? process.env.CLAUDE_CODE_SESSION_ID;
 if (!sid) { console.error('$CLAUDE_CODE_SESSION_ID가 없다. --session <id>로 지정한다.'); process.exit(2); }
@@ -50,7 +51,7 @@ for (const f of files) {
   const s = (slices[m[1]] ??= { ...zero(), verifyRuns: 0, verifyFails: 0, models: [] });
   const usage = new Map(), uses = new Map(), own = zero();
   for (const l of lines) {
-    if (l.timestamp < since) continue;
+    if (l.timestamp < since || (until && l.timestamp > until)) continue;
     if (l.type === 'assistant') {
       if (l.message.usage) usage.set(l.message.id, l.message);
       for (const c of Array.isArray(l.message.content) ? l.message.content : []) {
@@ -85,7 +86,7 @@ for (const k of Object.keys(sum)) sum[k] = Object.values(slices).reduce((a, s) =
 const hit = (o) => { const d = o.input + o.cacheRead + o.cacheCreate; return d ? o.cacheRead / d : 0; };
 const retries = Object.values(slices).reduce((a, s) => a + s.verifyFails, 0); // verify 횟수가 아니라 실제 FAIL 수
 const n = Object.keys(slices).length;
-const entry = { round, since, until: new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, reviews, sliceCount: n, slices, models, big };
+const entry = { round, since, until: until ?? new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, reviews, sliceCount: n, slices, models, big };
 const keep = old.filter((m) => m.round !== round);
 writeFileSync(metricsPath, keep.map((m) => JSON.stringify(m) + '\n').join(''));
 appendFileSync(metricsPath, JSON.stringify(entry) + '\n');

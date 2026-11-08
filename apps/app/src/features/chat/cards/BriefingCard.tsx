@@ -31,28 +31,47 @@ export function BriefingCard() {
   const end = addDays(week.start, 6);
 
   return (
-    <Card>
-      <Text size={13} style={{ color: colors.fg2, fontWeight: '600' }}>
+    <Card kind="chat">
+      <Text variant="sectionLabel" style={{ color: colors.fg2, fontWeight: '600' }}>
         월요일 브리핑
       </Text>
-      <Text size={12} style={{ color: colors.fg3, marginTop: 2 }}>
+      <Text variant="footnote" style={{ color: colors.fg3, marginTop: 2 }}>
         {`${shortDate(week.start)} – ${shortDate(end)}`}
       </Text>
       <SectionLabel>{`이번 주 마감 ${rows.length}건`}</SectionLabel>
-      <View style={{ gap: 8 }}>
-        {rows.map((d) => (
-          <View key={d.id} style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ width: 84 }}>
-              <Text size={13} style={{ fontWeight: '600' }}>
+      <View>
+        {rows.map((d, i) => (
+          <View
+            key={d.id}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              paddingVertical: 8,
+              borderTopWidth: i === 0 ? 0 : 1,
+              borderTopColor: colors.sep,
+            }}
+          >
+            <View style={{ width: 72 }}>
+              <Text variant="subhead" style={{ fontWeight: '600' }}>
                 {`${shortDate(d.ymd)}(${weekdayOf(d.ymd)})`}
               </Text>
-              <Text size={12} style={{ color: colors.fg2 }}>
+              <Text variant="footnote" tabular style={{ color: colors.fg2 }}>
                 {d.time}
               </Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text size={14}>{d.title}</Text>
-              <Text size={12} style={{ color: colors.fg3 }}>
+              <Text variant="subhead">{d.title}</Text>
+            </View>
+            <View
+              style={{
+                borderRadius: 10,
+                paddingVertical: 2,
+                paddingHorizontal: 8,
+                backgroundColor: colors.fill,
+              }}
+            >
+              <Text variant="footnote" style={{ color: colors.fg2 }}>
                 {d.source}
               </Text>
             </View>
@@ -60,7 +79,7 @@ export function BriefingCard() {
         ))}
       </View>
       {first ? (
-        <Text size={12} style={{ color: colors.fg2, marginTop: 8 }}>
+        <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8 }}>
           {`선택 일정 ${optional.length}건 · ${first.title} ${shortDate(first.ymd)}(${weekdayOf(first.ymd)})`}
         </Text>
       ) : null}

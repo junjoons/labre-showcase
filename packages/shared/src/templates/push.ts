@@ -1,4 +1,5 @@
 import { formatDay, seoulYmd } from '../date/seoul';
+import { courseLabel } from './lms';
 
 export type PushText = { title: string; body: string; action: string };
 // 푸시: 1행 제목, 2행 요일·시각·대상, 3행 링크 라벨. 학번·이름·자료 내용은 받지 않는다.
@@ -16,7 +17,7 @@ const hhmm = (d: Date) => {
 export function d1Push(i: { course: string; item: string; due: Date; now: Date }): PushText {
   const wd = day(i.due, i.now).match(/\((.)\)/)![1];
   return {
-    title: `[D-1] ${i.course} ${i.item}`,
+    title: `[D-1] ${courseLabel(i.course)} ${i.item}`,
     body: `내일(${wd}) 23:59까지 시청 · 출결 반영`,
     action: 'LMS에서 보기 ›',
   };
@@ -42,7 +43,7 @@ export function changedPush(i: {
   now: Date;
 }): PushText {
   return {
-    title: `[변경] ${i.course} ${i.item} → ${day(i.newDue, i.now)}`,
+    title: `[변경] ${courseLabel(i.course)} ${i.item} → ${day(i.newDue, i.now)}`,
     body: `${i.source} (${md(i.noticedAt)}) · 기존 ${day(i.oldDue, i.now)}`,
     action: '원문 보기 ›',
   };
@@ -73,6 +74,18 @@ export function requiredPush(i: {
     title: `[D-1] ${i.title}`,
     body: `${day(i.due, i.now)} ${hhmm(i.due)}까지 · ${i.audience}`,
     action: '신청 링크 ›',
+  };
+}
+
+/**
+ * 예약 동기화가 학교 로그인 잠금(틀린 비밀번호, 로그인 뒤 LMS 미도달)으로 멈췄다(D-30). 받는 값이 없어
+ * 날짜·과목·주소·화면 문구·비밀 값이 들어갈 자리가 없다. 앱 대화 카드와 푸시가 같은 문장을 쓴다
+ */
+export function reloginLockedPush(): PushText {
+  return {
+    title: '[자동 동기화 멈춤] 학교 로그인',
+    body: '금고 비밀번호를 고칠 때까지 자동으로 다시 로그인하지 않아요',
+    action: '금고 열기 ›',
   };
 }
 

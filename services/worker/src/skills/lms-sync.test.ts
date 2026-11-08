@@ -1,8 +1,10 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 10개
+// 남긴 것: 시험 이름 12개
 // describe: parse
 //   it: while(1); 를 떼고 파싱한다
 //   it: use_attendance=false 영상은 출결 대상 아님으로 남기고 과제는 출결과 무관하다
+//   it: 출결 상태는 매핑 표로 정규화하고 모르는 값은 unknown, 출결 반영 항목이 아니면 null (D-41)
+//   it: 원래 값의 대소문자·공백은 무시하고 빈 값은 unknown
 //   it: 필수 필드가 없는 응답은 거부한다
 // describe: syncLms
 //   it: LTI 런치 뒤에 modules를 호출하고 끝나지 않은 항목을 user_items로 넣는다

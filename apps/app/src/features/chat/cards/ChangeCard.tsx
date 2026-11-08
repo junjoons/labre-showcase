@@ -40,18 +40,18 @@ export function ChangeCard() {
         : null;
 
   return (
-    <Card>
+    <Card kind="chat">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <StatusTag tone="changed">변경</StatusTag>
         <SourceChip>구두 공지</SourceChip>
       </View>
-      <Text size={16} style={{ fontWeight: '700', marginTop: 10 }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {`${notice.title} → ${md(notice.newYmd)}`}
       </Text>
-      <Text size={13} style={{ color: colors.fg2, marginTop: 4 }}>
+      <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
         {`기존 ${md(notice.previousYmd)} · 교수님 수업 중 공지`}
       </Text>
-      <Text size={13} style={{ marginTop: 8 }}>{`들은 문장 “${notice.quote}”`}</Text>
+      <Text variant="subhead" style={{ marginTop: 8 }}>{`들은 문장 “${notice.quote}”`}</Text>
       <InlineResponse
         options={[
           { label: '일정 바꾸기', onPress: () => decide('register') },

@@ -46,15 +46,15 @@ export function DeadlineCard() {
   if (!item) return null;
 
   return (
-    <Card>
+    <Card kind="chat">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <StatusTag tone="dday">D-1</StatusTag>
         <SourceChip>{item.source}</SourceChip>
       </View>
-      <Text size={16} style={{ fontWeight: '700', marginTop: 10 }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {item.title}
       </Text>
-      <Text size={13} style={{ color: colors.fg2, marginTop: 4 }}>
+      <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
         {`내일(${weekdayOf(item.ymd)}) ${item.time}까지 · ${item.todo}`}
       </Text>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>

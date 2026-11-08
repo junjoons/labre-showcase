@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, useTheme } from '../../theme';
 import { tagStyle, TOUCH_MIN, type TagTone } from './tagTone';
 
@@ -14,7 +14,7 @@ export function GlassButton({
   onPress: () => void;
   label: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -27,8 +27,12 @@ export function GlassButton({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: colors.glass,
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.glassBorder,
+        shadowColor: '#000',
+        shadowOpacity: scheme === 'dark' ? 0.4 : 0.06,
+        shadowRadius: scheme === 'dark' ? 2 : 10,
+        shadowOffset: { width: 0, height: 3 },
       }}
     >
       {children}
@@ -43,7 +47,8 @@ export function StatusTag({ tone, children }: { tone: TagTone; children: string 
     <View
       style={[
         {
-          height: 24,
+          minHeight: 26,
+          paddingVertical: 3,
           borderRadius: 7,
           paddingHorizontal: 8,
           justifyContent: 'center',
@@ -53,7 +58,7 @@ export function StatusTag({ tone, children }: { tone: TagTone; children: string 
         box,
       ]}
     >
-      <Text size={12} style={{ color, fontWeight: '700' }}>
+      <Text variant="tag" style={{ color, fontWeight: '700' }}>
         {children}
       </Text>
     </View>
@@ -65,7 +70,8 @@ export function SourceChip({ children }: { children: string }) {
   return (
     <View
       style={{
-        height: 22,
+        minHeight: 26,
+        paddingVertical: 3,
         borderRadius: 11,
         paddingHorizontal: 8,
         justifyContent: 'center',
@@ -73,24 +79,34 @@ export function SourceChip({ children }: { children: string }) {
         backgroundColor: colors.fill,
       }}
     >
-      <Text size={12} style={{ color: colors.fg2 }}>
+      <Text variant="tag" style={{ color: colors.fg2 }}>
         {children}
       </Text>
     </View>
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+// chat: 대화 안 카드(테두리). inset: 그룹 배경 위 카드.
+export function Card({
+  children,
+  style,
+  kind = 'inset',
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  kind?: 'chat' | 'inset';
+}) {
   const { colors } = useTheme();
   return (
     <View
       style={[
         {
           backgroundColor: colors.surface,
-          borderRadius: 18,
-          paddingVertical: 14,
+          borderRadius: kind === 'chat' ? 20 : 18,
+          paddingVertical: kind === 'chat' ? 14 : 12,
           paddingHorizontal: 16,
         },
+        kind === 'chat' ? { borderWidth: 1, borderColor: colors.sep } : null,
         style,
       ]}
     >
@@ -102,34 +118,48 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 export function SectionLabel({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text size={13} style={{ color: colors.fg2, fontWeight: '600', marginBottom: 8 }}>
+    <Text
+      variant="sectionLabel"
+      style={{ color: colors.fg2, fontWeight: '600', marginBottom: 8, paddingHorizontal: 16 }}
+    >
       {children}
     </Text>
   );
 }
 
-type Variant = 'primary' | 'secondary' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 
 export function Button({
   variant = 'primary',
   title,
   onPress,
   disabled,
+  large,
 }: {
   variant?: Variant;
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  /** 온보딩 주 버튼처럼 52 높이. */
+  large?: boolean;
 }) {
   const { colors } = useTheme();
   const bg =
-    variant === 'primary' ? colors.accent : variant === 'secondary' ? colors.fill : 'transparent';
+    variant === 'primary'
+      ? colors.accent
+      : variant === 'secondary'
+        ? colors.fill
+        : variant === 'destructive'
+          ? colors.destructiveSoft
+          : 'transparent';
   const fg =
     variant === 'primary'
       ? colors.accentFg
       : variant === 'secondary'
         ? colors.fg
-        : colors.accentText;
+        : variant === 'destructive'
+          ? colors.destructive
+          : colors.accentText;
   return (
     <Pressable
       accessibilityRole="button"
@@ -137,7 +167,7 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: TOUCH_MIN,
+        minHeight: large ? 52 : TOUCH_MIN,
         borderRadius: 26,
         paddingHorizontal: 20,
         alignItems: 'center',
@@ -146,7 +176,9 @@ export function Button({
         opacity: disabled ? 0.4 : 1,
       }}
     >
-      <Text style={{ color: fg, fontWeight: '600' }}>{title}</Text>
+      <Text variant="headline" style={{ color: fg, fontWeight: '600' }}>
+        {title}
+      </Text>
     </Pressable>
   );
 }

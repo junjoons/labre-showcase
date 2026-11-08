@@ -1,0 +1,22 @@
+// 상시 워커 시작 래퍼(launchd가 부른다, D-31). 실행: node --experimental-transform-types scripts/worker/start.mjs
+// .env.local을 런타임에 읽어 워커가 쓰는 이름만 process.env에 넣는다. plist에는 비밀이 없다.
+// ANTHROPIC_API_KEY는 내보내지 않는다(CLAUDE.md). 필수 이름이 없으면 이름만 알리고 시작하지 않는다(값은 출력하지 않는다).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { loadWorkerEnv } from '../../services/worker/src/runtime/worker-env.ts';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+let text;
+try {
+  text = readFileSync(`${root}.env.local`, 'utf8');
+} catch {
+  text = undefined;
+}
+const loaded = loadWorkerEnv(text);
+if (!loaded.ok) {
+  console.error(`[worker] env_missing: ${loaded.missing.join(', ')}`);
+  process.exit(78);
+}
+delete process.env.ANTHROPIC_API_KEY;
+Object.assign(process.env, loaded.env);
+await import('../../services/worker/dev.mjs');

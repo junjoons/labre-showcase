@@ -15,10 +15,10 @@ export function CancelPlusSheet({
   const { colors } = useTheme();
   return (
     <BottomSheet visible={visible} title="구독을 해지할까요?" actionLabel="취소" onAction={onClose}>
-      <Text size={15} style={{ color: colors.fg2, marginBottom: 8 }}>
+      <Text variant="subhead" style={{ color: colors.fg2, marginBottom: 8 }}>
         지금 해지하면 4월 1일까지 Plus를 쓸 수 있어요. 이후 무료로 바뀌고, 마감 알림은 계속 받아요.
       </Text>
-      <Button variant="secondary" title="해지하기" onPress={onConfirm} />
+      <Button variant="destructive" title="해지하기" onPress={onConfirm} />
     </BottomSheet>
   );
 }

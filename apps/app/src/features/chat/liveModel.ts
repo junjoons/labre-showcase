@@ -6,11 +6,13 @@ import type { TaskStep } from './cards/taskCardModel';
 export type { ChatSnapshot };
 
 export type LiveItem =
-  | { id: string; kind: 'me' | 'labre'; text: string }
+  /** plain: 템플릿·DB 필드(작업 제목 등)로 만든 문구라 Markdown 없이 글자 그대로 그린다(규칙 6) */
+  | { id: string; kind: 'me' | 'labre'; text: string; read?: boolean; plain?: boolean }
   | { id: string; kind: 'task'; taskId: string; title: string; steps: TaskStep[] }
   | {
       id: string;
       kind: 'approval';
+      taskId: string | null;
       approvalId: string;
       what: string;
       where: string;
@@ -25,7 +27,9 @@ export type LiveItem =
       approvalId: string;
       reason: string;
     }
-  | { id: string; kind: 'result'; title: string };
+  | { id: string; kind: 'result'; title: string; plain?: boolean }
+  /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
+  | { id: string; kind: 'typing' };
 
 export function toApprovalScope(s: ApprovalScope): DbScope {
   return s === 'period' ? 'until' : s;
@@ -38,10 +42,21 @@ export function mergeRow<T extends { id: string | number }>(rows: T[], row: T): 
     : [...rows, row];
 }
 
-const byTime = (a: { created_at: string }, b: { created_at: string }) =>
-  a.created_at.localeCompare(b.created_at);
+/** 시각 문자열을 ms 숫자로. Postgres의 마이크로초(.123456)와 +00:00 표기도 읽는다. 읽지 못하면 끝으로 보낸다. */
+export function timeOf(iso: string | null | undefined): number {
+  if (!iso) return Number.POSITIVE_INFINITY;
+  const frac = /\.(\d+)/.exec(iso);
+  const base = Date.parse(iso.replace(/\.\d+/, ''));
+  return Number.isNaN(base)
+    ? Number.POSITIVE_INFINITY
+    : base + (frac ? Number(`0.${frac[1]}`) * 1000 : 0);
+}
+
+type Entry = { at: number; item: LiveItem };
 
 const RESULT_REF = 'result:';
+/** 워커가 비밀번호 감지로 작업을 막고 남기는 안내 행. card.task_id로 그 작업과 이어진다 */
+const SECURE_LOGIN_REF = 'secure_login';
 
 /** 첨부 작업의 목표 글에 붙은 `[첨부 파일 ...]` 줄은 제목에서 뺀다 */
 const titleOf = (goal: string | null) => goal?.split('\n[첨부 파일')[0]?.trim() || '작업';
@@ -53,39 +68,74 @@ function textOf(m: ChatSnapshot['messages'][number]): string | null {
   return typeof card?.text === 'string' && card.text ? card.text : null;
 }
 
-/** 실제 행을 대화 항목으로. 메시지가 먼저, 작업·승인 카드가 뒤에 온다. 워커 방향은 in/out이다. */
+/**
+ * 실제 행을 대화 항목으로. 메시지와 작업·승인 카드를 생성 시각 하나로 합친 단일 타임라인이다(같은 시각이면 id 순).
+ * 워커 방향은 in/out이다. 승인 행에는 시각이 없어 자기 작업의 생성 시각 바로 뒤에 두고, 작업을 못 찾으면 끝에 둔다.
+ */
 export function buildLive(s: ChatSnapshot): LiveItem[] {
   const done = new Set(s.tasks.filter((t) => t.status === 'done').map((t) => t.id));
   const reported = new Set<string>();
-  const items: LiveItem[] = [...s.messages].sort(byTime).flatMap((m): LiveItem[] => {
+  const entries: Entry[] = [];
+  for (const m of s.messages) {
     const text = textOf(m);
-    if (!text) return [];
+    if (!text) continue;
+    const at = timeOf(m.created_at);
     const taskId = m.card_ref?.startsWith(RESULT_REF) ? m.card_ref.slice(RESULT_REF.length) : null;
     if (taskId) reported.add(taskId);
+    // 막힘 안내 행이 작업 id를 들고 있으면 그 작업의 보고다. 실패 문장이 따로 또 나오지 않는다.
+    const blocked = (m.card as { task_id?: unknown } | null)?.task_id;
+    if (m.card_ref === SECURE_LOGIN_REF && typeof blocked === 'string') reported.add(blocked);
     // 결과 카드는 끝난 작업의 보고 문장을 제목으로 쓴다. 실패·취소 보고는 문장으로 둔다.
-    if (taskId && done.has(taskId)) return [{ id: m.id, kind: 'result', title: text }];
-    return [{ id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text }];
-  });
-  for (const t of [...s.tasks].sort(byTime)) {
+    entries.push({
+      at,
+      item:
+        taskId && done.has(taskId)
+          ? { id: m.id, kind: 'result', title: text }
+          : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text },
+    });
+  }
+  const taskAt = new Map<string, number>();
+  for (const t of s.tasks) {
     const title = titleOf(t.goal);
+    const created = timeOf(t.created_at);
+    taskAt.set(t.id, created);
     if (reported.has(t.id)) continue;
+    // 끝난 작업의 보고 카드는 끝난 시각에 놓는다. 끝난 시각이 없으면 생성 시각이다.
+    const ended = t.finished_at ? timeOf(t.finished_at) : created;
     if (t.status === 'done')
-      items.push({ id: `result-${t.id}`, kind: 'result', title: `${title}을 마쳤어요` });
+      entries.push({
+        at: ended,
+        item: { id: `result-${t.id}`, kind: 'result', title: `${title}을 마쳤어요`, plain: true },
+      });
     else if (t.status === 'failed')
-      items.push({ id: `fail-${t.id}`, kind: 'labre', text: `${title}을 끝내지 못했어요.` });
+      entries.push({
+        at: ended,
+        item: {
+          id: `fail-${t.id}`,
+          kind: 'labre',
+          text: `${title}을 끝내지 못했어요.`,
+          plain: true,
+        },
+      });
     else if (t.status === 'cancelled')
-      items.push({ id: `cancel-${t.id}`, kind: 'labre', text: `${title}을 멈췄어요.` });
+      entries.push({
+        at: ended,
+        item: { id: `cancel-${t.id}`, kind: 'labre', text: `${title}을 멈췄어요.`, plain: true },
+      });
     else {
       const rows = s.steps.filter((x) => x.task_id === t.id);
-      items.push({
-        id: `task-${t.id}`,
-        kind: 'task',
-        taskId: t.id,
-        title,
-        steps: rows.map((x, i) => ({
-          label: x.action ?? '단계',
-          state: i === rows.length - 1 ? 'active' : 'done',
-        })),
+      entries.push({
+        at: created,
+        item: {
+          id: `task-${t.id}`,
+          kind: 'task',
+          taskId: t.id,
+          title,
+          steps: rows.map((x, i) => ({
+            label: x.action ?? '단계',
+            state: i === rows.length - 1 ? 'active' : 'done',
+          })),
+        },
       });
     }
   }
@@ -94,7 +144,7 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
     const reason = a.summary ?? '직접 해 주세요';
     // 인증번호와 간편인증은 라이브 뷰 대신 채팅 카드로 받는다. 워커가 쓰는 action 값이다.
     const chatKind = a.action === 'otp' || a.action === 'easy_auth' ? a.action : null;
-    items.push(
+    const item: LiveItem =
       a.tier === 'human' && chatKind
         ? { id: `approval-${a.id}`, kind: chatKind, taskId: a.task_id, approvalId: a.id, reason }
         : a.tier === 'human'
@@ -102,12 +152,52 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
           : {
               id: `approval-${a.id}`,
               kind: 'approval',
+              taskId: a.task_id,
               approvalId: a.id,
               what: a.summary ?? (a.action === AI_SUBMIT_ACTION ? '과제 제출' : a.action),
               where: a.action,
               aiUse: a.action === AI_SUBMIT_ACTION,
-            },
-    );
+            };
+    const created = a.task_id ? taskAt.get(a.task_id) : undefined;
+    entries.push({ at: created === undefined ? Number.POSITIVE_INFINITY : created + 0.001, item });
   }
-  return items;
+  const order = (x: Entry, y: Entry) =>
+    x.at === y.at
+      ? x.item.id < y.item.id
+        ? -1
+        : x.item.id > y.item.id
+          ? 1
+          : 0
+      : x.at < y.at
+        ? -1
+        : 1;
+  const items = entries.sort(order).map((e) => e.item);
+  // 읽음은 학생이 보낸 가장 최근 말풍선 하나에만. 그 행의 read_at이 차 있을 때다.
+  const lastMine = [...items].reverse().find((i) => i.kind === 'me');
+  const readAt = new Map(s.messages.map((m) => [m.id, m.read_at]));
+  return items.map((i) =>
+    i.kind === 'me' ? { ...i, read: i === lastMine && Boolean(readAt.get(i.id)) } : i,
+  );
+}
+
+/** 입력 중 말풍선을 보일지. typing_until이 미래이고, 마지막 메시지가 답(out)이 아닐 때만. */
+export function isTyping(s: ChatSnapshot, nowMs: number): boolean {
+  const until = timeOf(s.typingUntil);
+  if (!s.typingUntil || !Number.isFinite(until) || until <= nowMs) return false;
+  const last = s.messages.reduce<ChatSnapshot['messages'][number] | null>(
+    (a, m) => (a === null || timeOf(m.created_at) >= timeOf(a.created_at) ? m : a),
+    null,
+  );
+  return last?.direction !== 'out';
+}
+
+/** conversation_state Realtime 행에서 typing_until을 꺼낸다. 삭제는 null. */
+export function typingChange(c: { type: string; record: Record<string, unknown> }): string | null {
+  return c.type === 'DELETE' ? null : ((c.record.typing_until as string | null) ?? null);
+}
+
+/** 푸시 탭이 가리키는 작업의 카드. 승인 카드가 있으면 그것, 없으면 그 작업의 가장 최근 카드. */
+export function focusTarget(items: LiveItem[], taskId: string): string | null {
+  const mine = items.filter((i) => 'taskId' in i && i.taskId === taskId);
+  return (mine.find((i) => i.kind === 'approval') ?? mine[mine.length - 1])?.id ?? null;
 }

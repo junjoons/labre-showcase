@@ -40,4 +40,19 @@ describe('MockProvider', () => {
     const p = new MockProvider(clock);
     await expect(p.reportNotApplicable('nope', 'other')).rejects.toThrow();
   });
+
+  it('AI 동의는 메모리에 남고 null이면 철회된다', async () => {
+    const p = new MockProvider(clock);
+    expect(await p.getAiConsent()).toBeNull();
+    const c = await p.setAiConsent('v0-draft');
+    expect(c).toEqual({ version: 'v0-draft', consentedAt: clock.now().toISOString() });
+    expect(await p.getAiConsent()).toEqual(c);
+    expect(await p.setAiConsent(null)).toBeNull();
+    expect(await p.getAiConsent()).toBeNull();
+  });
+
+  it('마지막 동기화 시각은 목 데이터의 값이다(데이터 기준일 06:00 서울)', async () => {
+    const p = new MockProvider(clock);
+    expect(await p.getLastSync()).toBe('2026-03-03T21:00:00Z');
+  });
 });

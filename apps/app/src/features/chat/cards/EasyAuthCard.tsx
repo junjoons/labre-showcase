@@ -13,12 +13,12 @@ export function EasyAuthCard({
 }) {
   const { colors } = useTheme();
   return (
-    <Card>
+    <Card kind="chat">
       <StatusTag tone="changed">간편인증</StatusTag>
-      <Text size={16} style={{ fontWeight: '700', marginTop: 10 }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {reason}
       </Text>
-      <Text size={13} style={{ color: colors.fg2, marginTop: 4 }}>
+      <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
         내가 로그인하려던 사이트가 맞을 때만 휴대폰에서 승인해 주세요. 승인하면 Labre가 이어서
         진행해요.
       </Text>

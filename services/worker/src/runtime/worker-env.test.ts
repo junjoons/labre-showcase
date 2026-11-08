@@ -1,0 +1,8 @@
+// 제출본에서 생략한 파일(핵심 로직)
+// 남긴 것: 시험 이름 6개
+// describe: worker env loader
+//   it: parses KEY=VALUE lines, comments, quotes and export prefixes
+//   it: returns only the names the worker needs
+//   it: never exports ANTHROPIC_API_KEY even when the file has it
+//   it: refuses to start when a required name is missing or empty, naming only the names
+//   it: treats an unreadable file (undefined) as everything missing

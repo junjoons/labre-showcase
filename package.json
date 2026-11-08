@@ -31,6 +31,8 @@
     "live:injector": "node scripts/live/run.mjs live:injector",
     "live:push": "node scripts/live/run.mjs live:push",
     "live:hy-relogin": "node scripts/live/run.mjs live:hy-relogin",
+    "live:hy-autosync-once": "node scripts/live/run.mjs live:hy-autosync-once",
+    "live:hy-attendance-probe": "node scripts/live/run.mjs live:hy-attendance-probe",
     "live:extract": "node scripts/live/run.mjs live:extract",
     "live:e2e": "node scripts/live/run.mjs live:e2e",
     "qa:e2e:dry": "node --env-file=.env.local --experimental-transform-types scripts/qa/e2e/index.mjs --dry",

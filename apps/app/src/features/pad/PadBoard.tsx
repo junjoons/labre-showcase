@@ -5,6 +5,7 @@ import { Card, SectionLabel, TOUCH_MIN } from '../../components/display';
 import { useData } from '../../data';
 import type { DeadlineItem, Profile, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
+import { profileView } from '../settings/sections/model';
 import { dDay } from '../../../../../packages/shared/src/date/seoul';
 import { ddayLabel } from '../week/ddayLabel';
 import { answer } from '../chat/answer';
@@ -13,6 +14,7 @@ import { ChangeCard } from '../chat/cards/ChangeCard';
 import { CheckCard } from '../chat/cards/CheckCard';
 import { INITIAL, type ChatItem } from '../chat/ChatScreen';
 import { Composer } from '../chat/Composer';
+import { useKeyboardFrame } from '../chat/useKeyboardFrame';
 import { initialRecording, formatTimer, tick, togglePause } from '../recording/recordingModel';
 import {
   clockLabel,
@@ -57,7 +59,11 @@ function Sidebar({ profile }: { profile: Profile | null }) {
   ];
   return (
     <View style={{ width: 248, padding: 16, backgroundColor: colors.surface2 }}>
-      <Text size={21} style={{ fontWeight: '800', marginBottom: 16 }} accessibilityRole="header">
+      <Text
+        variant="title2"
+        style={{ fontWeight: '800', marginBottom: 16 }}
+        accessibilityRole="header"
+      >
         Labre
       </Text>
       <View style={{ flex: 1, gap: 4 }}>
@@ -79,15 +85,15 @@ function Sidebar({ profile }: { profile: Profile | null }) {
             }}
           >
             <Text style={{ fontWeight: m.active ? '700' : '500' }}>{m.name}</Text>
-            {m.badge ? <Text size={13}>{String(m.badge)}</Text> : null}
+            {m.badge ? <Text variant="subhead">{String(m.badge)}</Text> : null}
           </Pressable>
         ))}
       </View>
-      <Text size={14} style={{ fontWeight: '700' }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700' }}>
         {profile?.name ?? ''}
       </Text>
-      <Text size={12} style={{ color: colors.fg2 }}>
-        {profile ? `${profile.department} ${profile.grade}학년` : ''}
+      <Text variant="footnote" style={{ color: colors.fg2 }}>
+        {profileView(profile).line}
       </Text>
     </View>
   );
@@ -113,19 +119,24 @@ function ClassModeCard() {
   };
   return (
     <Card>
-      <Text size={13} style={{ color: colors.recFg, fontWeight: '700' }}>
+      <Text variant="subhead" style={{ color: colors.recFg, fontWeight: '700' }}>
         {rec.paused ? '일시정지 · 회로이론' : '녹음 중 · 회로이론'}
       </Text>
-      <Text size={13} style={{ color: colors.fg2 }}>
+      <Text variant="subhead" style={{ color: colors.fg2 }}>
         수업 모드 · 10:30–11:45
       </Text>
-      <Text size={40} style={{ fontWeight: '700' }} accessibilityLabel="경과 시간">
+      <Text
+        variant="largeTitle"
+        tabular
+        style={{ fontWeight: '700' }}
+        accessibilityLabel="경과 시간"
+      >
         {formatTimer(rec.elapsedSec)}
       </Text>
-      <Text size={13} style={{ color: colors.fg2 }}>
+      <Text variant="subhead" style={{ color: colors.fg2 }}>
         교수님이 말한 마감·시험 변경만 골라내요. 수업 내용은 저장하지 않아요.
       </Text>
-      <Text size={13} style={{ fontWeight: '600', marginTop: 8 }}>
+      <Text variant="subhead" style={{ fontWeight: '600', marginTop: 8 }}>
         들은 공지 1건 · 수업 끝나고 확인
       </Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -153,17 +164,17 @@ function DetailPanel({ item, onClose }: { item: DeadlineItem; onClose: () => voi
   const link = item.source === 'LMS' ? 'LMS에서 보기 ›' : '원문 보기 ›';
   return (
     <Card>
-      <Text size={16} style={{ fontWeight: '700' }}>
+      <Text variant="bodyStrong" style={{ fontWeight: '700' }}>
         {item.title}
       </Text>
-      <Text size={12} style={{ color: colors.fg2, marginTop: 8 }}>
+      <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8 }}>
         언제까지
       </Text>
-      <Text size={14}>{`${label(item.ymd)} ${item.time}까지`}</Text>
-      <Text size={12} style={{ color: colors.fg2, marginTop: 8 }}>
+      <Text variant="subhead">{`${label(item.ymd)} ${item.time}까지`}</Text>
+      <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8 }}>
         왜 나한테
       </Text>
-      <Text size={14}>{item.why}</Text>
+      <Text variant="subhead">{item.why}</Text>
       <View style={{ flexDirection: 'row', gap: 16 }}>
         <Pressable
           accessibilityRole="link"
@@ -194,20 +205,20 @@ function Main({ week }: { week: WeekView | null }) {
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 16 }}>
       <View style={{ gap: 4 }}>
-        <Text size={28} style={{ fontWeight: '700' }} accessibilityRole="header">
+        <Text variant="title1" style={{ fontWeight: '700' }} accessibilityRole="header">
           {dayTitle(now)}
         </Text>
-        <Text size={14} style={{ color: colors.fg2 }}>
+        <Text variant="subhead" style={{ color: colors.fg2 }}>
           {week ? headline(week) : ''}
         </Text>
       </View>
       <ClassModeCard />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View>
-          <Text size={20} style={{ fontWeight: '700' }} accessibilityRole="header">
+          <Text variant="title2" style={{ fontWeight: '700' }} accessibilityRole="header">
             이번 주
           </Text>
-          <Text size={13} style={{ color: colors.fg2 }}>
+          <Text variant="subhead" style={{ color: colors.fg2 }}>
             {week ? weekRange(week.start) : ''}
           </Text>
         </View>
@@ -232,13 +243,13 @@ function Main({ week }: { week: WeekView | null }) {
                   backgroundColor: state === 'today' ? colors.accentSoft : colors.surface2,
                 }}
               >
-                <Text size={13} style={{ fontWeight: '700' }}>
+                <Text variant="subhead" style={{ fontWeight: '700' }}>
                   {label(col.ymd)}
                 </Text>
-                {state === 'today' ? <Text size={11}>오늘</Text> : null}
+                {state === 'today' ? <Text variant="footnote">오늘</Text> : null}
               </View>
               {col.items.length === 0 ? (
-                <Text size={12} style={{ color: colors.fg3 }}>
+                <Text variant="footnote" style={{ color: colors.fg3 }}>
                   {state === 'today' ? '오늘 마감 없음' : '마감 없음'}
                 </Text>
               ) : (
@@ -257,13 +268,13 @@ function Main({ week }: { week: WeekView | null }) {
                       gap: 2,
                     }}
                   >
-                    <Text size={11} style={{ color: colors.fg2 }}>
+                    <Text variant="footnote" style={{ color: colors.fg2 }}>
                       {d.tag === '선택' ? '선택' : ddayLabel(off)} · {d.source}
                     </Text>
-                    <Text size={13} style={{ fontWeight: '700' }}>
+                    <Text variant="subhead" style={{ fontWeight: '700' }}>
                       {d.title}
                     </Text>
-                    <Text size={11} style={{ color: colors.fg2 }}>
+                    <Text variant="footnote" style={{ color: colors.fg2 }}>
                       {d.tag === '선택' ? `${label(d.ymd)}까지` : `${d.time}까지`}
                     </Text>
                   </Pressable>
@@ -288,6 +299,7 @@ function Main({ week }: { week: WeekView | null }) {
 }
 
 function ChatPanel() {
+  const keyboard = useKeyboardFrame();
   const { colors } = useTheme();
   const router = useRouter();
   const data = useData();
@@ -316,10 +328,10 @@ function ChatPanel() {
   return (
     <View style={{ width: 360, backgroundColor: colors.bg }}>
       <View style={{ padding: 16 }}>
-        <Text size={17} style={{ fontWeight: '700' }} accessibilityRole="header">
+        <Text variant="headline" style={{ fontWeight: '700' }} accessibilityRole="header">
           대화
         </Text>
-        <Text size={12} style={{ color: colors.fg2 }}>
+        <Text variant="footnote" style={{ color: colors.fg2 }}>
           한 대화로 이어져요
         </Text>
       </View>
@@ -333,7 +345,7 @@ function ChatPanel() {
         contentContainerStyle={{ padding: 16 }}
         style={{ flex: 1 }}
       />
-      <Composer onSend={push} onRecord={() => router.push('/record')} />
+      <Composer onSend={push} onRecord={() => router.push('/record')} keyboard={keyboard} />
     </View>
   );
 }
@@ -355,8 +367,8 @@ export function PadBoard() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ height: 24, paddingHorizontal: 16, justifyContent: 'center' }}>
-        <Text size={12} style={{ color: colors.fg2 }}>
+      <View style={{ minHeight: 24, paddingHorizontal: 16, justifyContent: 'center' }}>
+        <Text variant="footnote" tabular style={{ color: colors.fg2 }}>
           {clockLabel(data.now())}
         </Text>
       </View>

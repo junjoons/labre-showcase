@@ -3,6 +3,7 @@ import {
   changedPush,
   d1Push,
   pushLines,
+  reloginLockedPush,
   requiredPush,
   testPush,
   uncertainPush,
@@ -23,6 +24,21 @@ describe('push templates', () => {
     expect(pushLines(t)).toBe(
       '[D-1] 회로이론 1주차 강의 영상\n내일(목) 23:59까지 시청 · 출결 반영\nLMS에서 보기 ›',
     );
+  });
+  it('D-1·변경 제목은 과목 코드 접두를 뗀다(D-45)', () => {
+    const due = at('2026-03-05T23:59:00');
+    const course = '202600XX00000_회로이론';
+    expect(d1Push({ course, item: '영상', due, now }).title).toBe('[D-1] 회로이론 영상');
+    const changed = changedPush({
+      course,
+      item: '퀴즈',
+      newDue: due,
+      oldDue: due,
+      source: '공지',
+      noticedAt: due,
+      now,
+    });
+    expect(changed.title).not.toContain('202620');
   });
   it('N-02', () => {
     const t = weeklyPush({
@@ -70,6 +86,12 @@ describe('push templates', () => {
     expect(pushLines(t)).toBe(
       '[D-1] 학생회 MT 참가 신청\n3/5(목) 23:59까지 · 융합전자 1학년\n신청 링크 ›',
     );
+  });
+  it('예약 동기화 재로그인 멈춤(D-30)은 받는 값이 없는 고정 문장이다', () => {
+    expect(pushLines(reloginLockedPush())).toBe(
+      '[자동 동기화 멈춤] 학교 로그인\n금고 비밀번호를 고칠 때까지 자동으로 다시 로그인하지 않아요\n금고 열기 ›',
+    );
+    expect(reloginLockedPush.length).toBe(0);
   });
   it('시험 푸시는 시계 값만 담는다', () => {
     expect(pushLines(testPush({ now }))).toBe('[시험] Labre 알림\n3/4 18:00 발송 확인');

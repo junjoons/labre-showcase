@@ -25,7 +25,7 @@ export function resultText(answer: NeedsCheckAnswer | null): string | null {
   return null;
 }
 
-/** D-1 행만 강조색, 나머지 D-day 칩은 중립색. */
-export function briefingDdayTone(days: number): TagTone {
-  return days === 1 ? 'dday' : 'fill';
+/** 브리핑의 D-day 칩은 항상 중립색. */
+export function briefingDdayTone(_days: number): TagTone {
+  return 'fill';
 }

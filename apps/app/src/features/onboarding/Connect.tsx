@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { ProgressBar } from '../../components/input';
-import { TOUCH_MIN } from '../../components/display';
+import { ScrollView, View } from 'react-native';
+import { HeaderProgress } from './HeaderProgress';
+import { Button } from '../../components/display';
 import { Text, useTheme } from '../../theme';
 import { SecureLoginCard, type LoginValues } from '../vault/SecureLoginCard';
-import { BackButton } from '../../components/BackButton';
+import { Screen } from '../../components/Screen';
+import { ScreenHeader } from '../../components/ScreenHeader';
 
 // S-02 LMS 연결 (Onboarding-2). ICS 주소 대신 보안 로그인 카드(DECISIONS 스펙 충돌 해석).
 // onSubmit은 값을 꺼내 제공자에 넘기기만 한다. 여기서는 저장·출력하지 않는다.
@@ -22,60 +23,29 @@ export function Connect({
   const take = useRef<(() => LoginValues) | null>(null);
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 24, gap: 20 }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-        <BackButton onPress={onBack} />
-        <View style={{ flex: 1 }}>
-          <ProgressBar step={2} total={3} />
+    <Screen>
+      <ScreenHeader onPress={onBack} trailing={<HeaderProgress step={2} />} />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24, gap: 20 }}>
+        <Text
+          variant="title1"
+          style={{ fontWeight: '700', lineHeight: 34 }}
+          accessibilityRole="header"
+        >
+          {'HY-ON 계정을\n연결해 주세요'}
+        </Text>
+
+        <SecureLoginCard onValidChange={setValid} takeRef={take} />
+
+        <View style={{ gap: 8 }}>
+          <Button
+            large
+            title="다음"
+            disabled={!valid}
+            onPress={() => take.current && onSubmit(take.current())}
+          />
+          <Button variant="ghost" title="나중에 연결할게요" onPress={onSkip} />
         </View>
-      </View>
-
-      <Text size={26} style={{ fontWeight: '700', lineHeight: 34 }} accessibilityRole="header">
-        {'HY-ON 계정을\n연결해 주세요'}
-      </Text>
-
-      <SecureLoginCard onValidChange={setValid} takeRef={take} />
-
-      <View style={{ gap: 8 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="다음"
-          accessibilityState={{ disabled: !valid }}
-          disabled={!valid}
-          onPress={() => take.current && onSubmit(take.current())}
-          style={{
-            minHeight: 52,
-            borderRadius: 26,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: valid ? colors.accent : colors.fill,
-          }}
-        >
-          <Text
-            size={17}
-            style={{ color: valid ? colors.accentFg : colors.fg3, fontWeight: '600' }}
-          >
-            다음
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="나중에 연결할게요"
-          onPress={onSkip}
-          style={{
-            minHeight: Math.max(44, TOUCH_MIN),
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text size={15} style={{ color: colors.accentText, fontWeight: '600' }}>
-            나중에 연결할게요
-          </Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </Screen>
   );
 }

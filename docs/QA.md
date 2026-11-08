@@ -1,5 +1,5 @@
 # Labre 시뮬레이터 QA 토큰 규칙 (근거: qa-token-research.md, 2026-11-02)
-대상: iPhone 17 / iOS 26.3 / Expo SDK 58 QA 빌드(Release, EXPO_PUBLIC_QA=1; scheme labre, UDID <가림:uuid-1>). `=` 공식 계산, `~` 추정.
+대상: iPhone 17 / iOS 26.3 / Expo SDK 58 QA 빌드(Release, EXPO_PUBLIC_QA=1; scheme labre, UDID <가림:uuid-2>). `=` 공식 계산, `~` 추정.
 
 ## 1. 낭비 요인 (새로 쌓이는 토큰. 이미지는 이후 매 턴 재독됨)
 | 요인 | 크기 | 대응 |

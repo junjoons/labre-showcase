@@ -13,7 +13,7 @@ const { weekStart } = await import('../../packages/shared/src/date/seoul.ts');
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const QA = join(ROOT, '.qa');
-const UDID = process.env.QA_UDID ?? '<가림:uuid-1>';
+const UDID = process.env.QA_UDID ?? '<가림:uuid-2>';
 const DAY = 86400000;
 
 const b = backendOf(process.env);

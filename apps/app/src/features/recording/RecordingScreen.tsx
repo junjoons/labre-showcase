@@ -13,7 +13,8 @@ import {
   togglePause,
   type Recording,
 } from './recordingModel';
-import { BackButton } from '../../components/BackButton';
+import { Screen } from '../../components/Screen';
+import { ScreenHeader } from '../../components/ScreenHeader';
 
 const START = '10:30';
 const BARS = 5;
@@ -85,51 +86,49 @@ export function RecordingScreen() {
   const btn = {
     minHeight: 44,
     borderRadius: 22,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     justifyContent: 'center' as const,
     alignItems: 'center' as const,
     backgroundColor: colors.fill,
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 }}>
-      <BackButton />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <Text size={13} style={{ color: colors.recFg, marginTop: 16 }}>
+    <Screen>
+      <ScreenHeader />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
+        <Text variant="subhead" style={{ color: colors.recFg, marginTop: 16 }}>
           수업 녹음
         </Text>
-        <Text size={34} style={{ fontWeight: '700', marginTop: 4 }}>
+        <Text variant="largeTitle" style={{ fontWeight: '700', marginTop: 4 }}>
           회로이론
         </Text>
-        <Text size={15} style={{ color: colors.fg2, marginTop: 4 }}>
+        <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
           {`월·수 10:30–11:45 · ${rec.paused ? '일시정지됨' : '녹음 중'}`}
         </Text>
 
         <View style={{ alignItems: 'center', marginTop: 24 }}>
-          <Text size={64} style={{ fontWeight: '300', fontVariant: ['tabular-nums'] }}>
-            {formatTimer(rec.elapsedSec)}
-          </Text>
+          <Text variant="timer">{formatTimer(rec.elapsedSec)}</Text>
           <View style={{ marginTop: 12 }}>
             <LevelBars paused={rec.paused} reduceMotion={reduceMotion} />
           </View>
         </View>
 
-        <Text size={15} style={{ color: colors.fg2, marginTop: 20 }}>
+        <Text variant="subhead" style={{ color: colors.fg2, marginTop: 20 }}>
           교수님이 말한 마감·시험·과제 변경만 골라내요. 수업 내용은 저장하지 않아요.
         </Text>
 
         <View
           style={{ marginTop: 16, borderRadius: 18, backgroundColor: colors.grouped, padding: 14 }}
         >
-          <Text size={15} style={{ fontWeight: '600' }}>
+          <Text variant="bodyStrong" style={{ fontWeight: '600' }}>
             찾은 공지 1건
           </Text>
           <View style={{ marginTop: 10, gap: 8 }}>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <StatusTag tone="changed">변경</StatusTag>
-              <Text size={15}>11:02 · 퀴즈 날짜 변경</Text>
+              <Text variant="body">11:02 · 퀴즈 날짜 변경</Text>
             </View>
-            <Text size={13} style={{ color: colors.fg2 }}>
+            <Text variant="subhead" style={{ color: colors.fg2 }}>
               수업 끝나고 확인할게요
             </Text>
             {rec.marksSec.map((s, i) => (
@@ -138,42 +137,57 @@ export function RecordingScreen() {
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}
               >
                 <StatusTag tone="fill">표시</StatusTag>
-                <Text size={15}>{`${clockAt(START, s)} · 직접 표시한 순간`}</Text>
+                <Text variant="body">{`${clockAt(START, s)} · 직접 표시한 순간`}</Text>
               </View>
             ))}
           </View>
         </View>
 
-        <Text size={13} style={{ color: colors.fg3, marginTop: 12 }}>
+        <Text variant="subhead" style={{ color: colors.fg3, marginTop: 12 }}>
           녹음은 공지 확인 후 바로 지워요
         </Text>
 
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 20,
+            marginTop: 28,
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             onPress={() => setRec((r) => togglePause(r))}
             style={btn}
           >
-            <Text size={17} style={{ fontWeight: '600' }}>
+            <Text variant="headline" style={{ fontWeight: '600' }}>
               {rec.paused ? '다시 듣기' : '일시정지'}
-            </Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setRec((r) => mark(r))} style={btn}>
-            <Text size={17} style={{ fontWeight: '600' }}>
-              방금 표시
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.replace('/record-done')}
-            style={{ ...btn, backgroundColor: colors.recFg }}
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: 36,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.recFg,
+            }}
           >
-            <Text size={17} style={{ fontWeight: '600', color: colors.accentFg }}>
+            <Text variant="headline" style={{ fontWeight: '700', color: colors.accentFg }}>
               수업 끝
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setRec((r) => mark(r))} style={btn}>
+            <Text variant="headline" style={{ fontWeight: '600' }}>
+              방금 표시
             </Text>
           </Pressable>
         </View>
       </ScrollView>
-    </View>
+    </Screen>
   );
 }

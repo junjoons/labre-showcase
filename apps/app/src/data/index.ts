@@ -1,6 +1,12 @@
 export * from './types';
 export { MockProvider } from './MockProvider';
-export { readDataConfig, type DataConfig, type DataEnv } from './supabase/config';
+export {
+  readDataConfig,
+  resolveProvider,
+  type DataConfig,
+  type DataEnv,
+  type ProviderChoice,
+} from './supabase/config';
 export {
   SecretBlockedError,
   SupabaseProvider,
@@ -8,3 +14,5 @@ export {
 } from './supabase/SupabaseProvider';
 export type { TaskStep } from './supabase/realtime';
 export { DataProviderRoot, useData } from './useData';
+export { useSyncLabel, useSyncTime } from './useLastSync';
+export { syncLabel, syncTime } from './syncLabel';

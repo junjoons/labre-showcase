@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readDataConfig } from './config';
+import { readDataConfig, resolveProvider } from './config';
 import { subscribeTaskSteps, type SocketLike } from './realtime';
 import { SupabaseProvider } from './SupabaseProvider';
 
@@ -238,5 +238,89 @@ describe('SupabaseProvider', () => {
       })) as unknown as typeof fetch,
     });
     await expect(p.deleteAllData()).rejects.toThrow('401');
+  });
+
+  it('AI 동의: 살아 있는 행만 동의로 읽고, 기록·철회는 set_ai_consent RPC다', async () => {
+    const row = { version: 'v0-draft', consented_at: '2026-11-07T01:00:00Z', revoked_at: null };
+    let current: unknown[] = [];
+    const { p, calls } = provider((url) => (url.includes('ai_consents') ? current : null));
+    expect(await p.getAiConsent()).toBeNull();
+    current = [row];
+    expect(await p.setAiConsent('v0-draft')).toEqual({
+      version: 'v0-draft',
+      consentedAt: '2026-11-07T01:00:00Z',
+    });
+    current = [{ ...row, revoked_at: '2026-11-07T02:00:00Z' }];
+    expect(await p.setAiConsent(null)).toBeNull();
+    expect(calls.map((c) => c.url.split('/rest/v1/')[1]!.split('?')[0])).toEqual([
+      'ai_consents',
+      'rpc/set_ai_consent',
+      'ai_consents',
+      'rpc/set_ai_consent',
+      'ai_consents',
+    ]);
+    expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ p_version: 'v0-draft' });
+    expect(JSON.parse(calls[3]!.init.body as string)).toEqual({ p_version: null });
+  });
+
+  it('마지막 동기화 시각은 user_items 최신 생성과 sources.last_fetched_at 중 늦은 쪽이다', async () => {
+    const { p, calls } = provider((url) =>
+      url.startsWith('https://<가림:supabase-주소>/rest/v1/user_items')
+        ? [{ created_at: '2026-03-03T21:00:00.123456+00:00' }]
+        : [{ last_fetched_at: '2026-03-03T22:10:00+00:00' }],
+    );
+    expect(await p.getLastSync()).toBe('2026-03-03T22:10:00+00:00');
+    expect(calls.map((c) => c.url.split('/rest/v1/')[1]!.split('?')[0]).sort()).toEqual([
+      'sources',
+      'user_items',
+    ]);
+  });
+  it('동기화 기록이 하나도 없으면 null', async () => {
+    const { p } = provider(() => []);
+    expect(await p.getLastSync()).toBeNull();
+  });
+});
+
+describe('resolveProvider (목 제공자 fail-open 차단)', () => {
+  const full = {
+    EXPO_PUBLIC_DATA_PROVIDER: 'supabase',
+    EXPO_PUBLIC_SUPABASE_URL: 'https://<가림:supabase-주소>',
+    EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('anon'),
+  };
+  const release = { qa: false, dev: false };
+
+  it('일반 Release 빌드에서 값이 없으면 목으로 가지 않고 설정 오류', () => {
+    expect(resolveProvider({}, release)).toMatchObject({ kind: 'misconfigured' });
+    expect(resolveProvider({ EXPO_PUBLIC_DATA_PROVIDER: 'mock' }, release)).toMatchObject({
+      kind: 'misconfigured',
+    });
+    expect(resolveProvider({ EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('anon') }, release)).toMatchObject({
+      kind: 'misconfigured',
+    });
+  });
+
+  it('일반 Release 빌드에서 값이 있으면 supabase', () => {
+    expect(resolveProvider(full, release)).toMatchObject({
+      kind: 'supabase',
+      url: 'https://<가림:supabase-주소>',
+    });
+  });
+
+  it('값이 잘못돼도(키·URL 누락, service role) 설정 오류로 막는다', () => {
+    expect(resolveProvider({ EXPO_PUBLIC_DATA_PROVIDER: 'supabase' }, release)).toMatchObject({
+      kind: 'misconfigured',
+    });
+    expect(
+      resolveProvider({ ...full, EXPO_PUBLIC_SUPABASE_ANON_KEY: jwt('service_role') }, release),
+    ).toMatchObject({ kind: 'misconfigured' });
+  });
+
+  it('QA 빌드와 개발 모드는 값이 없으면 지금처럼 목', () => {
+    expect(resolveProvider({}, { qa: true, dev: false })).toEqual({ kind: 'mock' });
+    expect(resolveProvider({}, { qa: false, dev: true })).toEqual({ kind: 'mock' });
+  });
+
+  it('QA·개발에서도 값이 있으면 supabase', () => {
+    expect(resolveProvider(full, { qa: true, dev: true })).toMatchObject({ kind: 'supabase' });
   });
 });

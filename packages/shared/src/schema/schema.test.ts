@@ -63,6 +63,25 @@ describe('거부', () => {
     };
     expect(taskSchema.safeParse(task).success).toBe(true);
     expect(taskSchema.safeParse({ ...task, status: 'weird' }).success).toBe(false);
+    // 작업별 토큰·$ 내역은 숫자만 받는다(D-40)
+    const usage = {
+      anthropic: {
+        input_tokens: 10,
+        output_tokens: 2,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
+        usd: 0.00002,
+      },
+      kernel: { seconds: 30, usd: 0.004 },
+    };
+    expect(taskSchema.safeParse({ ...task, usage }).success).toBe(true);
+    expect(taskSchema.safeParse({ ...task, usage: { ...usage, page: '본문' } }).success).toBe(
+      false,
+    );
+    expect(
+      taskSchema.safeParse({ ...task, usage: { ...usage, kernel: { seconds: -1, usd: 0 } } })
+        .success,
+    ).toBe(false);
     expect(
       approvalSchema.safeParse({
         id: uid,

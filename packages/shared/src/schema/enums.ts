@@ -9,3 +9,14 @@ export type Source = z.infer<typeof sourceSchema>;
 /** site_blocks.signal. 사이트가 에이전트를 막은 신호의 종류. 원문은 저장하지 않는다 */
 export const siteBlockSignalSchema = z.enum(['captcha', 'http_403', 'challenge']);
 export type SiteBlockSignal = z.infer<typeof siteBlockSignalSchema>;
+
+/** lms_attendance.status. LearningX attendance_status를 정규화한 값(D-41). 모르는 원래 값은 unknown */
+export const attendanceStateSchema = z.enum([
+  'present',
+  'late',
+  'absent',
+  'excused',
+  'pending',
+  'unknown',
+]);
+export type AttendanceState = z.infer<typeof attendanceStateSchema>;

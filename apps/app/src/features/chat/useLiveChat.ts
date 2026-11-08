@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SupabaseProvider } from '../../data';
 import type { ChatSnapshot } from '../../data/supabase/chatTypes';
 import type { DataProvider } from '../../data/types';
-import { mergeRow } from './liveModel';
+import { mergeRow, timeOf, typingChange } from './liveModel';
 
 const KEY = {
   messages: 'messages',
@@ -25,15 +25,17 @@ export function useLiveChat(data: DataProvider): ChatSnapshot | null {
     const off = live.watchChat(
       (c) =>
         setSnap((s) =>
-          s
-            ? {
-                ...s,
-                [KEY[c.table]]: mergeRow(
-                  s[KEY[c.table]] as { id: string | number }[],
-                  c.record as { id: string | number },
-                ),
-              }
-            : s,
+          !s
+            ? s
+            : c.table === 'conversation_state'
+              ? { ...s, typingUntil: typingChange(c) }
+              : {
+                  ...s,
+                  [KEY[c.table]]: mergeRow(
+                    s[KEY[c.table]] as { id: string | number }[],
+                    c.record as { id: string | number },
+                  ),
+                },
         ),
       // 열릴 때마다 다시 읽어 끊긴 동안 놓친 행을 메운다.
       () => void reload(),
@@ -48,4 +50,15 @@ export function useLiveChat(data: DataProvider): ChatSnapshot | null {
   }, [live, epoch, reload]);
 
   return snap;
+}
+
+/** typing_until이 지나는 순간 다시 그리게 한다(폴링 없이 만료 시각에 맞춘 타이머 하나). */
+export function useExpiryTick(until: string | null | undefined): void {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const ms = timeOf(until) - Date.now();
+    if (!until || !Number.isFinite(ms) || ms <= 0) return;
+    const t = setTimeout(() => tick((n) => n + 1), ms + 20);
+    return () => clearTimeout(t);
+  }, [until]);
 }

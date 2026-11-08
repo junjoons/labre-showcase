@@ -1,0 +1,58 @@
+import { createContext, useContext, useRef, type ReactNode } from 'react';
+import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition } from 'react-native-reanimated';
+
+// 대화 목록의 등장·퇴장·이동은 모두 react-native-reanimated의 entering/exiting/layout 하나로 통일한다.
+// 목록은 뒤집힌(inverted) FlatList라 칸 안의 y축도 뒤집혀 있다. 그래서 위에서 내려오는 FadeInUp이 화면에서는 아래에서 올라온다.
+
+/** 동작 줄이기가 켜져 있으면 등장·퇴장·이동·스크롤 애니메이션을 모두 끈다 */
+export const ReduceMotionContext = createContext(false);
+
+/** 보낸 말풍선: 아래에서 짧은 스프링으로 */
+export const SEND_IN = FadeInUp.delay(40).springify().damping(22).stiffness(260).mass(0.9);
+/** 받은 말풍선·입력 중·카드: 같은 방향의 짧은 페이드 */
+export const ROW_IN = FadeInUp.delay(240).duration(220);
+/** 같은 칸에서 내용이 바뀔 때(입력 중 → 답, 카드 → 결과) */
+export const SWAP_IN = FadeIn.duration(180);
+export const ROW_OUT = FadeOut.duration(140);
+/** 다른 행이 밀리고 높이가 바뀔 때 */
+export const LIST_LAYOUT = LinearTransition.springify().damping(34).stiffness(420);
+
+/** 마운트 직후 이 시간 안의 렌더는 처음 그리는 것이라 애니메이션하지 않는다 */
+const SETTLE_MS = 300;
+
+/** 이 컴포넌트가 마운트된 지 얼마나 됐는지. 처음 그릴 때 등장 애니메이션을 건너뛸 때 쓴다. */
+export function useSettled(): boolean {
+  const born = useRef(Date.now());
+  return Date.now() - born.current > SETTLE_MS;
+}
+
+/**
+ * 대화 한 행의 등장·퇴장. fresh면 방금 들어온 행이라 등장 애니메이션을 하고,
+ * 칸은 그대로인데 내용 종류만 바뀌면(입력 중 → 답) 새 내용이 부드럽게 나타난다. 처음 읽어 온 행은 그냥 그린다.
+ */
+export function MotionRow({
+  kind,
+  fresh,
+  children,
+}: {
+  kind: string;
+  fresh: boolean;
+  children: ReactNode;
+}) {
+  const reduce = useContext(ReduceMotionContext);
+  const settled = useSettled();
+  const entering = reduce
+    ? undefined
+    : fresh
+      ? kind === 'me'
+        ? SEND_IN
+        : ROW_IN
+      : settled
+        ? SWAP_IN
+        : undefined;
+  return (
+    <Animated.View key={kind} entering={entering} exiting={reduce ? undefined : ROW_OUT}>
+      {children}
+    </Animated.View>
+  );
+}

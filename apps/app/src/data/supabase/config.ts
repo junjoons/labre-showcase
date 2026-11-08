@@ -35,3 +35,26 @@ export function readDataConfig(env: DataEnv): DataConfig {
   }
   return { kind: 'supabase', url: url.replace(/\/$/, ''), anonKey };
 }
+
+export type ProviderChoice = DataConfig | { kind: 'misconfigured'; reason: string };
+
+/**
+ * 앱이 실제로 쓸 제공자. 데이터 연결 정보가 없는데 QA 빌드(EXPO_PUBLIC_QA=1)도 개발 모드(__DEV__)도
+ * 아니면 조용히 목으로 가지 않고 misconfigured로 돌려, 앱이 오류 화면만 보이게 한다(실학생에게 목 데이터 노출 금지).
+ * 값이 잘못된 경우(URL 형식, service role 키)도 같다.
+ */
+export function resolveProvider(
+  env: DataEnv,
+  flags: { qa: boolean; dev: boolean },
+): ProviderChoice {
+  let config: DataConfig;
+  try {
+    config = readDataConfig(env);
+  } catch (e) {
+    return { kind: 'misconfigured', reason: e instanceof Error ? e.message : '설정 오류' };
+  }
+  if (config.kind === 'mock' && !flags.qa && !flags.dev) {
+    return { kind: 'misconfigured', reason: '데이터 연결 정보가 없는 빌드예요' };
+  }
+  return config;
+}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { Text, useTheme } from '../../theme';
+import { Icon } from '../icons';
 import { filledCells, levelWord, progressRatio } from './meter';
 
 export function Segment({
@@ -20,7 +21,7 @@ export function Segment({
       accessibilityRole="tablist"
       accessibilityLabel={label}
       style={{
-        height: 44,
+        minHeight: 44,
         borderRadius: 22,
         padding: 3,
         flexDirection: 'row',
@@ -36,14 +37,23 @@ export function Segment({
           onPress={() => onChange(i)}
           style={{
             flex: 1,
-            height: 38,
+            minHeight: 38,
+            paddingHorizontal: 6,
             borderRadius: 19,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: i === value ? colors.splitThumb : 'transparent',
+            ...(i === value
+              ? {
+                  shadowColor: '#000',
+                  shadowOpacity: 0.12,
+                  shadowRadius: 3,
+                  shadowOffset: { width: 0, height: 1 },
+                }
+              : null),
           }}
         >
-          <Text size={14} style={{ fontWeight: i === value ? '700' : '500' }}>
+          <Text variant="subhead" style={{ fontSize: 15, fontWeight: '600' }}>
             {o}
           </Text>
         </Pressable>
@@ -61,7 +71,7 @@ export function Switch({
   onChange: (v: boolean) => void;
   label: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <Pressable
       accessibilityRole="switch"
@@ -78,7 +88,11 @@ export function Switch({
           padding: 2,
           justifyContent: 'center',
           alignItems: value ? 'flex-end' : 'flex-start',
-          backgroundColor: value ? colors.accent : colors.fill,
+          backgroundColor: value
+            ? colors.accent
+            : scheme === 'dark'
+              ? colors.fill
+              : 'rgba(120,120,128,0.32)',
         }}
       >
         <View
@@ -92,7 +106,10 @@ export function Switch({
 export function SectionLabel({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text size={13} style={{ color: colors.fg2, fontWeight: '600', marginBottom: 8 }}>
+    <Text
+      variant="sectionLabel"
+      style={{ color: colors.fg2, fontWeight: '600', marginBottom: 8, paddingHorizontal: 16 }}
+    >
       {children}
     </Text>
   );
@@ -103,36 +120,67 @@ export function GroupRow({
   value,
   onPress,
   right,
+  destructive,
+  stackValue,
 }: {
   label: string;
   value?: string;
   onPress?: () => void;
   right?: ReactNode;
+  destructive?: boolean;
+  /** 값이 길어 라벨을 가릴 수 있는 행은 항상 라벨 아래에 값을 쌓는다 */
+  stackValue?: boolean;
 }) {
   const { colors } = useTheme();
+  // 큰 글자(접근성 크기)에서는 라벨 아래에 상태를 쌓고, 오른쪽 요소는 같은 줄 오른쪽에 둔다.
+  const stacked = useWindowDimensions().fontScale >= 1.3 || !!stackValue;
+  const labelStyle = destructive ? { color: colors.destructive } : null;
+  const trailing =
+    right ?? (onPress ? <Icon name="chevron-right" size={18} color={colors.fg3} /> : null);
   return (
     <Pressable
+      // 누를 수 없는 행의 오른쪽 컨트롤(스위치·버튼)은 행에 묶이지 않아야 VoiceOver와 UI 시험이 따로 잡는다.
+      accessible={!!onPress || !right}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={value ? `${label}, ${value}` : label}
       onPress={onPress}
       style={{
         minHeight: 52,
         paddingHorizontal: 16,
+        paddingVertical: 8,
+        gap: 8,
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: 1,
         borderBottomColor: colors.sep,
       }}
     >
-      <Text size={16} style={{ flex: 1 }}>
-        {label}
-      </Text>
-      {value ? (
-        <Text size={15} style={{ color: colors.fg2, marginRight: 6 }}>
-          {value}
-        </Text>
-      ) : null}
-      {right ?? (onPress ? <Text style={{ color: colors.fg3 }}>›</Text> : null)}
+      {value && !stacked ? (
+        <>
+          <Text variant="body" numberOfLines={1} style={[{ flexShrink: 1 }, labelStyle]}>
+            {label}
+          </Text>
+          <Text
+            variant="footnote"
+            numberOfLines={1}
+            style={{ flexShrink: 0, marginLeft: 'auto', color: colors.fg2 }}
+          >
+            {value}
+          </Text>
+        </>
+      ) : (
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="body" style={labelStyle}>
+            {label}
+          </Text>
+          {value ? (
+            <Text variant="subhead" style={{ color: colors.fg2 }}>
+              {value}
+            </Text>
+          ) : null}
+        </View>
+      )}
+      {trailing ? <View style={{ flexShrink: 0 }}>{trailing}</View> : null}
     </Pressable>
   );
 }
@@ -175,7 +223,7 @@ export function BottomSheet({
               marginBottom: 12,
             }}
           />
-          <Text size={20} style={{ fontWeight: '700', marginBottom: 12 }}>
+          <Text variant="title2" style={{ fontWeight: '700', marginBottom: 12 }}>
             {title}
           </Text>
           {children}
@@ -184,7 +232,8 @@ export function BottomSheet({
             accessibilityLabel={actionLabel}
             onPress={onAction}
             style={{
-              height: 52,
+              minHeight: 52,
+              paddingVertical: 8,
               borderRadius: 26,
               marginTop: 16,
               alignItems: 'center',
@@ -192,7 +241,7 @@ export function BottomSheet({
               backgroundColor: colors.accent,
             }}
           >
-            <Text size={17} style={{ color: colors.accentFg, fontWeight: '700' }}>
+            <Text variant="headline" style={{ color: colors.accentFg, fontWeight: '700' }}>
               {actionLabel}
             </Text>
           </Pressable>
@@ -222,14 +271,14 @@ export function ProgressBar({ step, total = 3 }: { step: number; total?: number 
           }}
         />
       </View>
-      <Text size={12} style={{ color: colors.fg2 }}>
+      <Text variant="footnote" tabular style={{ color: colors.fg2 }}>
         {step}/{total}
       </Text>
     </View>
   );
 }
 
-export function ConfidenceMeter({ score }: { score: number }) {
+export function ConfidenceMeter({ score, precise }: { score: number; precise?: boolean }) {
   const { colors } = useTheme();
   const n = filledCells(score);
   const word = levelWord(score);
@@ -246,12 +295,12 @@ export function ConfidenceMeter({ score }: { score: number }) {
             width: 18,
             height: 6,
             borderRadius: 3,
-            backgroundColor: i < n ? colors.accent : colors.fill,
+            backgroundColor: i < n ? (word === '낮음' ? colors.chkFg : colors.accent) : colors.fill,
           }}
         />
       ))}
-      <Text size={12} style={{ color: colors.fg2, marginLeft: 6 }}>
-        {Math.round(score * 100)} {word}
+      <Text variant="footnote" tabular style={{ color: colors.fg2, marginLeft: 6 }}>
+        {precise ? `확신도 ${word} · ${score.toFixed(2)}` : `${Math.round(score * 100)} ${word}`}
       </Text>
     </View>
   );
@@ -303,10 +352,10 @@ export function EmptyState({
       <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
         {icon}
       </View>
-      <Text size={20} style={{ fontWeight: '700' }}>
+      <Text variant="title2" style={{ fontWeight: '700' }}>
         {title}
       </Text>
-      <Text size={15} style={{ color: colors.fg2, textAlign: 'center' }}>
+      <Text variant="subhead" style={{ color: colors.fg2, textAlign: 'center' }}>
         {description}
       </Text>
       {actionLabel && onAction ? (
@@ -315,7 +364,8 @@ export function EmptyState({
           accessibilityLabel={actionLabel}
           onPress={onAction}
           style={{
-            height: 44,
+            minHeight: 44,
+            paddingVertical: 8,
             paddingHorizontal: 20,
             borderRadius: 22,
             alignItems: 'center',
@@ -324,7 +374,7 @@ export function EmptyState({
             marginTop: 8,
           }}
         >
-          <Text size={16} style={{ color: colors.accentFg, fontWeight: '700' }}>
+          <Text variant="bodyStrong" style={{ color: colors.accentFg, fontWeight: '700' }}>
             {actionLabel}
           </Text>
         </Pressable>

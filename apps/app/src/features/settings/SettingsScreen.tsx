@@ -3,26 +3,28 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Button, Card, SectionLabel, TOUCH_MIN } from '../../components/display';
 import { GroupRow, Segment, Switch } from '../../components/input';
-import { useData } from '../../data';
+import { useData, useSyncTime } from '../../data';
 import type { Profile } from '../../data';
 import { useAuth } from '../auth/AuthContext';
+import { useConsent } from '../onboarding/ConsentContext';
 import { useOnboarding } from '../onboarding/OnboardingContext';
 import { usePlan } from '../plan/PlanContext';
 import { Text, useTheme } from '../../theme';
 import {
   INTERESTS,
+  profileView,
   QUIET_HOURS,
-  SOURCES,
   THEME_LABELS,
-  sourceStatus,
+  lmsSyncRow,
   subscriptionLine,
   themeAt,
   themeIndex,
-  type SourceId,
 } from './sections/model';
 import { CancelPlusSheet } from './sheets/CancelPlusSheet';
 import { EraseDataSheet } from './sheets/EraseDataSheet';
-import { BackButton } from '../../components/BackButton';
+import { Screen } from '../../components/Screen';
+import { ScreenHeader } from '../../components/ScreenHeader';
+import { Icon } from '../../components/icons';
 
 function Section({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   const { colors } = useTheme();
@@ -30,10 +32,11 @@ function Section({ label, note, children }: { label: string; note?: string; chil
     <View>
       <SectionLabel>{label}</SectionLabel>
       <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
-        {children}
+        {/* 행마다 아래 구분선을 그리므로 마지막 선은 카드 밖으로 밀어 잘라 낸다 */}
+        <View style={{ marginBottom: -1 }}>{children}</View>
       </Card>
       {note ? (
-        <Text size={13} style={{ color: colors.fg2, marginTop: 8, paddingHorizontal: 4 }}>
+        <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8, paddingHorizontal: 4 }}>
           {note}
         </Text>
       ) : null}
@@ -44,19 +47,23 @@ function Section({ label, note, children }: { label: string; note?: string; chil
 export function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
   const data = useData();
+  const syncedAt = useSyncTime();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [connected, setConnected] = useState<Record<SourceId, boolean>>({
-    calendar: true,
-    dept: true,
-    academic: true,
-  });
   const [interests, setInterests] = useState([false, false, false, false]);
-  const [talk, setTalk] = useState(true);
   const { plan, cancelled, cancel, resume, reset } = usePlan();
+  const [talk, setTalk] = useState(plan === 'plus');
   const { reset: resetOnboarding } = useOnboarding();
   const [sheet, setSheet] = useState<'cancel' | 'erase' | null>(null);
   const auth = useAuth();
+  const { consent, save: saveConsent } = useConsent();
+  const [consentError, setConsentError] = useState(false);
+  // 켜기는 문구를 보여야 하므로 동의 화면으로 간다. 끄기는 바로 철회한다(서버도 새 작업을 거부).
+  const toggleConsent = (on: boolean) => {
+    setConsentError(false);
+    if (on) router.push('/consent');
+    else saveConsent(false).catch(() => setConsentError(true));
+  };
 
   useEffect(() => {
     let alive = true;
@@ -65,6 +72,9 @@ export function SettingsScreen() {
       alive = false;
     };
   }, [data]);
+
+  const view = profileView(profile);
+  const lms = lmsSyncRow(syncedAt);
 
   const cancelPlus = () => {
     cancel();
@@ -79,11 +89,11 @@ export function SettingsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 24 }}>
+    <Screen tone="grouped">
+      <ScreenHeader />
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 6, gap: 24 }}>
         <View style={{ gap: 4 }}>
-          <BackButton />
-          <Text size={28} style={{ fontWeight: '700' }} accessibilityRole="header">
+          <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
             설정
           </Text>
         </View>
@@ -99,43 +109,22 @@ export function SettingsScreen() {
               backgroundColor: colors.accent,
             }}
           >
-            <Text size={18} style={{ color: colors.accentFg, fontWeight: '700' }}>
-              {profile?.name.slice(0, 1) ?? ''}
+            <Text variant="headline" style={{ color: colors.accentFg, fontWeight: '700' }}>
+              {view.initial}
             </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text size={17} style={{ fontWeight: '600' }}>
-              {profile?.name ?? ''}
+            <Text variant="headline" style={{ fontWeight: '600' }}>
+              {view.name}
             </Text>
-            <Text size={14} style={{ color: colors.fg2 }}>
-              {profile ? `${profile.department} · ${profile.grade}학년` : ''}
+            <Text variant="subhead" style={{ color: colors.fg2 }}>
+              {view.line}
             </Text>
           </View>
-          <Button
-            variant="ghost"
-            title="변경"
-            onPress={() => router.push('/onboarding/department?from=settings')}
-          />
         </Card>
 
-        <Section
-          label="연결된 데이터"
-          note="읽기만 해요. 해제하면 그 출처의 마감은 더 이상 알려드리지 않아요."
-        >
-          {SOURCES.map((s) => (
-            <GroupRow
-              key={s.id}
-              label={s.name}
-              value={sourceStatus(s, connected[s.id])}
-              right={
-                <Button
-                  variant="ghost"
-                  title={connected[s.id] ? '해제' : '다시 연결'}
-                  onPress={() => setConnected((c) => ({ ...c, [s.id]: !c[s.id] }))}
-                />
-              }
-            />
-          ))}
+        <Section label="연결된 데이터" note="읽기만 해요.">
+          <GroupRow label={lms.name} value={lms.value} stackValue right={<View />} />
         </Section>
 
         <Section
@@ -161,7 +150,7 @@ export function SettingsScreen() {
           <GroupRow
             label="하루 전 알림 시각"
             value="18:00"
-            right={<Text style={{ color: colors.fg3 }}>›</Text>}
+            right={<Icon name="chevron-right" size={18} color={colors.fg3} />}
           />
           <GroupRow label="변경 알림" value="확인 즉시 · 8–21시" right={<View />} />
           <GroupRow label="조용한 시간" value={QUIET_HOURS} right={<View />} />
@@ -194,6 +183,23 @@ export function SettingsScreen() {
           <GroupRow label="오늘 사용량" value="0회" right={<View />} />
         </Section>
 
+        <Section
+          label="AI 데이터 공유"
+          note={
+            consentError
+              ? '철회를 저장하지 못했어요. 다시 시도해 주세요.'
+              : '켜 두면 대화와 작업 지시를 Anthropic(Claude)이, 웹 페이지 조작을 내 클라우드 브라우저(Kernel, 미국)가 처리해요. 끄면 새 작업을 보내지 않아요.'
+          }
+        >
+          <GroupRow
+            label="AI 데이터 공유"
+            value={consent ? `동의함 · ${consent.version}` : '꺼짐'}
+            right={
+              <Switch label="AI 데이터 공유" value={consent !== null} onChange={toggleConsent} />
+            }
+          />
+        </Section>
+
         <Section label="계정 금고">
           <GroupRow label="금고" onPress={() => router.push('/vault')} />
         </Section>
@@ -211,7 +217,7 @@ export function SettingsScreen() {
             ) : cancelled ? (
               <Button title="다시 구독하기" onPress={resume} />
             ) : (
-              <Button variant="secondary" title="구독 해지" onPress={() => setSheet('cancel')} />
+              <Button variant="destructive" title="구독 해지" onPress={() => setSheet('cancel')} />
             )}
           </View>
         </Section>
@@ -221,12 +227,16 @@ export function SettingsScreen() {
             label="계정"
             note="이 기기에서만 로그아웃해요. 다시 들어오려면 Apple로 로그인해요."
           >
-            <GroupRow label="로그아웃" onPress={() => void auth.signOut()} />
+            <GroupRow label="로그아웃" destructive onPress={() => void auth.signOut()} />
           </Section>
         ) : null}
 
         <Card>
-          <Button variant="ghost" title="내 데이터 모두 삭제" onPress={() => setSheet('erase')} />
+          <Button
+            variant="destructive"
+            title="내 데이터 모두 삭제"
+            onPress={() => setSheet('erase')}
+          />
         </Card>
 
         <Pressable
@@ -234,7 +244,7 @@ export function SettingsScreen() {
           onPress={() => Linking.openURL('mailto:<가림:이메일>')}
           style={{ minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text size={13} style={{ color: colors.fg3 }}>
+          <Text variant="subhead" style={{ color: colors.fg3 }}>
             Labre 0.1 · 문의하기
           </Text>
         </Pressable>
@@ -250,6 +260,6 @@ export function SettingsScreen() {
         onConfirm={erase}
         onClose={() => setSheet(null)}
       />
-    </View>
+    </Screen>
   );
 }

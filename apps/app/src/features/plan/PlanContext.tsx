@@ -15,8 +15,15 @@ interface PlanValue {
 
 const PlanContext = createContext<PlanValue | null>(null);
 
-export function PlanProvider({ children }: { children: ReactNode }) {
-  const [plan, setPlan] = useState<Plan>('plus');
+/** initial 기본은 free. 실학생이 구독 중으로 보이면 안 된다. */
+export function PlanProvider({
+  initial = 'free',
+  children,
+}: {
+  initial?: Plan;
+  children: ReactNode;
+}) {
+  const [plan, setPlan] = useState<Plan>(initial);
   const [cancelled, setCancelled] = useState(false);
   const value = useMemo<PlanValue>(
     () => ({

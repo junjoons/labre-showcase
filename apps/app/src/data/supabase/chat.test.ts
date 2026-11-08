@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { subscribeTables, type SocketLike } from './realtime';
+import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
 import { SecretBlockedError, SupabaseProvider } from './SupabaseProvider';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -63,7 +64,7 @@ describe('sendMessage', () => {
       'pw: abc123 로 로그인해 줘',
       [{ name: '신청서.pdf', bytes: new Uint8Array([1]) }],
     ],
-    ['파일 이름', '이거 제출해 줘', [{ name: 'password.pdf', bytes: new Uint8Array([1]) }]],
+    ['파일 이름', '이거 제출해 줘', [{ name: '비번 Qwer!234.txt', bytes: new Uint8Array([1]) }]],
   ])('비밀번호처럼 보이면(%s) 아무것도 쓰지 않고 막는다', async (_n, text, files) => {
     const { p, calls } = make();
     await expect(p.sendMessage(text, files)).rejects.toBeInstanceOf(SecretBlockedError);
@@ -92,12 +93,14 @@ describe('submitOtp', () => {
 });
 
 describe('loadChat / watchChat', () => {
-  it('네 표를 읽어 오래된 순으로 돌려준다', async () => {
+  it('다섯 표를 읽어 오래된 순으로 돌려준다', async () => {
     const { p, calls } = make((url) =>
       url.includes('/messages?') ? [{ id: 'm2' }, { id: 'm1' }] : [],
     );
     const s = await p.loadChat();
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
+    expect(calls.some((c) => c.url.includes('/conversation_state?'))).toBe(true);
+    expect(s.typingUntil).toBeNull();
     expect(s.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
   });
   it('네 표를 한 채널로 구독하고 변경을 전달하며 끊기면 알린다', async () => {
@@ -145,5 +148,35 @@ describe('loadChat / watchChat', () => {
     sock.onclose!();
     expect(onClose).toHaveBeenCalledOnce();
     off();
+  });
+});
+
+// 워커와 같은 감지기를 앱이 상대 경로로 쓴다(D-36). 값은 지어낸 것이다
+describe('looksLikeSecret (앱 전송 전 검사)', () => {
+  it.each([
+    '비밀번호는 abcd1234!',
+    'pw: hunter2',
+    'PW=Qwer!234',
+    '내 비번 qwer1234야',
+    'password Abc!2345',
+    '아이디 2021012345 비번 Zx!90abc',
+    '비밀번호는\nabcd1234!',
+    'id/pw a / b',
+  ])('값이 붙으면 막는다: %j', (text) => {
+    expect(looksLikeSecret(text)).toBe(true);
+  });
+  it.each([
+    '과목D 출결 알려줘. 결석이 있는지',
+    '비밀번호 바꾸는 법 알려줘',
+    '로그인이 필요하면 비밀번호를 묻지 말고 보안 로그인 카드를 안내',
+    'PW 변경 공지 찾아줘',
+    '<가림:uuid-1>',
+    'MAT1001',
+    'GEN2052-12',
+    '2021012345',
+    'https://learning.hanyang.ac.kr/courses/12345/assignments',
+    'password.pdf',
+  ])('값이 없으면 통과한다: %j', (text) => {
+    expect(looksLikeSecret(text)).toBe(false);
   });
 });

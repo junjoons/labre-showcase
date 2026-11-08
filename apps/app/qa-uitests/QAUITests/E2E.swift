@@ -36,6 +36,9 @@ class E2EBase: QABase {
         tap(box, "메시지 입력창")
         box.typeText(message)
         tap(button("보내기"), "보내기")
+        // D-11: 첫 작업 전 AI 데이터 공유 동의 화면이 뜨면 동의한다. 동의 뒤 미뤄 둔 말이 이어서 간다.
+        let agree = button("동의하고 계속")
+        if agree.waitForExistence(timeout: 4) { agree.tap() }
     }
 
     /// 승인 카드가 뜨는 대로 승인한다. 결과 카드가 먼저 오면 멈춘다. 승인한 횟수를 돌려준다.

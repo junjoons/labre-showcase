@@ -42,6 +42,26 @@ export type NightRules = Record<NotifyCategory, boolean>;
  */
 export const NIGHT_BLOCK: NightRules = { proactive: false, task_response: false, ad: false };
 
+/** 학생이 시작한 작업이 학생을 기다릴 때의 푸시 종류(task_response, D-19) */
+export type TaskPushType = 'handoff' | 'approval';
+
+/**
+ * task_response 푸시의 고정 문장(D-19, T-L9). 받는 값이 없어 주소, 호스트, 화면 문구, 멈춘 이유 원문이 들어갈
+ * 자리가 없다. 탭하면 앱이 data의 type과 작업 id로 연다
+ */
+export const TASK_PUSH: Record<TaskPushType, { title: string; body: string; action: string }> = {
+  handoff: {
+    title: '직접 해 주실 단계가 있습니다',
+    body: '앱에서 작업 화면을 열어 이어서 진행해 주세요.',
+    action: '',
+  },
+  approval: {
+    title: '승인이 필요합니다',
+    body: '앱에서 승인 카드를 확인해 주세요.',
+    action: '',
+  },
+};
+
 /** 이 분류가 그 시각에 막히는지 */
 export function isBlockedAt(
   category: NotifyCategory,

@@ -1,3 +1,5 @@
+import { liveHref } from '../live/liveAccess';
+
 // 알림 payload -> 앱 경로. 홈을 거치지 않고 바로 연다(SCREENS §1).
 export type PushPayload = { type?: unknown; id?: unknown; url?: unknown };
 
@@ -18,6 +20,10 @@ export function pushTarget(data: PushPayload | null | undefined): PushTarget | n
       return { kind: 'route', href: '/' };
     case 'week': // 위젯 -> S-06
       return { kind: 'route', href: '/week' };
+    case 'handoff': // 넘겨받기 -> 라이브 뷰
+      return { kind: 'route', href: liveHref(id) };
+    case 'approval': // 승인 -> 홈에서 그 작업의 승인 카드
+      return { kind: 'route', href: id ? `/?task=${id}` : '/' };
     case 'link': {
       const url = typeof data.url === 'string' ? data.url : '';
       return /^https?:\/\//i.test(url) ? { kind: 'external', url } : null;

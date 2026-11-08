@@ -1,6 +1,7 @@
 import { weekStart } from '../../../../../packages/shared/src/date/seoul';
 import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
 import type {
+  AiConsent,
   DataProvider,
   DeadlineItem,
   DeadlineSource,
@@ -10,6 +11,7 @@ import type {
   ReportReason,
   WeekView,
 } from '../types';
+import { latestIso } from '../syncLabel';
 import type { ChatFile, ChatSnapshot, ChatTable } from './chatTypes';
 import {
   subscribeTables,
@@ -93,6 +95,10 @@ export function toDeadline(r: ItemRow): DeadlineItem {
     source: SOURCES[r.kind ?? ''] ?? '학과',
     tag,
     todo: r.notice_items?.todo ?? r.title,
+    // 워커는 영상(출결 항목)에만 출결 사유를 적는다. 과제·토론은 사유가 null이다.
+    ...(r.reason === '출결 반영' || r.reason === '출결 대상 아님'
+      ? { itemKind: 'video' as const }
+      : {}),
     why: r.reason ?? '',
     originalUrl: notice?.raw_documents?.url ?? '',
     confidence,
@@ -144,7 +150,7 @@ export class SupabaseProvider implements DataProvider {
     const rows = (await this.call('profiles?select=department,grade&limit=1')) as
       { department: string | null; grade: number | null }[] | null;
     // profiles에는 이름 열이 없다.
-    return { name: '', department: rows?.[0]?.department ?? '', grade: rows?.[0]?.grade ?? 1 };
+    return { name: '', department: rows?.[0]?.department ?? null, grade: rows?.[0]?.grade ?? null };
   }
 
   async getWeek(start: string = weekStart(new Date())): Promise<WeekView> {
@@ -275,23 +281,27 @@ export class SupabaseProvider implements DataProvider {
 
   /** 대화 화면의 첫 상태. 재연결 때도 이걸로 놓친 행을 다시 읽는다. */
   async loadChat(): Promise<ChatSnapshot> {
-    const [messages, tasks, approvals, steps] = await Promise.all([
+    const [messages, tasks, approvals, steps, state] = await Promise.all([
       this.call(
-        'messages?select=id,direction,body,card,card_ref,created_at&order=created_at.desc&limit=50',
+        'messages?select=id,direction,body,card,card_ref,created_at,read_at&order=created_at.desc&limit=50',
       ),
-      this.call('tasks?select=id,goal,status,created_at&order=created_at.desc&limit=20'),
+      this.call(
+        'tasks?select=id,goal,status,created_at,finished_at&order=created_at.desc&limit=20',
+      ),
       this.call('approvals?select=id,task_id,tier,action,summary,status&status=eq.pending'),
       this.call('task_steps?select=id,task_id,action,target,result&order=id.desc&limit=200'),
+      this.call('conversation_state?select=typing_until&limit=1'),
     ]);
     return {
       messages: (messages as ChatSnapshot['messages']).reverse(),
       tasks: (tasks as ChatSnapshot['tasks']).reverse(),
       approvals: approvals as ChatSnapshot['approvals'],
       steps: (steps as ChatSnapshot['steps']).reverse(),
+      typingUntil: (state as { typing_until: string | null }[] | null)?.[0]?.typing_until ?? null,
     };
   }
 
-  /** messages/tasks/approvals/task_steps 변경을 받는다. 돌려주는 함수가 구독 해제다. */
+  /** messages/tasks/approvals/task_steps/conversation_state 변경을 받는다. 돌려주는 함수가 구독 해제다. */
   watchChat(
     onChange: (c: TableChange & { table: ChatTable }) => void,
     onOpen?: () => void,
@@ -306,7 +316,7 @@ export class SupabaseProvider implements DataProvider {
         onOpen,
         onClose,
       },
-      ['messages', 'tasks', 'approvals', 'task_steps'],
+      ['messages', 'tasks', 'approvals', 'task_steps', 'conversation_state'],
       (c) => onChange(c as TableChange & { table: ChatTable }),
     );
   }
@@ -379,6 +389,37 @@ export class SupabaseProvider implements DataProvider {
 
   private async rpc(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
     return this.call(`rpc/${name}`, { method: 'POST', body: args });
+  }
+
+  /**
+   * 마지막 동기화 시각. user_items의 최신 생성 시각과 sources.last_fetched_at 중 늦은 쪽.
+   * 둘 다 읽는 행이 없으면 null.
+   */
+  async getLastSync(): Promise<string | null> {
+    const [items, sources] = await Promise.all([
+      this.call('user_items?select=created_at&order=created_at.desc&limit=1'),
+      this.call(
+        'sources?select=last_fetched_at&last_fetched_at=not.is.null&order=last_fetched_at.desc&limit=1',
+      ),
+    ]);
+    return latestIso([
+      (items as { created_at: string }[] | null)?.[0]?.created_at,
+      (sources as { last_fetched_at: string }[] | null)?.[0]?.last_fetched_at,
+    ]);
+  }
+
+  /** 철회한 행(revoked_at 있음)은 동의 없음으로 본다. */
+  async getAiConsent(): Promise<AiConsent | null> {
+    const rows = (await this.call('ai_consents?select=version,consented_at,revoked_at&limit=1')) as
+      { version: string; consented_at: string; revoked_at: string | null }[] | null;
+    const r = rows?.[0];
+    return r && !r.revoked_at ? { version: r.version, consentedAt: r.consented_at } : null;
+  }
+
+  /** 시각은 서버가 정한다(012 set_ai_consent). 동의 없는 작업·메시지는 서버 RLS도 거부한다. */
+  async setAiConsent(version: string | null): Promise<AiConsent | null> {
+    await this.rpc('set_ai_consent', { p_version: version });
+    return this.getAiConsent();
   }
 
   /** 위임 끊기(M4-14). itemId를 생략하면 모든 항목이다. */

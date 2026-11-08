@@ -1,8 +1,12 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 20개
+// 남긴 것: 시험 이름 31개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: opens credential_fill only when the task token key exists
+//   it: wires the service role affiliation prefs (D-20) into the runner
+//   it: intake marks the picked message read and toggles typing around the reply (D-33)
+//   it: refuses a duplicate task_create through the assembled intake using DB course names (D-39)
+//   it: answers attendance from lms_attendance through the assembled intake without a deadline table (D-41)
 //   it: wires the handoff live view rows into the runner (D-07)
 //   it: startWorker clears leftover live view rows before the runner picks tasks
 //   it: startWorker still starts the runner when clearing fails, and not after stop
@@ -12,11 +16,18 @@
 // describe: push port (D-08)
 //   it: uses the fake without APNS_* and APNs with them
 //   it: hands the same port to the D-1 card path of auto sync
+//   it: hands the same port to the runner for handoff and approval pushes (D-19)
 // describe: self auto sync
 //   it: is wired only when LABRE_SELF_USER_ID is set
+//   it: wires the unattended relogin (D-30) only when the runner has credential_fill
+//   it: shares one per-student queue between the runner and the sync slot (rule 8)
 //   it: startWorker runs the first sync tick at start
 // describe: runner openBrowser and the live session hook (D-13)
 //   it: hands the CDP address only to the live hook, never in the runner result
 //   it: still opens and closes the session without the hook (production)
 //   it: hands the landing hook (D-18) to the runner only when live passes it
+//   it: without the landing hook a handed-off hy.login task after left_login writes nothing (D-19)
 //   it: closes the session and rethrows when the live hook throws
+// describe: cost guard wiring (D-31)
+//   it: blocks Kernel session creation over the cap before the sessions request
+//   it: blocks agent turns over the Anthropic cap

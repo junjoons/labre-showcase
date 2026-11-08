@@ -39,12 +39,13 @@ class QABase: XCTestCase {
         }
     }
 
-    func launch(_ route: String?, onboarded: Bool = true) {
+    func launch(_ route: String?, onboarded: Bool = true, extra: [String] = []) {
         app = XCUIApplication(bundleIdentifier: kAppID)
         if app.state != .notRunning { app.terminate() }
         var args: [String] = []
         if let r = route { args += ["-qaRoute", r] }
         if onboarded { args += ["-qaOnboarded", "1"] }
+        args += extra
         app.launchArguments = args
         app.launch()
     }

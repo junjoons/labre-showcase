@@ -1,7 +1,7 @@
 import { Pressable, ScrollView } from 'react-native';
 import { Text, useTheme } from '../../theme';
 
-export const QUICK_CHIPS = ['이번 주 남은 마감', '다음 주 미리 보기', 'MT 신청은요?'] as const;
+export const QUICK_CHIPS = ['이번 주 남은 마감', '출결 알려줘', '다음 주 미리 보기'] as const;
 
 export function QuickChips({ onPick }: { onPick: (text: string) => void }) {
   const { colors } = useTheme();
@@ -19,14 +19,14 @@ export function QuickChips({ onPick }: { onPick: (text: string) => void }) {
           accessibilityLabel={c}
           onPress={() => onPick(c)}
           style={{
-            minHeight: 36,
+            minHeight: 44,
             justifyContent: 'center',
-            borderRadius: 18,
+            borderRadius: 22,
             paddingHorizontal: 14,
             backgroundColor: colors.accentSoft,
           }}
         >
-          <Text size={14} style={{ color: colors.accentText, fontWeight: '600' }}>
+          <Text variant="subhead" style={{ color: colors.accentText, fontWeight: '600' }}>
             {c}
           </Text>
         </Pressable>

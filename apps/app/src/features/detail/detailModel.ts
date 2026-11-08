@@ -30,9 +30,21 @@ export function reasonOptions(check: boolean): { reason: ReportReason; label: st
 export const isCheck = (item: DeadlineItem) => item.tag === '확인 필요';
 
 export function ctaLabel(item: DeadlineItem): string {
-  return item.source === 'LMS' ? 'LMS에서 영상 보기' : '학과 공지에서 확인하기';
+  if (item.source !== 'LMS') return '학과 공지에서 확인하기';
+  return item.itemKind === 'video' ? 'LMS에서 영상 보기' : 'LMS에서 열기';
 }
 
 export function linkLabel(item: DeadlineItem): string {
   return item.source === 'LMS' ? 'LMS에서 원문 보기 ›' : '학과 공지 원문 보기 ›';
+}
+
+const ATTENDANCE_REASONS = ['출결 반영', '출결 대상 아님'];
+
+/** '왜 나한테 왔나요' 값. 출결 표시는 사유가 아니라서 LMS는 과목명 템플릿으로 만들고, 없으면 null(행 숨김). */
+export function whyLabel(item: DeadlineItem): string | null {
+  const why = item.why.trim();
+  if (why && !ATTENDANCE_REASONS.includes(why)) return why;
+  return item.source === 'LMS' && item.course
+    ? `${item.course} 수강 중 · HY-ON 수강 목록 기준`
+    : null;
 }

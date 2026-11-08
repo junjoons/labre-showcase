@@ -4,6 +4,7 @@ import {
   NIGHT_BLOCK,
   nextAllowedTime,
   planNotifications,
+  TASK_PUSH,
   WEEKLY_PUSH_BUDGET,
   type NightRules,
   type NotifyCandidate,
@@ -76,6 +77,17 @@ describe('야간 규칙 (Q-25)', () => {
       PROACTIVE_ON,
     );
     expect(r.push[0]?.sendAt).toEqual(kst('2026-03-05T08:00:00'));
+  });
+});
+
+describe('작업 응답 푸시 문장 (D-19)', () => {
+  it('넘겨받기·승인 두 종류뿐이고 고정 문장이라 주소·호스트·자리표시·숫자가 없다', () => {
+    expect(Object.keys(TASK_PUSH).sort()).toEqual(['approval', 'handoff']);
+    for (const push of Object.values(TASK_PUSH)) {
+      const text = [push.title, push.body, push.action].join('\n');
+      expect(push.title.length).toBeGreaterThan(0);
+      expect(text).not.toMatch(/https?:|www\.|\.(ac\.kr|com|kr)\b|[{}$<>]|\d/);
+    }
   });
 });
 

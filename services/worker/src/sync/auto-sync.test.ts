@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 13개
+// 남긴 것: 시험 이름 24개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -13,3 +13,14 @@
 //   it: sends the template through the same PushPort once, with the card ref as data
 //   it: goes through notify-policy: sent at night by the current setting, held when proactive is blocked
 //   it: a failing push does not break the tick
+// describe: scheduled relogin (D-30)
+//   it: alive session: syncs without logging in
+//   it: expired session: logs in once with the auto item, then syncs
+//   it: locked item: skips without logging in and notifies once per lock across slots
+//   it: no auto item: skips silently (no card, no push, no login)
+//   it: bad password: locked, no retry in the slot or the next, one notification
+//   it: left login without LMS: locked like a bad password, one notification
+//   it: caps login attempts at one per slot, across items and after a failed sync
+//   it: runs the whole slot inside the per-student exclusive section (rule 8)
+//   it: a throwing login or vault read neither throws nor retries in the slot
+//   it: lock notification goes through notify-policy (proactive) and survives a failing push

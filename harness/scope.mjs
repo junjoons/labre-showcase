@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 // 레인이 소유한 패키지. 레인 안은 순차 실행이라 슬라이스끼리 겹치지 않고, 다른 레인은 여기 없으니 동시 수정분이 섞이지 않는다.
 export const LANE_DIRS = { app: ['apps/app'], web: ['apps/web'], core: ['packages'], server: ['services', 'supabase', 'evals'] };
 
-// 넓어진 범위가 보안 리뷰를 우회하지 못하게 한다. risk:normal은 카드 paths에 없으면 여기를 못 고친다.
+// 넓어진 범위가 보안 리뷰를 우회하지 못하게 한다. risk:normal은 여기를 못 고치고 new-card도 이 안을 겨냥한 normal 카드를 거부한다(R-011).
 export const SECURITY = [
   'packages/vault-client/',
   'packages/shared/src/policy',
@@ -16,6 +16,11 @@ export const SECURITY = [
   'services/worker/src/agent/',
   'services/worker/src/vault/',
   'services/worker/src/browser/',
+  // R-009·R-010: 비밀이 DB·LLM에 남지 않게 하는 입구와 외부 글의 데이터 경계(D-48, D-56 severe)
+  'services/worker/src/intake/',
+  'services/worker/src/interaction/secret',
+  'services/worker/src/interaction/data-guard',
+  'services/worker/src/memory/secret-detector',
   'supabase/migrations/',
   'apps/app/src/features/vault/',
   'apps/app/modules/labre-keychain/',

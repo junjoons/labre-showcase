@@ -16,6 +16,16 @@ export function mark(id, phase, extra = {}, { root = ROOT, now = new Date() } = 
   } catch {}
 }
 
+/** risk high pass(review_required) 뒤에 review_end가 없는 슬라이스. 보안 수정 뒤의 두 번째 pass는 첫 표시 기준이라 다시 세지 않는다 */
+export function reviewDue(events) {
+  const due = [];
+  for (const id of new Set(events.filter((e) => e.phase === 'review_required').map((e) => e.id))) {
+    const first = events.find((e) => e.id === id && e.phase === 'review_required');
+    if (!events.some((e) => e.id === id && e.phase === 'review_end' && e.t >= first.t)) due.push(id);
+  }
+  return due;
+}
+
 const ms = (a, b) => (a && b ? Date.parse(b) - Date.parse(a) : null);
 const fmt = (x) => (x == null ? '-' : x < 60_000 ? `${Math.round(x / 1000)}s` : `${(x / 60_000).toFixed(1)}m`);
 

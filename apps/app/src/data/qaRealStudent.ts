@@ -14,7 +14,8 @@ const item = (
   title: string,
   ymd: string,
   time: string,
-  itemKind?: 'video',
+  itemKind?: DeadlineItem['itemKind'],
+  extra: Partial<DeadlineItem> = {},
 ): DeadlineItem => ({
   id,
   title,
@@ -27,16 +28,20 @@ const item = (
   why: 'HY-ON 수강 목록 기준',
   originalUrl: 'https://lms.example.com/item',
   confidence: 0.97,
+  ...extra,
 });
 
 export const REAL_STUDENT_DATA: MockData = {
   seed: [
     item('r-past', '자료구조 3주차 강의 영상', '2026-03-03', '23:59', 'video'),
     item('r-today-past', '선형대수 퀴즈 1', '2026-03-04', '10:00'),
-    item('r-today', '회로이론 토론 참여', '2026-03-04', '23:59'),
-    item('r-tmrw-a', '전자기학 과제 1', '2026-03-05', '10:00'),
-    item('r-tmrw-b', '일반물리 2주차 강의 영상', '2026-03-05', '23:59', 'video'),
-    item('r-fri', '자료구조 과제 2', '2026-03-06', '17:00'),
+    // D-74: 과제·토론·열리는 날이 미래인 과제(가짜 값)
+    item('r-today', '회로이론 토론 참여', '2026-03-04', '23:59', 'discussion'),
+    item('r-tmrw-a', '전자기학 과제 1', '2026-03-05', '10:00', 'assignment'),
+    item('r-tmrw-b', '일반물리 2주차 강의 영상', '2026-03-05', '23:59', 'video', { minutes: 52 }),
+    item('r-fri', '자료구조 과제 2', '2026-03-06', '17:00', 'assignment', {
+      opensAt: '2026-03-05T00:00:00+09:00',
+    }),
     item('r-next', '선형대수 퀴즈 2', '2026-03-10', '10:00'),
   ],
   // 서울 오늘 오전 10:30

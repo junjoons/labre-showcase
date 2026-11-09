@@ -71,6 +71,13 @@ interface ItemRow {
   due_at: string | null;
   reason: string | null;
   response: string | null;
+  status?: string | null;
+  // 020(D-73) 칸. 이전 서버 응답에는 없거나 null이다.
+  item_type?: string | null;
+  opens_at?: string | null;
+  submitted?: boolean | null;
+  lms_url?: string | null;
+  duration_sec?: number | null;
   notice_items: {
     todo: string;
     evidence: string | null;
@@ -83,7 +90,20 @@ interface ItemRow {
 }
 
 const ITEM_SELECT =
-  'id,title,course,kind,due_at,reason,response,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
+  'id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
+
+/** 워커가 제출한 과제·토론에 쓰는 status(D-73). 이번 주 목록에서 뺀다(결정 a) */
+const DONE_STATUS = '완료';
+
+/** LMS 항목 주소는 https만 연다. 그 밖(javascript: 등)이나 공백이 섞이면 버린다 */
+const safeHttps = (u: string | null | undefined): string =>
+  u && /^https:\/\/[^\s/]+(\/\S*)?$/.test(u) ? u : '';
+
+function lmsKind(r: ItemRow): DeadlineItem['itemKind'] {
+  if (r.item_type === 'assignment' || r.item_type === 'discussion') return r.item_type;
+  // 워커는 영상(출결 항목)에만 출결 사유를 적는다.
+  return r.reason === '출결 반영' || r.reason === '출결 대상 아님' ? 'video' : undefined;
+}
 
 export function toDeadline(r: ItemRow): DeadlineItem {
   const { ymd, time } = seoulParts(r.due_at ?? '1970-01-01T00:00:00Z');
@@ -91,6 +111,12 @@ export function toDeadline(r: ItemRow): DeadlineItem {
   const confidence = notice?.confidence == null ? 1 : Number(notice.confidence);
   const tag = notice?.previous_due_at ? '변경' : confidence < 0.6 ? '확인 필요' : '일반';
   const reported = REASONS.find((x) => x === r.response);
+  const itemKind = lmsKind(r);
+  const minutes =
+    itemKind === 'video' && r.duration_sec && r.duration_sec > 0
+      ? Math.round(r.duration_sec / 60)
+      : 0;
+  const opensAt = itemKind !== 'video' && itemKind && r.opens_at ? r.opens_at : null;
   return {
     id: r.id,
     title: r.title,
@@ -100,12 +126,11 @@ export function toDeadline(r: ItemRow): DeadlineItem {
     source: SOURCES[r.kind ?? ''] ?? '학과',
     tag,
     todo: r.notice_items?.todo ?? r.title,
-    // 워커는 영상(출결 항목)에만 출결 사유를 적는다. 과제·토론은 사유가 null이다.
-    ...(r.reason === '출결 반영' || r.reason === '출결 대상 아님'
-      ? { itemKind: 'video' as const }
-      : {}),
+    ...(itemKind ? { itemKind } : {}),
+    ...(opensAt ? { opensAt } : {}),
+    ...(minutes > 0 ? { minutes } : {}),
     why: r.reason ?? '',
-    originalUrl: notice?.raw_documents?.url ?? '',
+    originalUrl: notice?.raw_documents?.url ?? safeHttps(r.lms_url),
     confidence,
     ...(r.notice_items?.evidence ? { quote: r.notice_items.evidence } : {}),
     ...(notice?.previous_due_at ? { previous: seoulParts(notice.previous_due_at).ymd } : {}),
@@ -164,7 +189,10 @@ export class SupabaseProvider implements DataProvider {
     const rows = (await this.call(
       `user_items?select=${ITEM_SELECT}&due_at=gte.${from.toISOString()}&due_at=lt.${to.toISOString()}&order=due_at`,
     )) as ItemRow[];
-    const items = rows.map(toDeadline).filter((d) => !d.reported);
+    const items = rows
+      .filter((r) => r.status !== DONE_STATUS && r.submitted !== true)
+      .map(toDeadline)
+      .filter((d) => !d.reported);
     return {
       start,
       deadlines: items.filter((d) => d.tag !== '변경' && d.tag !== '확인 필요'),

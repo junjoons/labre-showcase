@@ -20,3 +20,7 @@ export const attendanceStateSchema = z.enum([
   'unknown',
 ]);
 export type AttendanceState = z.infer<typeof attendanceStateSchema>;
+
+/** user_items.item_type(020, D-73). LMS 과제·토론. null은 영상·모듈 등 기존 항목 */
+export const lmsItemTypeSchema = z.enum(['assignment', 'discussion']);
+export type LmsItemType = z.infer<typeof lmsItemTypeSchema>;

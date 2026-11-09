@@ -61,8 +61,18 @@ export function validateCard(card, backlog, { packages, checkDoc } = {}) {
     if (!packages?.has(name)) bad(`verify 패키지 없음: ${t}`);
   }
   if (card.risk === 'normal' && strings(card.paths)) {
-    const hit = card.paths.filter((p) => SECURITY.some((x) => p.startsWith(x) || x.startsWith(p.split('*')[0])));
-    if (hit.length) warnings.push(`보안 경계 paths(${hit.join(', ')})인데 risk normal이다. 보안 리뷰가 붙지 않는다. 의도가 아니면 risk high로 등록한다`);
+    // R-011: 보안 경계 안을 겨냥한 normal 카드는 리뷰 없이 경계를 고치게 된다(D-11 012 마이그레이션, D-55 agent/loop.ts)
+    const inside = card.paths.filter((p) => SECURITY.some((x) => p.startsWith(x)));
+    if (inside.length) bad(`보안 경계 paths(${inside.join(', ')})는 risk high로만 등록한다. 보안 리뷰가 붙어야 한다`);
+    const covers = card.paths.filter((p) => !inside.includes(p) && SECURITY.some((x) => x.startsWith(p.split('*')[0])));
+    if (covers.length) warnings.push(`paths(${covers.join(', ')})가 보안 경계를 덮는다. risk normal이라 그 안의 수정은 done이 거부한다`);
+  }
+  if (Object.hasOwn(LANE_DIRS, card.lane) && strings(card.acceptance) && strings(card.paths)) {
+    // R-008: 인수 기준이 다른 레인 패키지를 요구하면 빌더가 막히거나 기준을 바꾼다(D-11 packages/shared)
+    const own = [...LANE_DIRS[card.lane], ...card.paths.map((p) => p.split('*')[0])];
+    const named = new Set(card.acceptance.join(' ').match(/(?<![\w./-])(?:apps|packages|services)\/[\w-]+|(?<![\w./-])supabase\/[\w-]+/g) ?? []);
+    const foreign = [...named].filter((n) => !own.some((o) => n.startsWith(o) || o.startsWith(n + '/')));
+    if (foreign.length) warnings.push(`acceptance가 레인(${card.lane})과 paths 밖 ${foreign.join(', ')}를 말한다. paths에 넣거나 그 레인 슬라이스로 나눈다`);
   }
   return { errors, warnings };
 }

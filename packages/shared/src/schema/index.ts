@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { classificationSchema, sourceSchema } from './enums';
+import { classificationSchema, lmsItemTypeSchema, sourceSchema } from './enums';
 import { deadlineLineSchema, replyToneSchema } from './memory';
 
 export * from './enums';
@@ -34,8 +34,15 @@ export const userItemSchema = z.object({
   source: sourceSchema,
   source_url: z.string().url().nullable(),
   confidence: z.number().min(0).max(1),
-  status: z.enum(['확정', '확인 필요', '폐기']),
+  /** 완료: LMS 동기화가 제출한 과제·토론에 쓴다(D-73, routines CLOSED_ITEM_STATUS와 같은 값) */
+  status: z.enum(['확정', '확인 필요', '폐기', '완료']),
   created_at: ts,
+  /** LMS 과제·토론 칸(020, D-73). LMS 동기화 행에만 있다 */
+  item_type: lmsItemTypeSchema.nullable().optional(),
+  opens_at: ts.nullable().optional(),
+  submitted: z.boolean().optional(),
+  lms_url: z.string().url().startsWith('https://').nullable().optional(),
+  duration_sec: z.number().int().min(0).nullable().optional(),
 });
 export type UserItem = z.infer<typeof userItemSchema>;
 

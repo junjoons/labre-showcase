@@ -34,6 +34,7 @@
     "live:hy-relogin": "node scripts/live/run.mjs live:hy-relogin",
     "live:hy-autosync-once": "node scripts/live/run.mjs live:hy-autosync-once",
     "live:hy-attendance-probe": "node scripts/live/run.mjs live:hy-attendance-probe",
+    "live:hy-assignments-probe": "node scripts/live/run.mjs live:hy-assignments-probe",
     "live:extract": "node scripts/live/run.mjs live:extract",
     "live:chat-eval": "node scripts/live/run.mjs live:chat-eval",
     "live:e2e": "node scripts/live/run.mjs live:e2e",

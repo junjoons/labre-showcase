@@ -4,6 +4,96 @@ import { resolveDay } from '../date/relative';
 
 const NOW = new Date('2026-11-02T03:00:00Z'); // 11/2(월) 12:00 서울
 
+describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
+  const URL_A = 'https://learning.hanyang.ac.kr/courses/90101/assignments/5001';
+  const typed = (over: Record<string, unknown>) => ({
+    title: '[가상] 에세이',
+    due_at: '2026-11-05T14:59:00Z',
+    course: '202600XX00001_[가상]과목A',
+    type: 'assignment' as const,
+    ...over,
+  });
+
+  it('과제는 영상과 같은 묶음에 같은 꼴이고, 주소가 있으면 줄 끝에 붙는다', () => {
+    const text = deadlinesText({
+      label: '이번 주',
+      items: [
+        typed({ url: URL_A }),
+        {
+          title: '[가상] 9주차 강의',
+          due_at: '2026-11-04T14:59:00Z',
+          course: '202600XX00001_[가상]과목A',
+          minutes: 30,
+        },
+      ],
+      now: NOW,
+    });
+    expect(text).toBe(
+      [
+        '이번 주 마감 2건이에요.',
+        '',
+        '[[가상]과목A]',
+        '[가상] 9주차 강의 · 11/4(수) 23:59 · 영상 30분',
+        `[가상] 에세이 · 11/5(목) 23:59 · ${URL_A}`,
+      ].join('\n'),
+    );
+  });
+
+  it('토론은 "토론:"을 붙이고 제목은 그대로, 영상 길이는 영상만 보인다', () => {
+    const text = deadlinesText({
+      label: '이번 주',
+      items: [typed({ type: 'discussion', title: '[가상] 3주차 토론', minutes: 12 })],
+      now: NOW,
+    });
+    expect(text.split('\n').at(-1)).toBe('토론: [가상] 3주차 토론 · 11/5(목) 23:59');
+  });
+
+  it('열리는 날이 미래면 "M/D(요일) 시작 ~ M/D(요일) HH:MM 마감", 지났으면 마감만', () => {
+    const future = deadlinesText({
+      label: '다음 달',
+      items: [typed({ opens_at: '2026-11-15T15:00:00Z', due_at: '2026-12-17T14:59:00Z' })],
+      now: NOW,
+    });
+    expect(future.split('\n').at(-1)).toBe('[가상] 에세이 · 11/16(월) 시작 ~ 12/17(목) 23:59 마감');
+    const past = deadlinesText({
+      label: '이번 주',
+      items: [typed({ opens_at: '2026-11-01T15:00:00Z' })],
+      now: NOW,
+    });
+    expect(past.split('\n').at(-1)).toBe('[가상] 에세이 · 11/5(목) 23:59');
+  });
+
+  it('지난 마감 묶음은 물을 때만(overdue) 따로 보인다', () => {
+    const base = { label: '이번 주', items: [typed({})], now: NOW };
+    expect(deadlinesText(base)).not.toContain('지난 마감');
+    const late = typed({ title: '[가상] 과제2', due_at: '2026-10-30T14:59:00Z' });
+    const text = deadlinesText({ ...base, overdue: [late] });
+    expect(text).toBe(
+      [
+        '이번 주 마감 1건이에요.',
+        '',
+        '[[가상]과목A]',
+        '[가상] 에세이 · 11/5(목) 23:59',
+        '',
+        '지난 마감 1건이에요.',
+        '',
+        '[[가상]과목A]',
+        '[가상] 과제2 · 10/30(금) 23:59 · 지났어요',
+      ].join('\n'),
+    );
+    expect(deadlinesText({ ...base, overdue: [] })).toContain('지난 마감은 없어요.');
+  });
+
+  it('학생 형식의 {type}은 과제·토론·영상이고 {type}이 없으면 토론 제목에 "토론:"을 붙인다', () => {
+    const items = [typed({ type: 'discussion', title: 'T' }), typed({ title: 'A' })];
+    const withType = deadlinesText({ label: '이번 주', items, now: NOW, line: '{type} {title}' });
+    expect(withType).toContain('과제 A');
+    expect(withType).toContain('토론 T');
+    const plain = deadlinesText({ label: '이번 주', items, now: NOW, line: '{title} · {due}' });
+    expect(plain).toContain('토론: T · 11/5(목) 23:59');
+  });
+});
+
 describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
   const row = (title: string, due_at: string, course?: string, minutes?: number) => ({
     title,

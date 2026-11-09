@@ -28,8 +28,12 @@ export interface DeadlineItem {
   source: DeadlineSource;
   tag: DeadlineTag;
   todo: string;
-  /** LMS 항목 유형. 영상(출결 항목)이면 'video', 그 밖(과제·토론·퀴즈 등)은 비운다 */
-  itemKind?: 'video';
+  /** LMS 항목 유형. 영상(출결 항목)은 'video', 과제·토론은 user_items.item_type(D-73), 그 밖은 비운다 */
+  itemKind?: 'video' | 'assignment' | 'discussion';
+  /** 과제·토론이 열리는 날(ISO, user_items.opens_at). 미래일 때만 "시작 ~ 마감"으로 보인다 */
+  opensAt?: string;
+  /** 영상 길이(분, user_items.duration_sec). 영상 행만 */
+  minutes?: number;
   why: string;
   originalUrl: string;
   confidence: number;

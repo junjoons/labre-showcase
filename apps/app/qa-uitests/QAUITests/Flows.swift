@@ -331,6 +331,15 @@ final class F1b_RealStudent: QABase {
         gone(any("월요일 브리핑"), "수요일에 월요일 라벨 없음")
     }
 
+    // D-74: 토론 표지, 열리는 날이 미래인 과제의 "시작 ~ 마감", 영상 길이(가짜 값)
+    func testWeekLmsItems() {
+        launch("/week", extra: real)
+        see(any("토론"), "토론 표지")
+        reveal(any("3/5(목) 시작 ~ 3/6(금) 17:00 마감"), "열리는 날이 미래인 과제", older: false)
+        see(any("영상 52분"), "영상 길이")
+        keep("d74-week-lms")
+    }
+
     func testSettings() {
         launch("/settings", extra: real)
         see(any("마지막 동기화 오늘 10:30"), "실제 동기화 시각 한 줄")

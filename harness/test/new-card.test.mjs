@@ -57,10 +57,30 @@ test('스키마를 검사한다', () => {
   assert.match(validateCard(base({ docs: ['ARCH#없음'] }), EXISTING, { packages: PKGS, checkDoc: () => { throw new Error('구간 없음'); } }).errors.join(), /구간 없음/);
 });
 
-test('보안 경계 paths인데 risk normal이면 경고한다', () => {
-  const r = validateCard(base({ paths: ['services/worker/src/agent/loop.ts'], verify: '@labre/worker' }), EXISTING, { packages: PKGS });
+test('R-011: 보안 경계 안을 겨냥한 risk normal 카드는 거부하고 high는 받는다', () => {
+  // D-55(agent/loop.ts)와 D-11(012 마이그레이션)이 normal로 등록되어 리뷰 없이 돌았다
+  for (const p of ['services/worker/src/agent/loop.ts', 'supabase/migrations/012_ai_consent.sql', 'services/worker/src/intake/intake.ts']) {
+    const r = validateCard(base({ paths: [p], verify: '@labre/worker' }), EXISTING, { packages: PKGS });
+    assert.match(r.errors.join(), /risk high로만/, p);
+    assert.deepEqual(validateCard(base({ paths: [p], verify: '@labre/worker', risk: 'high' }), EXISTING, { packages: PKGS }).errors, []);
+  }
+});
+
+test('R-011: 보안 경계를 덮는 넓은 glob은 경고만 한다(그 안의 수정은 done이 거부)', () => {
+  const r = validateCard(base({ paths: ['apps/app/src/**'] }), EXISTING, { packages: PKGS });
   assert.deepEqual(r.errors, []);
-  assert.match(r.warnings.join(), /보안 경계/);
+  assert.match(r.warnings.join(), /done이 거부/);
+});
+
+test('R-008: acceptance가 레인과 paths 밖 패키지를 말하면 경고한다', () => {
+  // D-11: 앱 레인 카드가 packages/shared 템플릿을 요구해 막혔다
+  const acceptance = ['동의 문구는 packages/shared 문구 템플릿에 버전을 붙여 넣는다', '앱 apps/app 화면과 /Users/<가림:사용자>/services/y 메모'];
+  const r = validateCard(base({ acceptance }), EXISTING, { packages: PKGS });
+  assert.deepEqual(r.errors, []);
+  assert.match(r.warnings.join(), /packages\/shared/);
+  assert.doesNotMatch(r.warnings.join(), /apps\/app|services\/y/);
+  const covered = validateCard(base({ acceptance, paths: ['apps/app/src/features/settings/**', 'packages/shared/src/templates/**'] }), EXISTING, { packages: PKGS });
+  assert.deepEqual(covered.warnings, []);
 });
 
 test('등록은 한 줄 형식을 지키고 커밋하며 card_created를 남긴다', () => {

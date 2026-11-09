@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readJsonl } from '../lock.mjs';
-import { mark, render, roundWindow, summarize, timingFile } from '../timing.mjs';
+import { mark, render, reviewDue, roundWindow, summarize, timingFile } from '../timing.mjs';
 
 const at = (min) => new Date(Date.UTC(2026, 10, 9, 0, min)).toISOString();
 const ev = (min, id, phase, extra = {}) => ({ t: at(min), id, phase, ...extra });
@@ -61,4 +61,14 @@ test('mark는 lock 아래 한 줄씩 남기고 CLI mark도 같은 파일에 쓴�
   const cli = fileURLToPath(new URL('../timing.mjs', import.meta.url));
   const bad = spawnSync(process.execPath, [cli, 'mark', 'A', 'Bad Phase'], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
+});
+
+test('R-011: reviewDue는 review_required 뒤 review_end가 없는 슬라이스만 낸다', () => {
+  const events = [
+    ev(0, 'R', 'done', { status: 'pass' }), ev(0, 'R', 'review_required'), ev(5, 'R', 'review_end'), // 라운드 안 리뷰
+    ev(9, 'R', 'done', { status: 'pass' }), ev(9, 'R', 'review_required'), // BLOCK 뒤 수정 pass는 다시 세지 않는다
+    ev(10, 'X', 'review_end'), ev(11, 'X', 'review_required'), // 라운드 밖, 리뷰 전
+    ev(12, 'N', 'done', { status: 'pass' }), // normal
+  ];
+  assert.deepEqual(reviewDue(events), ['X']);
 });

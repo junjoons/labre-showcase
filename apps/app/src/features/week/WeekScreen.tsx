@@ -58,7 +58,7 @@ export function WeekScreen() {
     items.map((d, i) => (
       <Fragment key={d.id}>
         {i > 0 ? <View style={{ height: 1, backgroundColor: colors.sep }} /> : null}
-        <DeadlineRow item={d} days={dDay(d.ymd, now)} onPress={() => open(d.id)} />
+        <DeadlineRow item={d} days={dDay(d.ymd, now)} now={now} onPress={() => open(d.id)} />
       </Fragment>
     ));
 

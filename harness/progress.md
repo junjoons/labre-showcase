@@ -177,3 +177,20 @@
 - D-58 pass 기억한 내용 보기 화면(실제 데이터: 목록, 하나 지우기·되돌리기, 전부 지우기 확인)과 대화의 '기억했어요' 칩: 기억 화면(/memory: 묶음 목록·상세 지우기·되돌리기 바·전부 지우기 시트·빈 상태)과 대화 기억 칩 연결. 연결: SettingsScreen 기억한 내용 보기 → router.push('/memory') → MemoryScreen, LiveRow → MemoryChips(buildLive memoryChip). 증거: Release QA 빌드, qa-flows 전부 PASS(F7b_Memory 5건 포함), wiring-check ok, 일반 번들 qaRoute 0. 캡처 .qa/d58-list|undo|erase|chips-light|dark.jpg 8장(402x874). 설정 묶음은 마감 형식 있을 때·반말일 때만 표시
 - D-59 pass 루틴 P1: (보안 관련: 생략)
 - D-60 pass 알림·루틴 화면(보기, 끄기·켜기, 지우기·되돌리기)과 대화의 루틴 카드: 알림·루틴 화면(/routines: 기본 알림, 내 루틴 n/10, 끄기·켜기 RPC와 실패 시 복구, 지우기 시트·되돌리기 바)과 대화 routine_saved·routine_cancelled 카드. 연결: SettingsScreen 알림·루틴 행 → router.push('/routines') → RoutinesScreen, LiveRow → RoutineCards(buildLive routineCard), 카드 [알림·루틴 보기] → /routines. 증거: Release QA 빌드, qa-flows 31건 중 실패 0(F7c_Routines 4건 포함, 건너뜀 5는 E2E 환경), wiring-check ok, 일반 번들 qaRoute 0·QA 픽스처 0. 캡처 .qa/d60-list|off|undo|chat-light|dark.jpg 8장(402x874, iPhone 17 pt 크기. 393pt 기기 아님). 기본 알림은 notify_settings를 앱이 쓰는 곳이 없어 SYSTEM_ROUTINES 고정 행으로 표시
+- D-61 pass 핫픽스: (보안 관련: 생략)
+- D-62 pass D-61 후속: (보안 관련: 생략)
+- D-63 pass 핫픽스: (보안 관련: 생략)
+- D-64 pass 대화 평가 보정(Sonnet): 사실 게이트에서 학생이 말한 과목 이름 따라 말하기 허용, live 러너가 말풍선·도구·사유를 결과 파일에 남김: 사실 게이트 학생이 말한 과목명 허용(날짜·숫자·링크 fail 유지), live 결과 details(speech·calls·codes·cards·rows) 추가, PROBE 문단; 수정 전 새 시험 1건 실패 확인, eval:chat 162/162; pnpm 없어 vitest로 대체
+- D-65 pass Sonnet 말풍선 길이·개수·사과·내부 낱말: 짧은 대화 턴 말풍선 2개 상한, 사과는 실제 실패에만, 카드·데이터 낱말 누출, 숫자·날짜 말 막기: 말풍선 cap2·apologyOk·카드/데이터 낱말·상대날짜+마감 검사 추가, eval:chat 162→186 통과, 진입점 deliver()의 checkBubbles 호출(interaction.ts:1598, cap·apologyOk 1603-1604)
+- D-66 pass Sonnet 도구 선택 보강: 브라우저 일 맡김(I2·I3)·진행 중 같은 질문(A3)·잡담에 데이터 도구 오호출(E1·E2·H2)·기억 저장(L1·L3·L5)·출결 침묵(I1): I2·I3·A3·E1·E2·H2·L1·L3·L5 프롬프트 예시 짝 보강(길이 비용 상한 내), 맡긴 턴 데이터 도구 코드 차단, toolMiss 대본 10개; 프롬프트 효과는 live 필요
+- D-67 pass D-63 보안 리뷰 참고 5건 반영: (보안 관련: 생략)
+- D-68 pass live:chat-eval 실행 상한 10→13 + Sonnet 재측정 1회(D-64~D-67 기준선): chat-eval 상한 13, 결정 기록, Sonnet 기준선 1회(전게이트 50/61, K 9/9, 사실 26/26, [금액 가림])
+- D-69 pass live 평가 러너 v2 (덩어리 0 기반 공사): 시작 전 금액 예약·부족 시 시작 거부, --only/--shard·이어 돌리기, 불완전 회차 표시, 금액 상한, 단가 정정, live:browser --help 버그, 예산 상한 [금액 가림]: 러너 v2: --plan 기반 시작 전 예약·거부, --only/--shard/--resume, complete:false, 단가 1.2배 정정, --help·--plan 무예약, 상한 [금액 가림]. 진입점 run.mjs planChatEval()→reserve. 실 live 스모크 미실행
+- D-70 pass LMS 과제·토론 목록 읽기 1/2: (보안 관련: 생략)
+- D-71 pass R-008: AI 데이터 공유 동의를 서버에서 강제: (보안 관련: 생략)
+- D-73 pass LMS 과제·토론 목록 읽기 2/2 (서버): (보안 관련: 생략)
+- D-74 pass LMS 과제·토론 목록 읽기 2/2 (앱): (보안 관련: 생략)
+- D-72 pass 개편 덩어리 4 바탕(꺼진 상태): (보안 관련: 생략)
+- D-78 pass live:chat-eval 턴당 예약 단가를 D-68 실측 기준으로 바로잡기: live-budget.ts 턴당 예상을 D-68 실측 [금액 가림]×1.3≈[금액 가림](Sonnet)로, 진입점 evals/live/chat-eval/run.ts --plan → scripts/live/run.mjs 예약
+- D-75 pass 평가 v2 ①: 체크리스트 채점기(항목 60개·상시 검사·판정 규칙) + 시나리오 v2(개발용 142 + 말 바꾼 판 45) + 지금 버전 기준선 답 저장(마지막 단계): 진입점 npx pnpm live:chat-eval --set dev(evals/live/chat-eval/run.ts) · 기준선 커밋 c3f8a1a(덩어리 1 전, 1회분 187/187 complete:true, 핵심 반복은 [금액 가림] 초과로 생략) · 치명 11/945 중대 94.8% · 실제 [금액 가림] · 시험용 기준선은 컨트롤타워가 같은 커밋에서 LABRE_HOLDOUT_DIR를 주고 --set holdout으로 따로 실행
+- D-76 pass 평가 v2 ②: LLM 심판(핵심 7개 개별 호출·모름·Opus 재확인·버전 기록) + 천장 비교 + 제품 주인 라벨 화면(로컬 HTML 한 장)과 일치율 계산: 진입점 node scripts/live/run.mjs live:chat-judge(prejudge·shapes·judge·ceiling, --plan 예약)·pnpm --filter @labre/evals label:page|import|agree · 실행 증거: 개발용 미리 판정 187+100·모양 15 생성, .qa/labels/label.html(60개: 개발용 45+모양 15) 헤드리스 화면 확인 · 이 카드 live 지출 [금액 가림](상한 [금액 가림]) · 핵심 항목 실패 5개는 모두 채움, 라벨 20개는 개발용만으로 A1 9·D1 9 등 부족(시험용 12로 보강) · 60개 화면: LABRE_HOLDOUT_DIR=<폴더> node scripts/live/run.mjs live:chat-judge --mode prejudge --set holdout --second 40 다음 LABRE_HOLDOUT_DIR=<폴더> pnpm --filter @labre/evals label:page

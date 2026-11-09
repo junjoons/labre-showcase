@@ -1,6 +1,6 @@
 // done.mjs를 임시 저장소에 복사해 돌린다. 하위 레인 두 개의 done이 동시에 와도 커밋이 서로의 파일을 쓸어 담지 않는지 본다.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,4 +64,27 @@ test('normal(claim 없음): 예전처럼 레인 패키지의 바뀐 파일을 �
   const { root, git } = repo(null);
   await done(root, 'W-1');
   assert.deepEqual(filesOf(git, 'W-1').filter((f) => f.startsWith('services/')), ['services/mailer/src/b.ts', 'services/worker/src/a.ts']);
+});
+
+const run = (root, id) => spawnSync(process.execPath, [join(root, 'harness/done.mjs'), id, 'pass', `${id} 끝`], { cwd: root, encoding: 'utf8' });
+
+test('R-011: risk normal은 paths glob이 덮어도 보안 경계 수정을 거부한다', () => {
+  const { root, git } = repo(null);
+  mkdirSync(join(root, 'services/worker/src/agent'), { recursive: true });
+  writeFileSync(join(root, 'services/worker/src/agent/loop.ts'), 'x');
+  const out = run(root, 'W-1');
+  assert.equal(out.status, 1);
+  assert.match(out.stderr, /보안 경계를 고쳤다[\s\S]*agent\/loop\.ts/);
+  assert.equal(filesOf(git, 'W-1').length, 0);
+});
+
+test('R-011: risk high pass는 보안 리뷰 필수를 알리고 review_required를 남긴다', () => {
+  const { root } = repo(null);
+  const list = JSON.parse(readFileSync(join(root, 'harness/backlog.json'), 'utf8')).map((s) => (s.id === 'W-1' ? { ...s, risk: 'high' } : s));
+  writeFileSync(join(root, 'harness/backlog.json'), formatBacklog(list));
+  const out = run(root, 'W-1');
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /보안 리뷰 필수/);
+  const phases = readFileSync(join(root, 'harness/timing.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((e) => e.id === 'W-1').map((e) => e.phase);
+  assert.deepEqual(phases, ['done', 'review_required']);
 });

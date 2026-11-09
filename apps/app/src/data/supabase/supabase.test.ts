@@ -372,6 +372,84 @@ describe('SupabaseProvider', () => {
     ]);
     expect(w.changes[0]).toMatchObject({ id: 'u3', previous: '2026-03-03', originalUrl: 'u' });
   });
+  it('주 조회는 LMS 과제·토론 칸(020)을 읽고 제출 완료 행을 뺀다(D-74)', async () => {
+    const lms = {
+      course: '가짜과목',
+      kind: 'lms',
+      due_at: '2026-03-06T14:59:00Z',
+      reason: null,
+      response: null,
+      notice_items: null,
+    };
+    const { p, calls } = provider(() => [
+      {
+        ...lms,
+        id: 'a1',
+        title: '가짜 과제',
+        status: '확정',
+        item_type: 'assignment',
+        opens_at: '2026-03-04T15:00:00Z',
+        submitted: false,
+        lms_url: 'https://lms.example.com/courses/1/assignments/2',
+        duration_sec: null,
+      },
+      {
+        ...lms,
+        id: 'd1',
+        title: '가짜 토론',
+        status: '확정',
+        item_type: 'discussion',
+        opens_at: null,
+        submitted: false,
+        lms_url: 'https://lms.example.com/courses/1/discussion_topics/3',
+        duration_sec: null,
+      },
+      {
+        ...lms,
+        id: 'done1',
+        title: '제출한 과제',
+        status: '완료',
+        item_type: 'assignment',
+        opens_at: null,
+        submitted: true,
+        lms_url: 'https://lms.example.com/courses/1/assignments/4',
+        duration_sec: null,
+      },
+      {
+        ...lms,
+        id: 'v1',
+        title: '가짜 영상',
+        status: '확정',
+        reason: '출결 반영',
+        item_type: null,
+        opens_at: null,
+        submitted: false,
+        lms_url: 'javascript:alert(1)',
+        duration_sec: 3120,
+      },
+      // 020 이전 서버: 새 칸이 없다
+      { ...lms, id: 'old1', title: '예전 행', status: '확정' },
+    ]);
+    const w = await p.getWeek('2026-03-02');
+    expect(calls[0]!.url).toContain(
+      'user_items?select=id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,notice_items(',
+    );
+    expect(w.deadlines.map((d) => d.id)).toEqual(['a1', 'd1', 'v1', 'old1']);
+    const [a1, d1, v1, old1] = w.deadlines;
+    expect(a1).toMatchObject({
+      itemKind: 'assignment',
+      opensAt: '2026-03-04T15:00:00Z',
+      originalUrl: 'https://lms.example.com/courses/1/assignments/2',
+    });
+    expect(a1!.minutes).toBeUndefined();
+    expect(d1).toMatchObject({ itemKind: 'discussion' });
+    expect(d1!.opensAt).toBeUndefined();
+    // 영상 길이는 영상만, https가 아닌 주소는 열 수 없게 비운다
+    expect(v1).toMatchObject({ itemKind: 'video', minutes: 52, originalUrl: '' });
+    expect(old1).toMatchObject({ originalUrl: '' });
+    expect(old1!.itemKind).toBeUndefined();
+    expect(old1!.minutes).toBeUndefined();
+  });
   it('오류 응답은 던진다', async () => {
     const p = new SupabaseProvider({
       url: 'https://<가림:supabase-주소>',

@@ -3,7 +3,7 @@ import { SourceChip, StatusTag, TOUCH_MIN, type TagTone } from '../../components
 import type { DeadlineItem } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { ddayLabel } from './ddayLabel';
-import { deadlineSub } from './deadlineSub';
+import { itemBadge, rowSub } from './deadlineSub';
 
 /** D-1·D-2만 강조색, 그 외 중립색. */
 export function ddayTone(days: number): TagTone {
@@ -13,11 +13,13 @@ export function ddayTone(days: number): TagTone {
 export function DeadlineRow({
   item,
   days,
+  now,
   onPress,
 }: {
   item: DeadlineItem;
   /** 오늘 기준 남은 일수 */
   days: number;
+  now: Date;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -30,7 +32,8 @@ export function DeadlineRow({
         : optional
           ? { tone: 'na', label: '선택' }
           : { tone: ddayTone(days), label: ddayLabel(days) };
-  const sub = optional ? '알림 없음 · 브리핑에만' : deadlineSub(item.time, item.todo, item.title);
+  const sub = optional ? '알림 없음 · 브리핑에만' : rowSub(item, now);
+  const badge = itemBadge(item);
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: TOUCH_MIN }}>
@@ -43,6 +46,7 @@ export function DeadlineRow({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <StatusTag tone={chip.tone}>{chip.label}</StatusTag>
           <SourceChip>{item.source}</SourceChip>
+          {badge ? <SourceChip>{badge}</SourceChip> : null}
         </View>
         <Text variant="bodyStrong" style={{ fontWeight: '700' }}>
           {item.title}
@@ -51,13 +55,16 @@ export function DeadlineRow({
           {sub}
         </Text>
       </Pressable>
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => Linking.openURL(item.originalUrl)}
-        style={{ minHeight: TOUCH_MIN, minWidth: TOUCH_MIN, justifyContent: 'center' }}
-      >
-        <Text style={{ color: colors.accentText, fontWeight: '600' }}>원문</Text>
-      </Pressable>
+      {/* 주소가 없으면(LMS 주소 없는 행, 이전 서버) 열 수 없으니 숨긴다 */}
+      {item.originalUrl ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => Linking.openURL(item.originalUrl)}
+          style={{ minHeight: TOUCH_MIN, minWidth: TOUCH_MIN, justifyContent: 'center' }}
+        >
+          <Text style={{ color: colors.accentText, fontWeight: '600' }}>원문</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

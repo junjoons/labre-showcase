@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   approvalSchema,
   classificationSchema,
+  lmsItemTypeSchema,
   profileSchema,
   siteBlockSignalSchema,
   sourceSchema,
@@ -22,6 +23,39 @@ describe('enum', () => {
 describe('차단 신호', () => {
   test('site_blocks.signal 값이 마이그레이션 check와 같다', () => {
     expect(siteBlockSignalSchema.options).toEqual(['captcha', 'http_403', 'challenge']);
+  });
+});
+
+describe('LMS 과제·토론 칸 (D-73)', () => {
+  const item = {
+    id: uid,
+    user_id: uid,
+    title: '[가상] 에세이',
+    due_at: now,
+    classification: 'P2',
+    source: 'LMS',
+    source_url: null,
+    confidence: 1,
+    status: '확정',
+    created_at: now,
+  };
+  test('item_type 값이 020 마이그레이션 check와 같다', () => {
+    expect(lmsItemTypeSchema.options).toEqual(['assignment', 'discussion']);
+  });
+  test('새 칸은 없어도 되고, 있으면 모양을 지킨다', () => {
+    expect(userItemSchema.safeParse(item).success).toBe(true);
+    const full = {
+      ...item,
+      item_type: 'discussion',
+      opens_at: now,
+      submitted: true,
+      lms_url: 'https://learning.hanyang.ac.kr/courses/1/discussion_topics/2',
+      duration_sec: null,
+    };
+    expect(userItemSchema.safeParse(full).success).toBe(true);
+    expect(userItemSchema.safeParse({ ...full, item_type: 'quiz' }).success).toBe(false);
+    expect(userItemSchema.safeParse({ ...full, duration_sec: -1 }).success).toBe(false);
+    expect(userItemSchema.safeParse({ ...full, lms_url: 'javascript:x' }).success).toBe(false);
   });
 });
 

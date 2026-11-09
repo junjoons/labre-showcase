@@ -38,6 +38,7 @@
 
 - 흐름: harness/card.mjs → 구현 → harness/verify.mjs → harness/done.mjs. 카드에 없는 문서를 통째로 읽지 않는다.
 - 로직은 테스트를 먼저 쓴다. 스냅샷 테스트는 쓰지 않는다. 스킬과 수집기는 tests/fixtures/의 비식별 응답으로 테스트한다.
+- 대화 품질 문제(말투, 길이, 사과, 의도 오해, 반복 등)는 학생 글이나 모델 답을 낱말·정규식으로 거르는 코드로 막지 않는다. 그 장면을 evals 평가 세트에 넣고 프롬프트·도구 결과·데이터로 고친다. 코드 검사는 비밀(규칙 1), 행동 등급(규칙 4), 사실 경계(규칙 6의 날짜·과목·링크)에만 둔다(2026-11-10 사용자 승인, docs/handoff/overhaul-plan.md).
 - risk: high 슬라이스는 security-reviewer 서브에이전트 검토를 받고, 사람이 diff를 읽기 전에는 머지하지 않는다.
 (보안 관련: 생략)
 - 실행 검증 못 한 실제 어댑터는 docs/UNVERIFIED.md에 남긴다(done.mjs --unverified).

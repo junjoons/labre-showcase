@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // 관리자 호출 모드를 정한다. 사건이 있으면 심리 모드(opus/high), 없으면 평시 모드(sonnet/low).
 import { existsSync, readFileSync } from 'node:fs';
+import { readJsonl } from './lock.mjs';
 import { rulingCount } from './scope.mjs';
+import { reviewDue, timingFile } from './timing.mjs';
 const url = (p) => new URL(p, import.meta.url);
 const read = (u, d) => (existsSync(u) ? readFileSync(u, 'utf8') : d);
 const backlog = JSON.parse(readFileSync(url('backlog.json'), 'utf8'));
@@ -33,4 +35,6 @@ if (blockedIds.size) for (const lane of new Set(open.map((s) => s.lane))) {
   if (rest.length && !rest.some(ready) && rest.every((s) => dependsOnBlocked(s))) cases.push({ type: 'lane-stalled', id: lane, note: `남은 ${rest.length}개 전부 막힘` });
 }
 const done = Object.values(state).filter((s) => s.status === 'pass').length;
-console.log(JSON.stringify({ mode: cases.length ? 'hearing' : 'normal', round: metrics?.round ?? 0, done, total: backlog.length, cases }, null, 1));
+// risk high인데 보안 리뷰 표시(review_end)가 없는 pass. 라운드 밖 빌더(D-55·D-61·D-63)는 리뷰가 자동으로 안 붙는다(R-011). 호출자가 리뷰를 돌린다
+const due = reviewDue(readJsonl(timingFile()));
+console.log(JSON.stringify({ mode: cases.length ? 'hearing' : 'normal', round: metrics?.round ?? 0, done, total: backlog.length, cases, reviewDue: due }, null, 1));

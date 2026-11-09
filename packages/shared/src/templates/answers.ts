@@ -14,8 +14,14 @@ export interface DeadlineRow {
   due_at: string;
   /** DB 과목명(학수번호 접두 포함 가능). 모르면 묶음 제목 없이 맨 뒤 */
   course?: string | null;
-  /** 영상 길이(분). LMS를 새로 읽어 알 때만 */
+  /** 영상 길이(분). 영상 행만 보인다 */
   minutes?: number | null;
+  /** 과제·토론 종류(D-73, user_items.item_type). 영상·모듈은 없음 */
+  type?: 'assignment' | 'discussion' | null;
+  /** 열리는 날(D-73, user_items.opens_at). 미래일 때만 "시작 ~ 마감" 꼴 */
+  opens_at?: string | null;
+  /** LMS 항목 주소(D-73, user_items.lms_url). 과제·토론 줄에만 붙인다 */
+  url?: string | null;
 }
 
 const OFFSET_MS = 9 * 3600_000;
@@ -46,6 +52,20 @@ export function orderDeadlines<T extends DeadlineRow>(items: T[]): T[] {
     .flatMap(([, list]) => list);
 }
 
+/** 영상 길이(분). 과제·토론에는 보이지 않는다 */
+const minutesOf = (i: DeadlineRow) => (!i.type && i.minutes && i.minutes > 0 ? i.minutes : null);
+const titleOf = (i: DeadlineRow) => (i.type === 'discussion' ? `토론: ${i.title}` : i.title);
+const TYPE_WORD = { assignment: '과제', discussion: '토론' } as const;
+
+/** 마감 일시. 열리는 날이 미래인 과제·토론은 "M/D(요일) 시작 ~ M/D(요일) HH:MM 마감" */
+function dueText(i: DeadlineRow, now: Date): string {
+  const due = new Date(i.due_at);
+  const at = `${formatDay(seoulYmd(due), now, 'short')} ${hm(due)}`;
+  const opens = i.type && i.opens_at ? new Date(i.opens_at) : null;
+  if (!opens || !(opens.getTime() > now.getTime())) return at;
+  return `${formatDay(seoulYmd(opens), now, 'short')} 시작 ~ ${at} 마감`;
+}
+
 /** 마감까지 남은 날(서울 기준). 지났으면 지났어요 */
 function relativeDue(due: Date, now: Date): string {
   if (due.getTime() < now.getTime()) return '지났어요';
@@ -62,14 +82,15 @@ function relativeDue(due: Date, now: Date): string {
  */
 function formatLine(line: string, item: DeadlineRow, now: Date): string {
   const due = new Date(item.due_at);
-  const minutes = item.minutes && item.minutes > 0 ? item.minutes : null;
+  const minutes = minutesOf(item);
   const values: Record<string, string> = {
     course: courseKey(item),
-    title: item.title,
-    due: `${formatDay(seoulYmd(due), now, 'short')} ${hm(due)}`,
+    // 형식에 {type}이 있으면 종류는 거기서 보이므로 제목에 "토론:"을 붙이지 않는다
+    title: line.includes('{type}') ? item.title : titleOf(item),
+    due: dueText(item, now),
     due_relative: relativeDue(due, now),
     video_length: minutes ? `영상 ${minutes}분` : '',
-    type: minutes ? '영상' : '',
+    type: item.type ? TYPE_WORD[item.type] : minutes ? '영상' : '',
   };
   return line
     .replace(/\{([a-z_]+)\}/g, (_m, key: string) => values[key] ?? '')
@@ -100,9 +121,11 @@ function groupLines(items: DeadlineRow[], now: Date, line?: string | null): stri
       continue;
     }
     const due = new Date(item.due_at);
-    const parts = [item.title, `${formatDay(seoulYmd(due), now, 'short')} ${hm(due)}`];
-    if (item.minutes && item.minutes > 0) parts.push(`영상 ${item.minutes}분`);
+    const parts = [titleOf(item), dueText(item, now)];
+    const minutes = minutesOf(item);
+    if (minutes) parts.push(`영상 ${minutes}분`);
     if (due.getTime() < now.getTime()) parts.push('지났어요');
+    if (item.type && item.url) parts.push(item.url);
     out.push(parts.join(' · '));
   }
   return out;
@@ -123,8 +146,10 @@ export function deadlinesText(input: {
   staleMinutes?: number | null;
   /** 학생 형식의 한 줄(profiles.deadline_line, D-57). 없거나 허용되지 않으면 기본 형식 */
   line?: string | null;
+  /** 마감 지난 미제출 과제·토론(D-73 결정 b). 밀린 과제를 물을 때만 넘기고, 넘기면 "지난 마감" 묶음이 붙는다 */
+  overdue?: DeadlineRow[] | null;
 }): string {
-  const { label, items, next, now, staleMinutes, line } = input;
+  const { label, items, next, now, staleMinutes, line, overdue } = input;
   const blocks: string[] = [];
   if (items.length === 0) {
     blocks.push(`${label} 마감은 없어요.`);
@@ -134,6 +159,16 @@ export function deadlinesText(input: {
     blocks.push(`${label} 마감 ${items.length}건이에요.`);
     blocks.push(groupLines(orderDeadlines(items).slice(0, MAX_DEADLINES), now, line).join('\n'));
     if (items.length > MAX_DEADLINES) blocks.push(`외 ${items.length - MAX_DEADLINES}건`);
+  }
+  if (overdue) {
+    if (overdue.length === 0) blocks.push('지난 마감은 없어요.');
+    else {
+      blocks.push(`지난 마감 ${overdue.length}건이에요.`);
+      blocks.push(
+        groupLines(orderDeadlines(overdue).slice(0, MAX_DEADLINES), now, line).join('\n'),
+      );
+      if (overdue.length > MAX_DEADLINES) blocks.push(`외 ${overdue.length - MAX_DEADLINES}건`);
+    }
   }
   if (staleMinutes !== null && staleMinutes !== undefined) {
     blocks.push(`지금은 LMS를 못 열어서 ${Math.max(0, Math.floor(staleMinutes))}분 전 기준이에요.`);

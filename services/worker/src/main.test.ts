@@ -1,10 +1,11 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 38개
+// 남긴 것: 시험 이름 40개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: opens credential_fill only when the task token key exists
 //   it: wires the service role affiliation prefs (D-20) into the runner
 //   it: intake marks the picked message read and toggles typing around the reply (D-33)
+//   it: without a live AI consent row the assembled intake and runner never reach the model (D-71)
 //   it: remembers through the assembled intake: memories read, memory_worker_create RPC, card row, cached memory block (D-57)
 //   it: refuses a duplicate task_create through the assembled intake using DB course names (D-39)
 //   it: answers attendance from lms_attendance through the assembled intake without a deadline table (D-41)
@@ -14,6 +15,7 @@
 //   it: startWorker still starts the runner when clearing fails, and not after stop
 //   it: has no intake without the Anthropic key
 //   it: startWorker polls intake on a timer and survives a throw
+//   it: startWorker resumes broken background-refresh promises once at start and survives a throw (D-62)
 //   it: does not overlap polls
 // describe: routines (D-59)
 //   it: wires the routine scheduler with Supabase and hands the sync hook to auto sync

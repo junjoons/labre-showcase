@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { withGitLock, withLock, writeAtomic } from './lock.mjs';
-import { SECURITY, TRAILER, claimsPath, pathSpecs, rulingCount, scopeSpecs } from './scope.mjs';
+import { SECURITY, TRAILER, claimsPath, rulingCount, scopeSpecs } from './scope.mjs';
 import { mark } from './timing.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -23,10 +23,10 @@ const changedIn = (specs) => git('ls-files', '-m', '-o', '-d', '--exclude-standa
 function scan() {
   const changed = changedIn(scopeSpecs(s));
   if (s.risk !== 'high') {
-    const own = new Set(changedIn(pathSpecs(s)));
-    const bad = changed.filter((f) => !own.has(f) && SECURITY.some((p) => f.startsWith(p)));
+    // R-011: normal은 paths가 넓은 glob이어도 보안 경계를 못 고친다. 고쳐야 하면 blocked로 멈추고 risk high 슬라이스로 간다
+    const bad = changed.filter((f) => SECURITY.some((p) => f.startsWith(p)));
     if (bad.length) {
-      console.error(`거부: risk:${s.risk} 슬라이스가 paths 밖 보안 경계를 고쳤다. 되돌리거나 blocked로 멈춘다:\n${bad.join('\n')}`);
+      console.error(`거부: risk:${s.risk} 슬라이스가 보안 경계를 고쳤다. 되돌리거나 blocked로 멈춘다:\n${bad.join('\n')}`);
       return null;
     }
   }
@@ -82,3 +82,8 @@ if (result === 'pass') {
   console.log(`${id} blocked`);
 }
 mark(id, 'done', { status: result });
+if (result === 'pass' && s.risk === 'high') {
+  // R-011: 라운드 밖 빌더도 risk high면 보안 리뷰가 필수다. 라운드는 워크플로가 붙이고, 밖이면 호출자가 따로 돌린다
+  mark(id, 'review_required');
+  console.log(`보안 리뷰 필수(risk high): 라운드 밖이면 호출자가 security-reviewer를 돌리고, 리뷰어는 끝에 node harness/timing.mjs mark ${id} review_end를 실행한다. 그 전까지 round-summary의 reviewDue에 남는다`);
+}

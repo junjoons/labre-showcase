@@ -66,7 +66,7 @@ verify: ${s.verify}
 paths (주 작업 범위):
 ${s.paths.map((p) => `- ${p}`).join('\n')}
 ${allowed}
-${s.risk === 'high' ? '' : `보안 경계는 paths에 없으면 수정 금지(done이 거부): ${SECURITY.join(', ')}\n`}
+${s.risk === 'high' ? '' : `risk normal은 보안 경계 수정 금지(paths에 있어도 done이 거부, 필요하면 blocked로 멈춤): ${SECURITY.join(', ')}\n`}
 ## 완료 조건 (문서와 어긋나면 이쪽이 우선)
 ${s.acceptance.map((a) => `- ${a}`).join('\n')}
 `);

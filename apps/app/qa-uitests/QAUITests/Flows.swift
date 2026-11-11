@@ -31,7 +31,8 @@ final class F1_Onboarding: QABase {
         tap(button("알림 허용하기"), "알림 허용하기")
         allowSystemAlert()
         tap(button("Labre 시작하기"), "Labre 시작하기", timeout: 10)
-        see(button("녹음"), "대화 화면 도착")
+        see(chatInput(), "대화 화면 도착")
+        see(tab("대화"), "탭 바 대화 칸")
         see(any("이번 주 마감 3건 · 내일 1건"), "대화 헤더 부제")
     }
 }
@@ -40,7 +41,7 @@ final class F1_Onboarding: QABase {
 final class F2_Chat: QABase {
     func testCards() {
         launch("/")
-        see(button("녹음"), "대화 화면 도착")
+        see(chatInput(), "대화 화면 도착")
         reveal(any("자세히", exact: true), "D-1 카드 표시", older: true)
         see(any("D-1", exact: true), "D-1 태그")
         reveal(any("월요일 브리핑"), "브리핑 카드 표시", older: true)
@@ -48,24 +49,50 @@ final class F2_Chat: QABase {
         check(any("이번 주 마감 0건").exists == false, "브리핑 카드에 이번 주 마감이 있음")
     }
 
-    // D-35: 입력창. 탭하면 녹음 버튼이 접히고, return 한 번은 줄바꿈 한 개, 비면 포커스를 잃을 때 접힌다.
+    // D-35·D-90: 입력창. 왼쪽 + 원(파일 첨부)은 접히지 않고, 탭하면 보내기 버튼은 흐린(비활성) 채로 있다가 글이 있으면 활성이 된다.
+    // return 한 번은 줄바꿈 한 개, 글이 있으면 포커스를 잃어도 보낼 수 있다.
+    // D-89: 입력창 왼쪽 '녹음' 알약이 없다(녹음은 탭 바 칸 하나뿐).
     func testComposerExpand() {
         launch("/")
-        see(button("녹음"), "대화 화면 도착")
+        see(chatInput(), "대화 화면 도착")
+        check(app.buttons.matching(NSPredicate(format: "label == %@", "녹음")).count == 1, "녹음 버튼은 탭 바 칸 하나뿐(입력창 알약 없음)")
+        let plus = button("파일 첨부")
+        see(plus, "입력창 + 원(목 모드: 비활성으로 자리 유지)")
+        check(!plus.isEnabled, "목 모드는 첨부가 안 되어 + 는 비활성")
+        check(!button("보내기").isEnabled, "빈 칸이면 보내기 비활성(흐림)")
         let tv = app.textViews.firstMatch
         let field = tv.waitForExistence(timeout: 8) ? tv : app.textFields.firstMatch
         tap(field, "입력칸 탭")
-        gone(button("녹음"), "포커스하면 녹음 버튼이 접힘")
-        check(button("보내기").exists, "펼친 상태에 보내기 버튼")
+        check(button("파일 첨부").exists, "입력 중에도 + 는 접히지 않는다")
+        check(button("보내기").exists, "입력 중에도 보내기 원이 입력칸 안에 있다")
+        check(!button("보내기").isEnabled, "글이 없으면 보내기는 계속 비활성")
         field.typeText("가\n나")
         let value = (field.value as? String) ?? ""
         check(value == "가\n나", "return 한 번은 줄바꿈 한 개(값=\(value.debugDescription))")
+        check(button("보내기").isEnabled, "글이 있으면 보내기 활성")
+        check(button("파일 첨부").exists, "글이 있어도 + 는 남아 있다")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         Thread.sleep(forTimeInterval: 0.6)
-        check(!button("녹음").exists, "글이 있으면 포커스를 잃어도 펼친 채")
         tap(button("보내기"), "보내기")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        see(button("녹음"), "비어 있고 포커스가 없으면 접힘")
+        see(any("가\n나"), "보낸 말풍선")
+    }
+
+    // D-90: 위쪽 가운데 제목 칩(접근성 라벨 'Labre, 설정')을 누르면 설정 탭이 열린다. 부제는 칩 아래 글자로 그대로 있다.
+    func testTitleChipOpensSettings() {
+        launch("/")
+        see(chatInput(), "대화 화면 도착")
+        see(any("이번 주 마감 3건 · 내일 1건"), "칩 아래 부제")
+        tap(button("Labre, 설정"), "제목 칩")
+        see(any("연결된 데이터"), "설정 화면 도착")
+        check(tab("설정").isSelected, "탭 바 설정 칸 선택")
+    }
+
+    // D-90: 첨부가 있으면 + 가 체크 표시와 '첨부 <이름>' 라벨이 된다(QA 정지 장면 -qaAttached 1).
+    func testAttachedPlus() {
+        launch("/", extra: ["-qaChatFixture", "markdown", "-qaAttachName", "memo.txt", "-qaAttachText", "hi", "-qaAttached", "1"])
+        see(chatInput(), "대화 화면 도착")
+        see(button("첨부 memo.txt"), "첨부 있음: + 가 '첨부 memo.txt'")
+        check(button("첨부 memo.txt").isEnabled, "첨부가 되는 모드에서 + 는 활성")
     }
 }
 
@@ -94,19 +121,16 @@ final class F3_Cards: QABase {
     }
 }
 
-// 4. 승인 카드: 허용 범위, 승인, 거절
+// 4. 승인 카드(v3): 허용 범위 고르기 없음, 승인(1회)·거절 뒤 결과. 대기 승인은 입력창 위, 그동안 탭 바 내림(D-91)
 final class F4_Approval: QABase {
     func testApprove() {
         launch("/")
         reveal(button("승인"), "승인 카드 도달", older: true)
-        let scope = any("이번 작업", exact: true)
-        tap(scope, "허용 범위 이번 작업")
-        check(scope.isSelected, "허용 범위 선택 표시")
+        check(!any("허용 범위").exists && !any("이번 작업", exact: true).exists, "허용 범위 고르기 없음")
         tap(button("승인"), "승인")
-        see(any("라이브 뷰", exact: true), "승인 뒤 라이브 뷰 진입")
-        tap(button("뒤로"), "라이브 뷰에서 돌아가기")
-        reveal(any("이번 작업 범위로 승인했어요"), "승인 결과 문구 반영", older: true)
+        reveal(any("승인했어요. 이어서 진행할게요."), "승인 결과 문구", older: true)
         gone(button("승인"), "승인 카드가 문장으로 대체")
+        check(!any("묻지 않").exists, "다음부터 묻지 않는다는 약속 없음")
     }
 
     func testDeny() {
@@ -115,6 +139,47 @@ final class F4_Approval: QABase {
         tap(button("취소"), "승인 카드 취소")
         see(any("취소했어요. 제출하지 않았어요."), "거절 결과 문구")
         gone(button("승인"), "거절 뒤 카드 대체")
+    }
+
+    // 실제 대화 경로(고정 스냅샷): 가장 최근 대기 승인이 입력창 위에 서고 탭 바가 내려간다. 승인하면 카드가 빠지고 탭 바가 돌아온다.
+    func testDockedApproval() {
+        launch("/", extra: ["-qaChatFixture", "approval"])
+        see(any("승인할까요?"), "입력창 위 승인 카드")
+        see(button("승인"), "승인 버튼")
+        check(button("승인").frame.maxY <= chatInput().frame.minY, "승인 카드가 입력창 위에 겹치지 않고 섬")
+        gone(tab("대화"), "승인 대기 중 탭 바 내림")
+        check(!button("중지").exists, "승인 대기 중 작업 카드 버튼 숨김")
+        see(button("작업 중, 라이브 뷰 열기"), "작업 중 칩")
+        tap(button("승인"), "승인")
+        gone(any("승인할까요?"), "결정 뒤 승인 카드 빠짐")
+        see(tab("대화"), "결정 뒤 탭 바 돌아옴")
+        see(button("중지"), "결정 뒤 작업 카드 버튼 돌아옴")
+    }
+
+    // AI가 쓴 과제의 제출: 확인 두 개를 해야 승인이 열린다(규칙 4·Q-23)
+    func testAiApproval() {
+        launch("/", extra: ["-qaChatFixture", "aiApproval"])
+        see(any("AI가 쓴 과제예요"), "AI 과제 확인 문구")
+        check(!button("승인").isEnabled, "확인 전 승인 잠김")
+        tap(any("AI 사용을 허용하는"), "허용 확인")
+        check(!button("승인").isEnabled, "확인 하나로는 잠김")
+        tap(any("AI 사용을 과제에 표기"), "표기 확인")
+        check(button("승인").isEnabled, "확인 둘 뒤 승인 열림")
+        tap(button("승인"), "승인")
+        gone(any("승인할까요?"), "결정 뒤 승인 카드 빠짐")
+    }
+
+    // 작업 중 칩을 누르면 그 작업의 라이브 뷰, 시트에 진행 기록과 중지·내가 할게
+    func testWorkingChip() {
+        launch("/", extra: ["-qaChatFixture", "task"])
+        see(any("작업 진행"), "작업 카드")
+        see(button("라이브 뷰"), "작업 카드 라이브 뷰 버튼")
+        tap(button("작업 중, 라이브 뷰 열기"), "작업 중 칩")
+        see(any("라이브 뷰", exact: true), "라이브 뷰 도착")
+        see(button("중지"), "시트 중지")
+        see(button("내가 할게"), "시트 내가 할게")
+        tap(button("뒤로"), "대화로 돌아가기")
+        see(chatInput(), "대화 화면 복귀")
     }
 }
 
@@ -129,7 +194,7 @@ final class F5_Handoff: QABase {
         see(any("내가 조작 중 · 에이전트 멈춤"), "내가 조작 중 상태")
         see(button("다시 맡길게"), "버튼이 다시 맡길게로 바뀜")
         tap(button("뒤로"), "대화로 돌아가기")
-        see(button("녹음"), "대화 화면 복귀")
+        see(chatInput(), "대화 화면 복귀")
     }
 }
 
@@ -137,15 +202,19 @@ final class F5_Handoff: QABase {
 final class F6_Week: QABase {
     func testFlow() {
         launch("/")
-        tap(button("달력"), "달력 버튼")
-        see(any("이번 주", exact: true), "이번 주 화면 도착")
+        see(chatInput(), "대화 화면 도착")
+        check(!button("달력").exists, "대화 헤더에 달력 버튼 없음(탭이 맡음)")
+        check(!button("설정").exists || button("설정").frame.minY > 600, "대화 헤더에 설정 버튼 없음(탭이 맡음)")
+        tap(tab("이번 주"), "이번 주 탭")
+        see(staticText("이번 주"), "이번 주 화면 도착")
         tap(button("회로이론 1주차 강의 영상"), "마감 행 열기")
         tap(button("나한테 해당 안 됨"), "상세에서 해당 안 됨")
         see(any("어떤 점이 안 맞나요?"), "신고 시트 표시")
         tap(button("취소"), "신고 시트 닫기")
         gone(any("어떤 점이 안 맞나요?"), "신고 시트 닫힘")
         tap(button("뒤로"), "상세에서 돌아가기")
-        see(any("이번 주", exact: true), "이번 주 화면 복귀")
+        see(staticText("이번 주"), "이번 주 화면 복귀")
+        check(tab("이번 주").isSelected, "탭 바 이번 주 칸이 선택된 채")
     }
 
     // 주 화면이 비어 있어도 상세 이후(신고 시트)는 확인할 수 있게 라우트로 직접 연다.
@@ -178,12 +247,14 @@ final class F7_Settings: QABase {
         }
         launch("/settings")
         see(any("연결된 데이터"), "설정 화면 도착")
+        check(tab("설정").isSelected, "탭 바 설정 칸 선택")
         tap(button("무료·Plus 비교"), "무료·Plus 비교 진입")
         tap(button("뒤로"), "플랜 화면에서 돌아가기")
 
         reveal(button("금고"), "금고 진입 항목 도달", older: false)
         tap(button("금고"), "설정에서 금고 진입")
         see(any("금고", exact: true), "금고 화면 도착")
+        check(tab("설정").isSelected, "금고에서도 탭 바 설정 칸이 선택된 채")
         tap(button("뒤로"), "금고에서 뒤로")
         see(any("연결된 데이터"), "금고에서 설정 복귀")
 
@@ -276,7 +347,7 @@ final class F9a_Consent: QABase {
         launch("/consent")
         see(any("AI에게 맡기기 전에 확인해 주세요"), "동의 화면 표시")
         tap(button("나중에 할게요"), "나중에 할게요")
-        see(button("녹음"), "대화로 돌아감")
+        see(chatInput(), "대화로 돌아감")
     }
 }
 
@@ -363,6 +434,7 @@ final class F7b_Memory: QABase {
         reveal(button("기억한 내용 보기"), "기억 진입 행 도달", older: false)
         tap(button("기억한 내용 보기"), "설정에서 기억 화면 진입")
         see(any("답은 세 줄 안으로 짧게"), "기억 목록")
+        check(tab("설정").isSelected, "기억 화면에서도 탭 바 설정 칸이 선택된 채")
         see(any("응답 규칙", exact: true), "응답 규칙 묶음")
         see(any("11월 9일 대화 · 직접 말함"), "날짜와 출처 줄")
         tap(button("뒤로"), "기억에서 뒤로")
@@ -401,6 +473,7 @@ final class F7b_Memory: QABase {
         see(any("잊었어요"), "잊었어요 칩")
         tap(button("보기"), "칩에서 기억 화면으로")
         see(any("답은 세 줄 안으로 짧게"), "기억 화면 도착")
+        check(tab("설정").isSelected, "칩에서 열어도 설정 칸이 선택됨")
     }
 
     func testForgottenUndo() {
@@ -408,7 +481,9 @@ final class F7b_Memory: QABase {
         tap(any("이모지는 쓰지 않기"), "행 상세 열기")
         tap(button("지우기"), "지우기")
         see(any("지웠어요", exact: true), "되돌리기 바")
-        tap(button("뒤로"), "대화로 돌아가기")
+        tap(button("뒤로"), "설정으로 돌아가기")
+        see(any("연결된 데이터"), "설정 복귀")
+        tap(tab("대화"), "대화 탭")
         tap(button("되돌리기"), "칩의 되돌리기")
         see(any("되돌렸어요"), "칩이 되돌렸다고 알림")
     }
@@ -465,5 +540,88 @@ final class F7c_Routines: QABase {
         see(any("알림을 되돌렸어요"), "되돌림 알림")
         tap(button("알림·루틴 보기"), "카드에서 알림·루틴 화면으로")
         see(any("기본 알림", exact: true), "알림·루틴 화면 도착")
+        check(tab("설정").isSelected, "루틴 화면에서도 탭 바 설정 칸이 선택됨")
+    }
+}
+
+
+// 7d. 탭 바(D-89, F1_Onboarding보다 앞서면 온보딩 초기 상태가 깨지므로 F7d): 4칸 이동, 녹음 탭 대기 -> 녹음 중(탭을 옮겨도 유지) -> 수업 끝 -> 대기, 옛 URL 리다이렉트
+final class F7d_Tabs: QABase {
+    func testFourTabs() {
+        launch("/")
+        see(chatInput(), "대화 화면 도착")
+        for name in ["대화", "이번 주", "녹음", "설정"] { see(tab(name), "탭 바 \(name) 칸") }
+        check(tab("대화").isSelected, "처음에는 대화 칸 선택")
+        tap(tab("이번 주"), "이번 주 탭")
+        see(staticText("이번 주"), "이번 주 화면")
+        check(tab("이번 주").isSelected, "이번 주 칸 선택")
+        tap(tab("설정"), "설정 탭")
+        see(any("연결된 데이터"), "설정 화면")
+        tap(tab("대화"), "대화 탭")
+        see(chatInput(), "대화로 돌아옴(상태 유지)")
+    }
+
+    func testRecordTab() {
+        launch("/record")
+        see(staticText("강의 녹음"), "녹음 대기 화면 제목")
+        check(tab("녹음").isSelected, "녹음 칸 선택")
+        gone(button("수업 끝"), "대기에는 수업 끝 없음")
+        tap(button("녹음 시작"), "녹음 시작")
+        see(button("수업 끝"), "녹음 중 화면")
+        see(button("일시정지"), "일시정지 버튼")
+        see(button("방금 표시"), "방금 표시 버튼")
+        // 탭을 옮겼다 와도 녹음 상태가 유지된다
+        tap(tab("대화"), "대화 탭")
+        see(chatInput(), "대화 화면")
+        tap(tab("녹음"), "녹음 탭으로 복귀")
+        see(button("수업 끝"), "녹음 상태 유지")
+        gone(button("녹음 시작"), "다시 대기로 돌아가지 않음")
+        tap(button("수업 끝"), "수업 끝")
+        see(any("공지 1건을 찾았어요"), "수업 녹음 끝 화면")
+        tap(button("대화로 돌아가기"), "대화로 돌아가기")
+        see(chatInput(), "대화 화면 도착")
+        tap(tab("녹음"), "녹음 탭")
+        see(button("녹음 시작"), "끝난 뒤 대기 상태로 돌아감")
+    }
+
+    func testLegacyUrls() {
+        launch("/vault")
+        see(any("금고", exact: true), "옛 /vault가 열림")
+        check(tab("설정").isSelected, "설정 칸 선택")
+        tap(button("뒤로"), "뒤로")
+        see(any("연결된 데이터"), "설정으로 돌아옴")
+        launch("/memory")
+        see(any("답은 세 줄 안으로 짧게"), "옛 /memory가 열림")
+        launch("/routines")
+        see(any("기본 알림", exact: true), "옛 /routines가 열림")
+    }
+
+    // 시각 인수용(lg-nav-scroll): 긴 목록(설정)을 올려 읽으면 탭 바가 줄어든다. 다시 내리면 돌아온다. 캡처는 xcresult 첨부(.qa/flow-shots)로 남긴다.
+    func testScrollMinimizesTabBar() {
+        launch("/settings")
+        see(any("연결된 데이터"), "설정 화면 도착")
+        see(tab("설정"), "탭 바")
+        let before = tab("대화").frame
+        var shrunk = false
+        for i in 0..<8 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+            Thread.sleep(forTimeInterval: 1.0)
+            // 줄어든 탭 바에서는 선택하지 않은 칸이 접근성 트리에서 사라진다
+            if !tab("대화").exists || tab("대화").frame != before { shrunk = true; break }
+            _ = i
+        }
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "lg-nav-scroll"
+        a.lifetime = .keepAlways
+        add(a)
+        check(shrunk, "스크롤하면 탭 바가 줄어듦")
+        // 내렸다가 다시 올리면(위로 읽기) 시스템이 탭 바를 되돌린다
+        for _ in 0..<3 { app.swipeUp() }
+        Thread.sleep(forTimeInterval: 0.5)
+        for _ in 0..<4 { app.swipeDown() }
+        Thread.sleep(forTimeInterval: 1.0)
+        let back = Date().addingTimeInterval(6)
+        while !tab("대화").exists && Date() < back { Thread.sleep(forTimeInterval: 0.3) }
+        check(tab("대화").exists && tab("대화").frame == before, "위로 올리면 탭 바가 돌아옴")
     }
 }

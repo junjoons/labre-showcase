@@ -1,9 +1,8 @@
 import { useContext, useEffect, useRef } from 'react';
 import { Animated, useWindowDimensions, View } from 'react-native';
 import ReAnimated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { Text, useTheme } from '../../theme';
-import { useReduceMotion } from '../recording/RecordingScreen';
-import { bubbleMaxWidth } from './bubbleSize';
+import { Text, useReduceMotion, useTheme } from '../../theme';
+import { bubbleCorners, bubbleMaxWidth } from './bubbleSize';
 import { MarkdownText } from './MarkdownText';
 import { ReduceMotionContext, useSettled } from './motion';
 
@@ -13,6 +12,7 @@ export function Bubble({
   time,
   read,
   plain,
+  status,
 }: {
   from: 'me' | 'labre';
   text: string;
@@ -21,41 +21,50 @@ export function Bubble({
   read?: boolean;
   /** 템플릿·DB 필드로 만든 문구는 Markdown 없이 그대로 */
   plain?: boolean;
+  /** 작업 카드 바로 위 한 문장 상태 안내: 본문(19)보다 한 단계 작은 17/24 */
+  status?: boolean;
 }) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const mine = from === 'me';
   const reduce = useContext(ReduceMotionContext);
   const settled = useSettled();
+  const variant = status ? 'statusLine' : 'body';
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
-      <View
-        style={{
-          maxWidth: bubbleMaxWidth(mine, width),
-          borderRadius: 20,
-          paddingVertical: 10,
-          paddingHorizontal: 14,
-          backgroundColor: mine ? colors.bubbleOut : colors.bubbleIn,
-        }}
-      >
-        {/* 내 말풍선과 템플릿 문구는 평문 그대로, Labre 답변만 Markdown으로 그린다. */}
-        {mine || plain ? (
-          <Text style={{ color: mine ? colors.bubbleOutFg : colors.fg }}>{text}</Text>
-        ) : (
-          <MarkdownText text={text} color={colors.fg} />
-        )}
-      </View>
-      {read ? (
-        // 이미 떠 있던 말풍선에 읽음이 붙을 때만 나타나는 움직임. 처음 그릴 때와 동작 줄이기에서는 바로 보인다.
-        <ReAnimated.View
-          entering={settled && !reduce ? FadeIn.duration(180) : undefined}
-          exiting={reduce ? undefined : FadeOut.duration(120)}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
+        {read ? (
+          // 읽음은 보낸 말풍선 왼쪽 아래(카카오톡 위치). 이미 떠 있던 말풍선에 붙을 때만 나타나는 움직임이고,
+          // 처음 그릴 때와 동작 줄이기에서는 바로 보인다.
+          <ReAnimated.View
+            entering={settled && !reduce ? FadeIn.duration(180) : undefined}
+            exiting={reduce ? undefined : FadeOut.duration(120)}
+          >
+            <Text variant="footnote" style={{ color: colors.fg3 }}>
+              읽음
+            </Text>
+          </ReAnimated.View>
+        ) : null}
+        <View
+          style={{
+            flexShrink: 1,
+            maxWidth: bubbleMaxWidth(mine, width),
+            ...bubbleCorners(mine),
+            paddingVertical: 11,
+            paddingHorizontal: 15,
+            backgroundColor: mine ? colors.bubbleOut : colors.bubbleIn,
+          }}
         >
-          <Text variant="footnote" style={{ color: colors.fg3, textAlign: 'right' }}>
-            읽음
-          </Text>
-        </ReAnimated.View>
-      ) : null}
+          {/* 내 말풍선과 템플릿 문구는 평문 그대로, Labre 답변만 Markdown으로 그린다. */}
+          {mine || plain ? (
+            <Text variant={variant} style={{ color: mine ? colors.bubbleOutFg : colors.fg }}>
+              {text}
+            </Text>
+          ) : (
+            <MarkdownText text={text} color={colors.fg} variant={variant} />
+          )}
+        </View>
+      </View>
       {time ? (
         <Text variant="footnote" tabular style={{ color: colors.fg3 }}>
           {time}
@@ -69,7 +78,7 @@ export function DateDivider({ label }: { label: string }) {
   const { colors } = useTheme();
   return (
     <Text
-      variant="footnote"
+      variant="caption"
       style={{ color: colors.fg2, fontWeight: '600', textAlign: 'center', marginVertical: 6 }}
     >
       {label}
@@ -91,7 +100,7 @@ export function SystemChip({ label }: { label: string }) {
         backgroundColor: colors.fill,
       }}
     >
-      <Text variant="footnote" style={{ color: colors.fg2 }}>
+      <Text variant="caption" style={{ color: colors.fg2 }}>
         {label}
       </Text>
     </View>
@@ -100,7 +109,7 @@ export function SystemChip({ label }: { label: string }) {
 
 const DOTS = 3;
 
-/** 어시스턴트 쪽 '입력 중' 말풍선. 점 3개가 차례로 깜빡이고, 동작 줄이기에서는 멈춘 점이다. */
+/** 어시스턴트 쪽 '작성 중…' 말풍선(점 3개 + 글자). 점이 차례로 깜빡이고, 동작 줄이기에서는 멈춘 점이다. */
 export function TypingBubble() {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -127,28 +136,34 @@ export function TypingBubble() {
     <View style={{ alignItems: 'flex-start' }}>
       <View
         accessible
-        accessibilityLabel="입력 중"
+        accessibilityLabel="작성 중"
         style={{
           flexDirection: 'row',
-          gap: 5,
-          borderRadius: 20,
-          paddingVertical: 15,
+          alignItems: 'center',
+          gap: 8,
+          ...bubbleCorners(false),
+          paddingVertical: 12,
           paddingHorizontal: 16,
           backgroundColor: colors.bubbleIn,
         }}
       >
-        {values.map((v, i) => (
-          <Animated.View
-            key={i}
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: 3.5,
-              backgroundColor: colors.fg2,
-              opacity: v,
-            }}
-          />
-        ))}
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          {values.map((v, i) => (
+            <Animated.View
+              key={i}
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: 3.5,
+                backgroundColor: colors.fg2,
+                opacity: v,
+              }}
+            />
+          ))}
+        </View>
+        <Text variant="footnote" style={{ color: colors.fg2 }}>
+          작성 중…
+        </Text>
       </View>
     </View>
   );

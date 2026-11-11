@@ -17,7 +17,7 @@
 //   it: 오류 회차는 complete:false, --resume은 못 한 것만 다시 돈다. 일부만 고른 회차는 complete가 될 수 없다
 //   it: 예약 금액에 닿으면 새 시나리오를 시작하지 않고 complete:false로 남긴다
 //   it: 키가 없으면 모델을 부르지 않고 2, base-ref가 커밋 해시가 아니거나 모델 id가 이상하면 거부한다
-//   it: run.mjs가 명령을 예산과 함께 등록했다(예약은 --plan 계산, 실행 상한 13회)
+//   it: run.mjs가 명령을 예산과 함께 등록했다(예약은 --plan 계산, 실행 상한 40회)
 // describe: v2 러너: 시험용 다루기(가짜 시험용 폴더로만 시험)
 //   it: LABRE_HOLDOUT_DIR 없이 --set holdout이면 시작 전에 거부한다(2)
 //   it: 시험용은 그 폴더의 results/에만 쓰고, 출력에는 항목별 합계와 겹침 점수(숫자)만 낸다

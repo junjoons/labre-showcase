@@ -1,57 +1,46 @@
 import { View } from 'react-native';
-import { Button, Card, StatusTag } from '../../../components/display';
+import { Button } from '../../../components/display';
 import { Text, useTheme } from '../../../theme';
 import type { TaskStep } from './taskCardModel';
-import { Icon } from '../../../components/icons';
+import { TaskTimeline } from './TaskTimeline';
 
-const MARK = { active: '●', todo: '○' } as const;
-
+/**
+ * 작업 진행 카드(받은 말풍선 색, 모서리 22). 단계 기록 + 라이브 뷰·중지.
+ * 그 작업의 승인이 대기 중이면 버튼을 숨긴다(actions=false): 위쪽 '작업 중' 칩과 승인 카드의 취소가 맡는다.
+ */
 export function TaskCard({
   title,
   steps,
+  actions = true,
+  onOpenLive,
   onStop,
 }: {
   title: string;
   steps: TaskStep[];
+  actions?: boolean;
+  onOpenLive?: () => void;
   onStop: () => void;
 }) {
   const { colors } = useTheme();
   return (
-    <Card kind="chat">
-      <StatusTag tone="fill">작업 진행</StatusTag>
-      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
-        {title}
-      </Text>
-      <View style={{ marginTop: 8, gap: 6 }} accessibilityLabel="작업 단계">
-        {steps.map((s, i) => (
-          <View key={`${i}-${s.label}`} style={{ flexDirection: 'row', gap: 8 }}>
-            {s.state === 'done' ? (
-              <View style={{ width: 18, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="check" size={16} color={colors.accentText} />
-              </View>
-            ) : (
-              <Text
-                variant="subhead"
-                style={{ color: s.state === 'todo' ? colors.fg2 : colors.accentText }}
-              >
-                {MARK[s.state]}
-              </Text>
-            )}
-            <Text
-              variant="subhead"
-              style={{
-                color: s.state === 'todo' ? colors.fg2 : colors.fg,
-                fontWeight: s.state === 'active' ? '700' : '400',
-              }}
-            >
-              {s.label}
-            </Text>
-          </View>
-        ))}
+    <View style={{ backgroundColor: colors.bubbleIn, borderRadius: 22, padding: 16, gap: 10 }}>
+      <View style={{ gap: 2 }}>
+        <Text variant="footnote" style={{ color: colors.fg2 }}>
+          작업 진행
+        </Text>
+        <Text variant="bodyStrong" style={{ fontWeight: '700' }}>
+          {title}
+        </Text>
       </View>
-      <View style={{ marginTop: 12 }}>
-        <Button variant="secondary" title="중지" onPress={onStop} />
-      </View>
-    </Card>
+      <TaskTimeline steps={steps} />
+      {actions ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {onOpenLive ? (
+            <Button variant="secondary" title="라이브 뷰" onPress={onOpenLive} />
+          ) : null}
+          <Button variant="secondary" title="중지" onPress={onStop} />
+        </View>
+      ) : null}
+    </View>
   );
 }

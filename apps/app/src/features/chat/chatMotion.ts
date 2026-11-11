@@ -157,3 +157,41 @@ export function scrollPlan(a: {
   const scroll = a.stick ? a.offset > 0 : a.nearBottom && a.offset > 0;
   return { scroll, animated: scroll && !a.reduce };
 }
+
+/**
+ * 행이 들어올 때의 움직임 종류. send=보낸 말풍선 스프링, row=새 행 페이드+올라옴, swap=같은 칸 내용 교체 페이드,
+ * fade=동작 줄이기의 제자리 크로스페이드(스프링·이동·확대 없음), none=처음 그리는 행.
+ */
+export type EntryKind = 'send' | 'row' | 'swap' | 'fade' | 'none';
+
+export function entryKind(a: {
+  kind: string;
+  fresh: boolean;
+  settled: boolean;
+  reduce: boolean;
+}): EntryKind {
+  if (!a.fresh && !a.settled) return 'none';
+  if (a.reduce) return 'fade';
+  if (a.fresh) return a.kind === 'me' ? 'send' : 'row';
+  return 'swap';
+}
+
+/**
+ * 작업 카드 바로 위 한 문장 상태 안내 말풍선의 id. 받은 말풍선 바로 다음 행이 작업 카드일 때만(목 대화의 card:'task' 포함).
+ * 본문(19)보다 한 단계 작은 17/24로 그린다.
+ */
+export function statusLineIds(
+  rows: readonly { id: string; kind: string; card?: string }[],
+): Set<string> {
+  const out = new Set<string>();
+  rows.forEach((r, i) => {
+    const next = rows[i + 1];
+    if (
+      r.kind === 'labre' &&
+      next &&
+      (next.kind === 'task' || (next.kind === 'card' && next.card === 'task'))
+    )
+      out.add(r.id);
+  });
+  return out;
+}

@@ -11,17 +11,31 @@ import { RoutineCancelledCard, RoutineSavedCard } from './cards/RoutineCards';
 import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
 import { Bubble, TypingBubble } from './Bubble';
-import { toApprovalScope, type LiveItem } from './liveModel';
+import { taskActionsVisible, type LiveItem } from './liveModel';
+import type { ApprovalScope } from './cards/taskCardModel';
 import { MotionRow } from './motion';
 
 /** 행이 쓰는 동작. 화면이 한 번만 만들어 넘기므로 행 props가 바뀌지 않는다 */
 export interface RowActions {
   live: SupabaseProvider | null;
   openLive: (taskId: string | null) => void;
+  /** 승인 응답. 실제 대화는 approvals 행을 쓰고, QA 장면은 고정 스냅샷에서 행을 뺀다 */
+  respond: (approvalId: string, decision: 'approved' | 'denied', scope?: ApprovalScope) => void;
+  cancelTask: (taskId: string) => void;
+  /** 입력창 위에 떠 있는 승인. 그 작업의 카드 버튼을 숨긴다 */
+  docked: { taskId: string | null } | null;
 }
 
-function Content({ item, actions }: { item: LiveItem; actions: RowActions }) {
-  const { live, openLive } = actions;
+function Content({
+  item,
+  actions,
+  status,
+}: {
+  item: LiveItem;
+  actions: RowActions;
+  status: boolean;
+}) {
+  const { live, openLive, respond } = actions;
   switch (item.kind) {
     case 'me':
     case 'labre':
@@ -31,6 +45,7 @@ function Content({ item, actions }: { item: LiveItem; actions: RowActions }) {
           text={item.text}
           read={'read' in item && item.read}
           plain={item.kind === 'labre' && item.plain}
+          status={status}
         />
       );
     case 'typing':
@@ -40,21 +55,20 @@ function Content({ item, actions }: { item: LiveItem; actions: RowActions }) {
         <TaskCard
           title={item.title}
           steps={item.steps}
-          onStop={() => void live!.cancelTask(item.taskId)}
+          actions={taskActionsVisible(item.taskId, actions.docked)}
+          onOpenLive={() => openLive(item.taskId)}
+          onStop={() => actions.cancelTask(item.taskId)}
         />
       );
     case 'approval':
       return (
+        // 가장 최근 대기 승인은 입력창 위에 선다(ChatScreen). 여기는 그보다 앞서 쌓인 대기 승인이다.
         <ApprovalCard
           what={item.what}
           where={item.where}
-          value=""
           aiUse={item.aiUse}
-          // 승인 뒤에도 대화에 머문다: 진행 단계와 결과 카드가 이어서 올라온다.
-          onApprove={(scope) =>
-            void live!.respondApproval(item.approvalId, 'approved', toApprovalScope(scope))
-          }
-          onDeny={() => void live!.respondApproval(item.approvalId, 'denied')}
+          onApprove={(scope) => respond(item.approvalId, 'approved', scope)}
+          onDeny={() => respond(item.approvalId, 'denied')}
         />
       );
     case 'handoff':
@@ -110,11 +124,14 @@ export const LiveRow = memo(function LiveRow({
   item,
   highlighted,
   fresh,
+  status,
   actions,
 }: {
   item: LiveItem;
   highlighted: boolean;
   fresh: boolean;
+  /** 작업 카드 바로 위 한 문장 상태 안내(17/24) */
+  status: boolean;
   actions: RowActions;
 }) {
   const { colors } = useTheme();
@@ -127,7 +144,7 @@ export const LiveRow = memo(function LiveRow({
           borderColor: highlighted ? colors.accent : 'transparent',
         }}
       >
-        <Content item={item} actions={actions} />
+        <Content item={item} actions={actions} status={status} />
       </View>
     </MotionRow>
   );

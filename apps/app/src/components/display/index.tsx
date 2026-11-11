@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, useTheme } from '../../theme';
+import { GlassCircle } from '../glass';
 import { tagStyle, TOUCH_MIN, type TagTone } from './tagTone';
 
 export { tagStyle, TOUCH_MIN, type TagTone } from './tagTone';
@@ -14,29 +15,10 @@ export function GlassButton({
   onPress: () => void;
   label: string;
 }) {
-  const { colors, scheme } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{
-        width: TOUCH_MIN,
-        height: TOUCH_MIN,
-        borderRadius: TOUCH_MIN / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.glass,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.glassBorder,
-        shadowColor: '#000',
-        shadowOpacity: scheme === 'dark' ? 0.4 : 0.06,
-        shadowRadius: scheme === 'dark' ? 2 : 10,
-        shadowOffset: { width: 0, height: 3 },
-      }}
-    >
+    <GlassCircle size={TOUCH_MIN} label={label} onPress={onPress}>
       {children}
-    </Pressable>
+    </GlassCircle>
   );
 }
 

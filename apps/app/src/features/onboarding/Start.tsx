@@ -33,11 +33,7 @@ export function Start({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
           </Text>
         </View>
 
-        <Text
-          variant="title1"
-          style={{ fontWeight: '700', lineHeight: 38 }}
-          accessibilityRole="header"
-        >
+        <Text variant="title1" accessibilityRole="header">
           {'학교가 한 말 중\n나한테 해당하는 마감만\n먼저 알려드려요'}
         </Text>
 

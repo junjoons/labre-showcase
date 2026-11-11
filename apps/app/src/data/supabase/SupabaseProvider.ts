@@ -322,7 +322,9 @@ export class SupabaseProvider implements DataProvider {
         'tasks?select=id,goal,status,created_at,finished_at&order=created_at.desc&limit=20',
       ),
       this.call('approvals?select=id,task_id,tier,action,summary,status&status=eq.pending'),
-      this.call('task_steps?select=id,task_id,action,target,result&order=id.desc&limit=200'),
+      this.call(
+        'task_steps?select=id,task_id,action,target,result,created_at&order=id.desc&limit=200',
+      ),
       this.call('conversation_state?select=typing_until&limit=1'),
     ]);
     return {

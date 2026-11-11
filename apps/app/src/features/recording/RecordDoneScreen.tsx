@@ -131,7 +131,7 @@ export function RecordDoneScreen() {
 
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={() => router.dismissTo('/')}
           style={{
             marginTop: 20,
             minHeight: TOUCH_MIN,

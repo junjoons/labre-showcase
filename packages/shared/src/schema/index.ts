@@ -147,6 +147,10 @@ export const permissionSchema = z.object({
   site: z.string().min(1),
   action_kind: z.string().min(1),
   until: ts.nullable(),
+  /** 022부터 DB가 채운다(default now()). 앱의 항상 허용 목록이 보여 준다 */
+  created_at: ts.optional(),
+  /** 이 허가를 만든 승인 행(022). 워커가 resume에서 넣고, 학생이 직접 넣은 행은 null이다 */
+  source_approval_id: id.nullable().optional(),
 });
 export type Permission = z.infer<typeof permissionSchema>;
 

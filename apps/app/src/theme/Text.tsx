@@ -7,16 +7,17 @@ import { textStyle, TYPE_SCALE, type TextVariant } from './textStyle';
 export function Text({
   variant = 'body',
   tabular,
+  plain,
   style,
   ...rest
-}: TextProps & { variant?: TextVariant; tabular?: boolean }) {
+}: TextProps & { variant?: TextVariant; tabular?: boolean; plain?: boolean }) {
   const { colors } = useTheme();
   return (
     <RNText
       lineBreakStrategyIOS="hangul-word"
       maxFontSizeMultiplier={TYPE_SCALE[variant].maxScale}
       {...rest}
-      style={[{ color: colors.fg }, textStyle(variant, tabular), style]}
+      style={[{ color: colors.fg }, textStyle(variant, tabular, plain), style]}
     />
   );
 }

@@ -10,3 +10,13 @@ export function bubbleMaxWidth(mine: boolean, windowWidth: number): number {
  * 단어마다 줄이 바뀐다. 내용 폭에서 시작해 최대 폭에서만 줄어들게 한다.
  */
 export const listItemBodyStyle = { flexShrink: 1 } as const;
+
+/** 말풍선 모서리(v3): 22, 꼬리 쪽(보낸 것은 오른쪽 아래, 받은 것은 왼쪽 아래)만 8 */
+export function bubbleCorners(mine: boolean) {
+  return {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderBottomLeftRadius: mine ? 22 : 8,
+    borderBottomRightRadius: mine ? 8 : 22,
+  } as const;
+}

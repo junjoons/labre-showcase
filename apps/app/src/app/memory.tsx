@@ -1,5 +1,6 @@
-import { MemoryScreen } from '../features/memory/MemoryScreen';
+import { Redirect } from 'expo-router';
 
+// 옛 URL. 설정 탭 안 하위 화면으로 보낸다.
 export default function Screen() {
-  return <MemoryScreen />;
+  return <Redirect href="/settings/memory" withAnchor />;
 }

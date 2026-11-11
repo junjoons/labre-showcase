@@ -1,22 +1,26 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Fragment } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Settings, View } from 'react-native';
 import { Card, SectionLabel } from '../../components/display';
 import { Segment } from '../../components/input';
 import { useData, useSyncLabel } from '../../data';
 import type { DeadlineItem, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { addDays } from '../chat/cards/DeadlineCard';
-import { dDay, formatDay } from '../../../../../packages/shared/src/date/seoul';
+import { formatDay } from '../../../../../packages/shared/src/date/seoul';
+import { TopScrim } from '../../components/TopScrim';
 import { DeadlineRow } from './DeadlineRow';
 import { summarize } from './remaining';
 import { WeekEmpty } from './WeekEmpty';
 import { NextWeekFooter } from './NextWeek';
-import { Screen } from '../../components/Screen';
-import { ScreenHeader } from '../../components/ScreenHeader';
 
 type Seg = 'this' | 'next';
+
+// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면을 뺀다.
+declare const process: { env: { EXPO_PUBLIC_QA?: string } };
+// QA 빌드 전용: launch arg -qaWeekSeg next 는 다음 주 칸으로 시작한다(캡처용).
+const QA_NEXT = process.env.EXPO_PUBLIC_QA === '1' && Settings.get('qaWeekSeg') === 'next';
 
 function range(start: string) {
   const [, m1, d1] = start.split('-').map(Number);
@@ -28,7 +32,7 @@ export function WeekScreen() {
   const { colors } = useTheme();
   const data = useData();
   const router = useRouter();
-  const [seg, setSeg] = useState<Seg>('this');
+  const [seg, setSeg] = useState<Seg>(QA_NEXT ? 'next' : 'this');
   const [week, setWeek] = useState<WeekView | null>(null);
   const now = data.now();
   const synced = useSyncLabel();
@@ -58,7 +62,7 @@ export function WeekScreen() {
     items.map((d, i) => (
       <Fragment key={d.id}>
         {i > 0 ? <View style={{ height: 1, backgroundColor: colors.sep }} /> : null}
-        <DeadlineRow item={d} days={dDay(d.ymd, now)} now={now} onPress={() => open(d.id)} />
+        <DeadlineRow item={d} now={now} onPress={() => open(d.id)} />
       </Fragment>
     ));
 
@@ -72,10 +76,12 @@ export function WeekScreen() {
       }`
     : '';
 
+  // 스크롤 뷰가 화면 바로 아래 첫 자식이어야 iOS 26 탭 바가 스크롤에 따라 줄어든다. 안전 영역과 탭 바 높이는 시스템이 안쪽 여백으로 처리한다.
   return (
-    <Screen tone="grouped">
-      <ScreenHeader label="대화로" />
+    <>
       <ScrollView
+        style={{ flex: 1, backgroundColor: colors.grouped }}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32, gap: 22 }}
       >
         <View style={{ gap: 4, paddingHorizontal: 16 }}>
@@ -99,10 +105,10 @@ export function WeekScreen() {
           <WeekEmpty onPreviewNext={() => setSeg('next')} />
         ) : null}
 
-        {week && seg === 'this' && week.changes.length + week.needsCheck.length > 0 ? (
+        {week && week.changes.length + week.needsCheck.length > 0 ? (
           <View>
             <SectionLabel>바뀐 것 · 확인 필요</SectionLabel>
-            <Card>{rows([...week.changes, ...week.needsCheck])}</Card>
+            <Card style={{ borderRadius: 26 }}>{rows([...week.changes, ...week.needsCheck])}</Card>
           </View>
         ) : null}
 
@@ -111,7 +117,7 @@ export function WeekScreen() {
             <SectionLabel>
               {formatDay(ymd, now, 'default').replace(/^(\d+)\/(\d+)\((.)\)$/, '$1월 $2일 $3요일')}
             </SectionLabel>
-            <Card>{rows(items)}</Card>
+            <Card style={{ borderRadius: 26 }}>{rows(items)}</Card>
           </View>
         ))}
 
@@ -122,6 +128,7 @@ export function WeekScreen() {
         ) : null}
         {week && seg === 'next' && all.length > 0 ? <NextWeekFooter /> : null}
       </ScrollView>
-    </Screen>
+      <TopScrim tone="grouped" />
+    </>
   );
 }

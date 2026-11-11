@@ -5,7 +5,7 @@ import { Card, SectionLabel, TOUCH_MIN } from '../../../components/display';
 import { useData } from '../../../data';
 import type { WeekView } from '../../../data';
 import { Text, useTheme } from '../../../theme';
-import { addDays, shortDate, weekdayOf } from './DeadlineCard';
+import { addDays, DeadlineColumn, shortDate, weekdayOf } from './DeadlineCard';
 
 export function BriefingCard() {
   const { colors } = useTheme();
@@ -52,29 +52,15 @@ export function BriefingCard() {
               borderTopColor: colors.sep,
             }}
           >
-            <View style={{ width: 72 }}>
-              <Text variant="subhead" style={{ fontWeight: '600' }}>
-                {`${shortDate(d.ymd)}(${weekdayOf(d.ymd)})`}
-              </Text>
-              <Text variant="footnote" tabular style={{ color: colors.fg2 }}>
-                {d.time}
-              </Text>
-            </View>
             <View style={{ flex: 1 }}>
-              <Text variant="subhead">{d.title}</Text>
-            </View>
-            <View
-              style={{
-                borderRadius: 10,
-                paddingVertical: 2,
-                paddingHorizontal: 8,
-                backgroundColor: colors.fill,
-              }}
-            >
+              <Text variant="subhead" style={{ fontWeight: '600' }}>
+                {d.title}
+              </Text>
               <Text variant="footnote" style={{ color: colors.fg2 }}>
-                {d.source}
+                {`${shortDate(d.ymd)}(${weekdayOf(d.ymd)}) · ${d.source}`}
               </Text>
             </View>
+            <DeadlineColumn ymd={d.ymd} time={d.time} now={data.now()} />
           </View>
         ))}
       </View>

@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { Card, SourceChip, StatusTag, TOUCH_MIN } from '../../../components/display';
 import { useData } from '../../../data';
 import type { DeadlineItem } from '../../../data';
 import { Text, useTheme } from '../../../theme';
+import { deadlineColumn, deadlineColumnWidth } from './deadlineColumn';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -24,6 +25,40 @@ export function addDays(ymd: string, n: number): string {
   const t = new Date(`${ymd}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() + n);
   return t.toISOString().slice(0, 10);
+}
+
+/** 오른쪽 고정 폭 열: 시각 + D-day 칩을 한 줄에(줄바꿈 금지). 고정폭 숫자(tabular-nums)는 이 열의 시각에만. */
+export function DeadlineColumn({
+  ymd,
+  time,
+  now,
+  col: given,
+}: {
+  ymd: string;
+  time: string;
+  now: Date;
+  /** 칩을 바꿔 쓰는 행(변경·확인 필요·선택)이 미리 계산한 열 */
+  col?: ReturnType<typeof deadlineColumn>;
+}) {
+  const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const col = given ?? deadlineColumn({ ymd, time }, now);
+  return (
+    <View
+      style={{
+        width: deadlineColumnWidth(fontScale),
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 8,
+      }}
+    >
+      <Text variant="meta" tabular numberOfLines={1} style={{ color: colors.fg2 }}>
+        {col.time}
+      </Text>
+      <StatusTag tone={col.chip.tone}>{col.chip.label}</StatusTag>
+    </View>
+  );
 }
 
 export function DeadlineCard() {
@@ -47,15 +82,15 @@ export function DeadlineCard() {
 
   return (
     <Card kind="chat">
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <StatusTag tone="dday">D-1</StatusTag>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <SourceChip>{item.source}</SourceChip>
+        <DeadlineColumn ymd={item.ymd} time={item.time} now={data.now()} />
       </View>
       <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {item.title}
       </Text>
       <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
-        {`내일(${weekdayOf(item.ymd)}) ${item.time}까지 · ${item.todo}`}
+        {`${shortDate(item.ymd)}(${weekdayOf(item.ymd)}) · ${item.todo}`}
       </Text>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
         <Pressable

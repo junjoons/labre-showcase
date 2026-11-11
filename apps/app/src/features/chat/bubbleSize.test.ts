@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bubbleMaxWidth, listItemBodyStyle } from './bubbleSize';
+import { bubbleCorners, bubbleMaxWidth, listItemBodyStyle } from './bubbleSize';
 import { DEADLINES_REPLY } from './qaChatFixture';
 import { parseMarkdown } from './markdown';
 
@@ -27,5 +27,22 @@ describe('D-53 재현 픽스처', () => {
     expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'list']);
     const list = blocks[1];
     expect(list?.type === 'list' && list.ordered && list.items.length).toBe(6);
+  });
+});
+
+describe('bubbleCorners(말풍선 모서리, v3)', () => {
+  it('모서리 22, 꼬리 쪽 아래 모서리만 8(보낸 말풍선은 오른쪽, 받은 말풍선은 왼쪽)', () => {
+    expect(bubbleCorners(true)).toEqual({
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      borderBottomLeftRadius: 22,
+      borderBottomRightRadius: 8,
+    });
+    expect(bubbleCorners(false)).toEqual({
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      borderBottomLeftRadius: 8,
+      borderBottomRightRadius: 22,
+    });
   });
 });

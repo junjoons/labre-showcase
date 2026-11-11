@@ -52,7 +52,10 @@ export function MemorySavedChip({ body }: { body: string }) {
       <Text variant="footnote" numberOfLines={2} style={{ color: colors.fg2, flexShrink: 1 }}>
         {`기억했어요 · ${body}`}
       </Text>
-      <ChipButton label="보기" onPress={() => router.push('/memory')} />
+      <ChipButton
+        label="보기"
+        onPress={() => router.push('/settings/memory', { withAnchor: true })}
+      />
     </Chip>
   );
 }

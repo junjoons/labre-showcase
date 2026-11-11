@@ -1,10 +1,11 @@
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { entryKind, type EntryKind } from './chatMotion';
 
 // 대화 목록의 등장·퇴장·이동은 모두 react-native-reanimated의 entering/exiting/layout 하나로 통일한다.
 // 목록은 뒤집힌(inverted) FlatList라 칸 안의 y축도 뒤집혀 있다. 그래서 위에서 내려오는 FadeInUp이 화면에서는 아래에서 올라온다.
 
-/** 동작 줄이기가 켜져 있으면 등장·퇴장·이동·스크롤 애니메이션을 모두 끈다 */
+/** 동작 줄이기: 스프링·이동·확대·스크롤 애니메이션을 끄고 제자리 크로스페이드만 한다 */
 export const ReduceMotionContext = createContext(false);
 
 /** 보낸 말풍선: 아래에서 짧은 스프링으로 */
@@ -16,6 +17,18 @@ export const SWAP_IN = FadeIn.duration(180);
 export const ROW_OUT = FadeOut.duration(140);
 /** 다른 행이 밀리고 높이가 바뀔 때 */
 export const LIST_LAYOUT = LinearTransition.springify().damping(34).stiffness(420);
+
+/** 동작 줄이기: 같은 자리에서 짧게 페이드(이동·확대 없음) */
+export const CROSS_IN = FadeIn.duration(160);
+export const CROSS_OUT = FadeOut.duration(120);
+
+const ENTERING: Record<EntryKind, typeof SEND_IN | typeof SWAP_IN | undefined> = {
+  send: SEND_IN,
+  row: ROW_IN,
+  swap: SWAP_IN,
+  fade: CROSS_IN,
+  none: undefined,
+};
 
 /** 마운트 직후 이 시간 안의 렌더는 처음 그리는 것이라 애니메이션하지 않는다 */
 const SETTLE_MS = 300;
@@ -41,17 +54,9 @@ export function MotionRow({
 }) {
   const reduce = useContext(ReduceMotionContext);
   const settled = useSettled();
-  const entering = reduce
-    ? undefined
-    : fresh
-      ? kind === 'me'
-        ? SEND_IN
-        : ROW_IN
-      : settled
-        ? SWAP_IN
-        : undefined;
+  const entering = ENTERING[entryKind({ kind, fresh, settled, reduce })];
   return (
-    <Animated.View key={kind} entering={entering} exiting={reduce ? undefined : ROW_OUT}>
+    <Animated.View key={kind} entering={entering} exiting={reduce ? CROSS_OUT : ROW_OUT}>
       {children}
     </Animated.View>
   );

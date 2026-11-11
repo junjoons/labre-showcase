@@ -1,15 +1,56 @@
-import { LABRE_COLORS, LABRE_DARK, type LabreTheme } from '../../../../packages/shared/src/tokens';
+import { LABRE_DARK, LABRE_LIGHT, type LabreTheme } from '../../../../packages/shared/src/tokens';
 
-// packages/shared는 그대로 두고 앱에서만 다크 글자 색을 덮어쓴다(D-32 실기기 피드백).
-// 다크 배경(#000, surface #1C1C1E, surface2 #2C2C2E) 위 대비: fg 7:1 이상, fg2·fg3 4.5:1 이상.
-export const APP_DARK: LabreTheme = {
-  ...LABRE_DARK,
-  fg: '#FCFCFE',
-  fg2: '#C7C7CF',
-  fg3: '#A0A0A8',
+// packages/shared는 그대로 두고 앱에서만 v3 색(docs/design/liquid-glass-1109/DESIGN.md colors)으로 덮어쓴다(D-32 선례, D-88).
+// urgent: D-0·D-1 채움 칩 색. glassSolid: 유리 대체(투명도 줄이기·API 없음)용 불투명 면.
+export type AppTheme = LabreTheme & { readonly urgent: string; readonly glassSolid: string };
+
+export const APP_LIGHT: AppTheme = {
+  ...LABRE_LIGHT,
+  grouped: '#F4F4F7',
+  fg: '#111114',
+  fg2: '#4E4E55',
+  fg3: '#67676E',
+  accentSoft: '#E4F3EC',
+  bubbleIn: '#F1F1F4',
+  ddFg: '#B0300C',
+  chkFg: '#7E5300',
+  chkBg: '#FFF1CF',
+  destructive: '#C4161C',
+  urgent: '#B0300C',
+  glassSolid: '#EEEEF2',
 };
 
-export const APP_COLORS: { light: LabreTheme; dark: LabreTheme } = {
-  light: LABRE_COLORS.light,
+export const APP_DARK: AppTheme = {
+  ...LABRE_DARK,
+  fg: '#F5F5F7',
+  fg2: '#CACAD1',
+  fg3: '#A2A2AA',
+  accentFg: '#00160E',
+  bubbleIn: '#232327',
+  ddFg: '#FF8A6E',
+  urgent: '#FF8A6E',
+  glassSolid: '#2A2A2E',
+};
+
+export const APP_COLORS: { light: AppTheme; dark: AppTheme } = {
+  light: APP_LIGHT,
   dark: APP_DARK,
+};
+
+// 손쉬운 사용 '명암 높이기' 한 벌: 보조 글자 한 단계 진하게, 구분선·유리 테두리 진하게.
+export const APP_COLORS_HC: { light: AppTheme; dark: AppTheme } = {
+  light: {
+    ...APP_LIGHT,
+    fg2: '#3A3A41',
+    fg3: '#4E4E55',
+    sep: 'rgba(60,60,67,0.42)',
+    glassBorder: 'rgba(0,0,0,0.36)',
+  },
+  dark: {
+    ...APP_DARK,
+    fg2: '#E2E2E8',
+    fg3: '#CACAD1',
+    sep: 'rgba(160,160,166,0.7)',
+    glassBorder: 'rgba(255,255,255,0.42)',
+  },
 };

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readDataConfig, resolveProvider } from './config';
 import { subscribeTaskSteps, type SocketLike } from './realtime';
 import { SupabaseProvider } from './SupabaseProvider';
+import { approvalScope } from '../../features/chat/cards/taskCardModel';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (role: string) => `${b64({ alg: 'HS256' })}.${b64({ role })}.sig`;
@@ -276,12 +277,12 @@ describe('SupabaseProvider 루틴(D-60)', () => {
 describe('SupabaseProvider', () => {
   it('승인 응답은 pending 행만 바꾼다', async () => {
     const { p, calls } = provider(() => [{ id: 'a1' }]);
-    expect(await p.respondApproval('a1', 'approved', 'task')).toBe(true);
+    expect(await p.respondApproval('a1', 'approved', 'once')).toBe(true);
     expect(calls[0]!.url).toContain('approvals?id=eq.a1&status=eq.pending');
     expect(calls[0]!.init.method).toBe('PATCH');
     expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({
       status: 'approved',
-      scope: 'task',
+      scope: 'once',
     });
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe(
       'Bearer user-jwt',
@@ -308,6 +309,22 @@ describe('SupabaseProvider', () => {
       scope: null,
     });
     expect(calls).toHaveLength(2);
+  });
+  it('승인 카드의 범위(approvalScope)는 요청 본문에 once로 가고 always는 가지 않는다(워커 resume이 always를 영구 허가로 넓힘)', async () => {
+    const { p, calls } = provider(() => [{ id: 'a1' }]);
+    await p.respondApproval('a1', 'approved', approvalScope());
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body.scope).toBe('once');
+    expect(body.scope).not.toBe('always');
+  });
+  it('단계 기록은 task_steps 시각을 같이 읽는다', async () => {
+    const { p, calls } = provider(() => []);
+    await p.loadChat();
+    expect(
+      calls.some((c) =>
+        c.url.includes('task_steps?select=id,task_id,action,target,result,created_at'),
+      ),
+    ).toBe(true);
   });
   it('이미 결정된 승인은 false', async () => {
     const { p } = provider(() => []);

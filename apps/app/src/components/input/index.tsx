@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, Switch as RNSwitch, useWindowDimensions, View } from 'react-native';
 import { Text, useTheme } from '../../theme';
+import { Glass } from '../glass';
 import { Icon } from '../icons';
 import { filledCells, levelWord, progressRatio } from './meter';
 
@@ -15,17 +16,20 @@ export function Segment({
   onChange: (i: number) => void;
   label: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, a11y } = useTheme();
+  // 캡슐 트랙. 큰 글자에서는 높이가 글자를 따라 늘어난다(minHeight, 반지름은 항상 캡슐).
   return (
     <View
       accessibilityRole="tablist"
       accessibilityLabel={label}
       style={{
         minHeight: 44,
-        borderRadius: 22,
+        borderRadius: 999,
         padding: 3,
         flexDirection: 'row',
         backgroundColor: colors.fill,
+        borderWidth: a11y.increaseContrast ? 1 : 0,
+        borderColor: colors.sep,
       }}
     >
       {options.map((o, i) => (
@@ -39,7 +43,8 @@ export function Segment({
             flex: 1,
             minHeight: 38,
             paddingHorizontal: 6,
-            borderRadius: 19,
+            paddingVertical: 4,
+            borderRadius: 999,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: i === value ? colors.splitThumb : 'transparent',
@@ -53,7 +58,7 @@ export function Segment({
               : null),
           }}
         >
-          <Text variant="subhead" style={{ fontSize: 15, fontWeight: '600' }}>
+          <Text variant="meta" style={{ fontWeight: '600', textAlign: 'center' }}>
             {o}
           </Text>
         </Pressable>
@@ -62,6 +67,7 @@ export function Segment({
   );
 }
 
+// 시스템 iOS 26 스위치. 접근성 라벨을 그대로 둬 XCUITest가 같은 이름으로 찾는다. 히트 영역은 67x44.
 export function Switch({
   value,
   onChange,
@@ -71,35 +77,16 @@ export function Switch({
   onChange: (v: boolean) => void;
   label: string;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: value }}
-      onPress={() => onChange(!value)}
-      style={{ width: 67, height: 44, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <View
-        style={{
-          width: 51,
-          height: 31,
-          borderRadius: 16,
-          padding: 2,
-          justifyContent: 'center',
-          alignItems: value ? 'flex-end' : 'flex-start',
-          backgroundColor: value
-            ? colors.accent
-            : scheme === 'dark'
-              ? colors.fill
-              : 'rgba(120,120,128,0.32)',
-        }}
-      >
-        <View
-          style={{ width: 27, height: 27, borderRadius: 14, backgroundColor: colors.splitThumb }}
-        />
-      </View>
-    </Pressable>
+    <View style={{ width: 67, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <RNSwitch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.accent }}
+      />
+    </View>
   );
 }
 
@@ -186,6 +173,7 @@ export function GroupRow({
 }
 
 // 스크림은 탭을 먹기만 하고 닫지 않는다. 닫기는 버튼으로만.
+// 모양만 시안대로: 모서리 38, 화면 가장자리 8 띄움, 바탕은 Glass 한 겹(투명도 줄이기면 불투명). 시트 안 버튼은 일반 버튼.
 export function BottomSheet({
   visible,
   title,
@@ -206,45 +194,42 @@ export function BottomSheet({
         <View
           accessibilityViewIsModal
           accessibilityLabel={title}
-          style={{
-            borderTopLeftRadius: 36,
-            borderTopRightRadius: 36,
-            padding: 20,
-            backgroundColor: colors.surface,
-          }}
+          style={{ marginHorizontal: 8, marginBottom: 8 }}
         >
-          <View
-            style={{
-              width: 36,
-              height: 5,
-              borderRadius: 3,
-              alignSelf: 'center',
-              backgroundColor: colors.sep,
-              marginBottom: 12,
-            }}
-          />
-          <Text variant="title2" style={{ fontWeight: '700', marginBottom: 12 }}>
-            {title}
-          </Text>
-          {children}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={actionLabel}
-            onPress={onAction}
-            style={{
-              minHeight: 52,
-              paddingVertical: 8,
-              borderRadius: 26,
-              marginTop: 16,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.accent,
-            }}
-          >
-            <Text variant="headline" style={{ color: colors.accentFg, fontWeight: '700' }}>
-              {actionLabel}
+          <Glass style={{ borderRadius: 38, padding: 20 }}>
+            <View
+              style={{
+                width: 36,
+                height: 5,
+                borderRadius: 3,
+                alignSelf: 'center',
+                backgroundColor: colors.sep,
+                marginBottom: 12,
+              }}
+            />
+            <Text variant="title2" style={{ marginBottom: 12 }}>
+              {title}
             </Text>
-          </Pressable>
+            {children}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={actionLabel}
+              onPress={onAction}
+              style={{
+                minHeight: 52,
+                paddingVertical: 8,
+                borderRadius: 26,
+                marginTop: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.accent,
+              }}
+            >
+              <Text variant="headline" style={{ color: colors.accentFg, fontWeight: '700' }}>
+                {actionLabel}
+              </Text>
+            </Pressable>
+          </Glass>
         </View>
       </View>
     </Modal>

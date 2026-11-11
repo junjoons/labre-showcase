@@ -331,6 +331,80 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
   },
 };
 
+// D-91 작업 진행·승인 장면. 가짜 데이터(실제 학생 데이터 없음). 단계 시각은 task_steps.created_at 값이다.
+const agentMessages: MessageRow[] = [
+  {
+    id: 'g1',
+    direction: 'in',
+    body: '교내장학 신청해 줘',
+    ...base,
+    created_at: '2026-03-04T00:58:00Z',
+    read_at: '2026-03-04T00:58:02Z',
+  },
+  {
+    id: 'g2',
+    direction: 'out',
+    body: '맡겨 주신 교내장학 신청을 진행하고 있어요.',
+    ...base,
+    created_at: '2026-03-04T00:58:10Z',
+  },
+];
+const agentTask = (status: string) => ({
+  id: 't1',
+  goal: '교내장학 신청',
+  status,
+  created_at: '2026-03-04T00:59:00Z',
+});
+const agentSteps = (n: number) =>
+  [
+    { action: '학과 공지 확인', at: '2026-03-04T01:00:00Z' },
+    { action: '신청서 작성', at: '2026-03-04T01:03:00Z' },
+    { action: '제출 전 승인', at: '2026-03-04T01:05:00Z' },
+    { action: '신청서 제출', at: '2026-03-04T01:07:00Z' },
+  ]
+    .slice(0, n)
+    .map((x, i) => ({
+      id: i + 1,
+      task_id: 't1',
+      action: x.action,
+      target: null,
+      result: null,
+      created_at: x.at,
+    }));
+const agentApproval = (action: string, summary: string) => ({
+  id: 'a1',
+  task_id: 't1',
+  tier: 'approve',
+  action,
+  summary,
+  status: 'pending',
+});
+SNAPSHOTS.task = {
+  messages: agentMessages,
+  tasks: [agentTask('running')],
+  approvals: [],
+  steps: agentSteps(2),
+};
+SNAPSHOTS.approval = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_approval')],
+  approvals: [agentApproval('submit', '교내장학 신청서 제출')],
+  steps: agentSteps(3),
+};
+SNAPSHOTS.aiApproval = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_approval')],
+  approvals: [agentApproval('ai_submit', '회로이론 과제 1 보고서 제출')],
+  steps: agentSteps(3),
+};
+// 결정 뒤: 대기 승인이 빠지고(입력창 위 카드와 탭 바 내림이 풀림) 단계 기록이 이어진다.
+SNAPSHOTS.approved = {
+  messages: agentMessages,
+  tasks: [agentTask('running')],
+  approvals: [],
+  steps: agentSteps(4),
+};
+
 export function readQaChatFixture(get: (key: string) => unknown): ChatSnapshot | null {
   const name = get('qaChatFixture');
   return typeof name === 'string' ? (SNAPSHOTS[name] ?? null) : null;
@@ -372,6 +446,23 @@ const longThread: MessageRow[] = LONG_TEXTS.map((body, i) => ({
   read_at: i % 2 === 0 ? `2026-03-04T01:${String(10 + i).padStart(2, '0')}:02Z` : null,
 }));
 SNAPSHOTS.long = { messages: longThread, tasks: [], approvals: [], steps: [] };
+// D-90 위쪽 페이드 캡처용: 긴 대화 끝에 긴 Markdown 답이 와서, 앞 메시지들이 위쪽 가장자리 뒤로 지나간다.
+SNAPSHOTS.scroll = {
+  messages: [
+    ...longThread,
+    {
+      id: 'l-md',
+      direction: 'out',
+      body: MARKDOWN_REPLY,
+      ...base,
+      created_at: '2026-03-04T01:40:00Z',
+      read_at: null,
+    },
+  ],
+  tasks: [],
+  approvals: [],
+  steps: [],
+};
 
 const SCENE_AT = 2500;
 const SCENE_TEXT = '내일 퀴즈는 몇 시예요?';
@@ -384,6 +475,8 @@ export interface QaChat {
   /** 장면 시작 때 화면이 보낼 말(send 장면) */
   autoSend: string | null;
   autoSendAt: number;
+  /** 승인 응답 흉내: 그 대기 승인을 빼고 작업을 running으로 돌린다(실제 응답 뒤 Realtime 행과 같은 결과) */
+  respond: (approvalId: string) => void;
 }
 
 export function useQaChat(get: (key: string) => unknown): QaChat | null {
@@ -470,6 +563,14 @@ export function useQaChat(get: (key: string) => unknown): QaChat | null {
           resolve();
         }, 350),
       ),
+    respond: (approvalId) =>
+      setSnap((s) => ({
+        ...s!,
+        approvals: s!.approvals.filter((a) => a.id !== approvalId),
+        tasks: s!.tasks.map((t) =>
+          t.status === 'waiting_approval' ? { ...t, status: 'running' } : t,
+        ),
+      })),
     autoSend: scene === 'send' ? SCENE_TEXT : null,
     autoSendAt: SCENE_AT,
   };

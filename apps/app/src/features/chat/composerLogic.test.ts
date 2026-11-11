@@ -5,6 +5,7 @@ import {
   composerExpanded,
   composerExpansion,
   composerHeights,
+  composerControls,
   composerInputHeights,
   stickyTranslateY,
   keyboardWrites,
@@ -43,14 +44,16 @@ describe('composerLogic', () => {
     const body = TYPE_SCALE.body;
     const line = Math.round(body.size * body.leading);
     const h1 = composerHeights(1);
-    expect(h1.expandedMin).toBe(line * 3 + 20);
-    expect(h1.expandedMax).toBe(line * 6 + 20);
+    expect(h1.expandedMin).toBe(line * 3 + 23);
+    expect(h1.expandedMax).toBe(line * 6 + 23);
     const big = composerHeights(1.3);
     expect(big.expandedMin).toBeGreaterThan(h1.expandedMin);
     const capped = composerHeights(3);
     const atMax = composerHeights(body.maxScale);
     expect(capped).toEqual(atMax);
-    expect(h1.collapsedMin).toBeGreaterThanOrEqual(46);
+    expect(h1.collapsedMin).toBeGreaterThanOrEqual(50);
+    expect(composerHeights(0.8).collapsedMin).toBe(50);
+    expect(h1.collapsedMin).toBe(line + 23);
   });
 });
 
@@ -83,5 +86,42 @@ describe('키보드 프레임 동기화(D-42)', () => {
     expect(keyboardWrites('start', true)).toBe(true);
     expect(keyboardWrites('end', true)).toBe(true);
     expect(keyboardWrites('end', false)).toBe(true);
+  });
+});
+
+describe('입력창 컨트롤 상태(D-90)', () => {
+  it('+ 는 첨부가 되는 모드에서 늘 켜져 있다(글이 있어도·입력 중에도 접히지 않음). 라벨 "파일 첨부"', () => {
+    for (const text of ['', '안녕']) {
+      expect(composerControls({ text, canAttach: true }).plus).toEqual({
+        enabled: true,
+        icon: 'plus',
+        label: '파일 첨부',
+      });
+    }
+  });
+  it('첨부가 있으면 체크 표시와 "첨부 <이름>"', () => {
+    expect(composerControls({ text: '', canAttach: true, attachment: 'memo.txt' }).plus).toEqual({
+      enabled: true,
+      icon: 'check',
+      label: '첨부 memo.txt',
+    });
+  });
+  it('첨부가 안 되는 목 모드에서는 +를 숨기지 않고 비활성으로 둔다(자리와 모양 유지)', () => {
+    expect(composerControls({ text: '', canAttach: false }).plus).toEqual({
+      enabled: false,
+      icon: 'plus',
+      label: '파일 첨부',
+    });
+  });
+  it('보내기: 글이 있으면 활성, 비거나 공백뿐이면 흐리게(비활성)', () => {
+    expect(composerControls({ text: '', canAttach: true }).send).toEqual({
+      enabled: false,
+      dimmed: true,
+    });
+    expect(composerControls({ text: ' \n ', canAttach: true }).send.enabled).toBe(false);
+    expect(composerControls({ text: '안녕', canAttach: false }).send).toEqual({
+      enabled: true,
+      dimmed: false,
+    });
   });
 });

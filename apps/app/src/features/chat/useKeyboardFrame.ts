@@ -1,6 +1,6 @@
 import { useKeyboardHandler } from 'react-native-keyboard-controller';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { useReduceMotion } from '../recording/RecordingScreen';
+import { useReduceMotion } from '../../theme';
 import { keyboardWrites } from './composerLogic';
 
 export interface KeyboardFrame {

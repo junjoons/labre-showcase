@@ -32,6 +32,8 @@ export interface StepRow {
   action: string | null;
   target: string | null;
   result: string | null;
+  /** 단계 기록의 시각. 이 값만 쓰고 지어내지 않는다 */
+  created_at?: string | null;
 }
 
 export interface ChatSnapshot {

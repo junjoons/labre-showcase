@@ -44,7 +44,7 @@ class E2EBase: QABase {
     /// 승인 카드가 뜨는 대로 승인한다. 결과 카드가 먼저 오면 멈춘다. 승인한 횟수를 돌려준다.
     func approveUntilResult(timeout: TimeInterval) -> Int {
         let end = Date().addingTimeInterval(timeout)
-        let approve = any("승인 필요")
+        let approve = any("승인할까요?")
         let done = any("완료", exact: true)
         var count = 0
         while Date() < end {
@@ -65,7 +65,7 @@ class E2EBase: QABase {
 final class E2E_PublicTitle: E2EBase {
     func testFlow() throws {
         try launchLive()
-        see(button("녹음"), "대화 화면 도착")
+        see(chatInput(), "대화 화면 도착")
         let message = env("QA_MESSAGE") ?? "공개 페이지 제목을 알려줘"
         send(message)
         see(any(message), "내 말풍선", timeout: 20)
@@ -81,14 +81,14 @@ final class E2E_Upload: E2EBase {
     func testFlow() throws {
         let name = env("QA_ATTACH_NAME") ?? "e2e-attach.txt"
         try launchLive(attach: (name, env("QA_ATTACH_TEXT") ?? "e2e"))
-        see(button("녹음"), "대화 화면 도착")
+        see(chatInput(), "대화 화면 도착")
         tap(button("파일 첨부"), "파일 첨부 버튼")
         see(button("첨부 \(name)"), "첨부 표시")
         let message = env("QA_MESSAGE") ?? "시험 페이지에 첨부한 파일을 올려줘"
         send(message)
         see(any(message), "내 말풍선", timeout: 20)
         see(any("작업 진행"), "진행 타임라인 카드", timeout: 120)
-        see(any("승인 필요"), "승인 카드", timeout: 240)
+        see(any("승인할까요?"), "승인 카드", timeout: 240)
         let approved = approveUntilResult(timeout: 240)
         check(approved >= 1, "승인 탭")
         see(any("완료", exact: true), "승인 뒤 결과 카드", timeout: 5)
@@ -102,7 +102,7 @@ final class E2E_Smoke: E2EBase {
         guard env("QA_DRY") == "1" else { throw XCTSkip("--dry 전용") }
         let name = env("QA_ATTACH_NAME") ?? "e2e-attach.txt"
         try launchLive(attach: (name, env("QA_ATTACH_TEXT") ?? "e2e"))
-        see(button("녹음"), "대화 화면 도착")
+        see(chatInput(), "대화 화면 도착")
         let plain = "공개 페이지 제목을 알려줘 점검"
         send(plain)
         see(any(plain), "한글 메시지가 입력되고 내 말풍선으로 돌아옴", timeout: 20)

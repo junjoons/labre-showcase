@@ -1,15 +1,57 @@
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import { Button, Card, StatusTag, TOUCH_MIN } from '../../../components/display';
+import { TOUCH_MIN } from '../../../components/display';
 import { Text, useTheme } from '../../../theme';
 import {
   AI_USE_CHECKS,
-  SCOPES,
+  approvalScope,
   canApprove,
   type AiUseChecks,
   type ApprovalScope,
 } from './taskCardModel';
 
+/** 취소(회색)·승인(초록) 캡슐. 높이 50 */
+function Capsule({
+  title,
+  primary,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  primary?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        flex: 1,
+        minHeight: 50,
+        borderRadius: 25,
+        paddingHorizontal: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: primary ? colors.accent : colors.fill,
+        opacity: disabled ? 0.4 : 1,
+      }}
+    >
+      <Text variant="headline" style={{ color: primary ? colors.accentFg : colors.fg }}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * 승인 카드(v3). 불투명 + 그림자 0 12 32, 모서리 28, 유리 아님. 허용 범위 고르기 없음:
+ * 일반 승인은 '항상', AI가 쓴 과제의 제출은 확인 두 개를 해야 열리고 1회뿐(규칙 4·Q-23).
+ * 문구는 데이터의 what·where·value만 쓰고 동사를 지어내지 않는다. 빈 값의 줄은 그리지 않는다.
+ */
 export function ApprovalCard({
   what,
   where,
@@ -21,31 +63,47 @@ export function ApprovalCard({
 }: {
   what: string;
   where: string;
-  value: string;
-  /** AI가 쓴 과제의 제출. 확인 두 가지를 해야 승인이 열리고 범위는 1회뿐이다 */
+  value?: string;
+  /** AI가 쓴 과제의 제출. 확인 두 가지를 해야 승인이 열린다(범위는 모든 승인과 같이 1회) */
   aiUse?: boolean;
   screenshotUri?: string;
   onApprove: (scope: ApprovalScope) => void;
   onDeny: () => void;
 }) {
   const { colors } = useTheme();
-  const [scope, setScope] = useState<ApprovalScope>('once');
   const [checks, setChecks] = useState<AiUseChecks>({ allowed: false, disclosed: false });
-  const rows: [string, string][] = [
-    ['무엇을', what],
-    ['어디에', where],
-    ['어떤 값으로', value],
-  ];
+  const rows = (
+    [
+      ['무엇을', what],
+      ['어디에', where],
+      ['어떤 값으로', value ?? ''],
+    ] as const
+  ).filter(([, v]) => v.trim() !== '');
   return (
-    <Card kind="chat">
-      <StatusTag tone="check">승인 필요</StatusTag>
-      <View style={{ marginTop: 10, gap: 4 }}>
+    <View
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: 28,
+        padding: 18,
+        gap: 12,
+        shadowColor: '#000',
+        shadowOpacity: 0.16,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 12 },
+        borderWidth: 1,
+        borderColor: colors.sep,
+      }}
+    >
+      <Text variant="title2" accessibilityRole="header">
+        승인할까요?
+      </Text>
+      <View style={{ gap: 6 }}>
         {rows.map(([k, v]) => (
-          <View key={k} style={{ flexDirection: 'row', gap: 8 }}>
-            <Text variant="subhead" style={{ color: colors.fg2, width: 88 }}>
+          <View key={k} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 }}>
+            <Text variant="subhead" style={{ color: colors.fg2, minWidth: 88 }}>
               {k}
             </Text>
-            <Text variant="subhead" style={{ flex: 1, fontWeight: '600' }}>
+            <Text variant="subhead" style={{ flexShrink: 1, flexGrow: 1, fontWeight: '600' }}>
               {v}
             </Text>
           </View>
@@ -55,12 +113,12 @@ export function ApprovalCard({
         <Image
           accessibilityLabel="제출 직전 화면"
           source={{ uri: screenshotUri }}
-          style={{ height: 160, borderRadius: 10, marginTop: 10 }}
+          style={{ height: 160, borderRadius: 14 }}
           resizeMode="cover"
         />
       ) : null}
       {aiUse ? (
-        <View style={{ marginTop: 12, gap: 6 }}>
+        <View style={{ gap: 4 }}>
           <Text variant="subhead" style={{ fontWeight: '600' }}>
             AI가 쓴 과제예요. 제출 전에 확인해 주세요.
           </Text>
@@ -84,7 +142,9 @@ export function ApprovalCard({
                     width: 22,
                     height: 22,
                     borderRadius: 6,
-                    backgroundColor: on ? colors.accent : colors.fill,
+                    borderWidth: on ? 0 : 1.5,
+                    borderColor: colors.fg3,
+                    backgroundColor: on ? colors.accent : 'transparent',
                   }}
                 />
                 <Text variant="subhead" style={{ flex: 1 }}>
@@ -94,45 +154,16 @@ export function ApprovalCard({
             );
           })}
         </View>
-      ) : (
-        <>
-          <Text variant="footnote" style={{ color: colors.fg2, marginTop: 12 }}>
-            허용 범위
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-            {SCOPES.map((s) => {
-              const on = s.value === scope;
-              return (
-                <Pressable
-                  key={s.value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setScope(s.value)}
-                  style={{
-                    minHeight: TOUCH_MIN,
-                    paddingHorizontal: 14,
-                    borderRadius: 22,
-                    justifyContent: 'center',
-                    backgroundColor: on ? colors.accent : colors.fill,
-                  }}
-                >
-                  <Text style={{ color: on ? colors.accentFg : colors.fg, fontWeight: '600' }}>
-                    {s.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </>
-      )}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <Button
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Capsule title="취소" onPress={onDeny} />
+        <Capsule
           title="승인"
+          primary
           disabled={!canApprove(aiUse, checks)}
-          onPress={() => onApprove(aiUse ? 'once' : scope)}
+          onPress={() => onApprove(approvalScope())}
         />
-        <Button variant="secondary" title="취소" onPress={onDeny} />
       </View>
-    </Card>
+    </View>
   );
 }

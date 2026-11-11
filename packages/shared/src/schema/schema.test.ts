@@ -3,6 +3,7 @@ import {
   approvalSchema,
   classificationSchema,
   lmsItemTypeSchema,
+  permissionSchema,
   profileSchema,
   siteBlockSignalSchema,
   sourceSchema,
@@ -135,5 +136,24 @@ describe('거부', () => {
       profileSchema.safeParse({ id: uid, department: '융합전자공학부', grade: 0, created_at: now })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('permissions (D-95)', () => {
+  const row = {
+    id: uid,
+    user_id: uid,
+    site: 'learning.hanyang.ac.kr',
+    action_kind: 'submit',
+    until: null,
+  };
+  test('created_at과 source_approval_id는 없어도 되고, 있으면 모양을 지킨다', () => {
+    expect(permissionSchema.safeParse(row).success).toBe(true);
+    expect(
+      permissionSchema.safeParse({ ...row, created_at: now, source_approval_id: uid }).success,
+    ).toBe(true);
+    expect(permissionSchema.safeParse({ ...row, source_approval_id: null }).success).toBe(true);
+    expect(permissionSchema.safeParse({ ...row, created_at: '어제' }).success).toBe(false);
+    expect(permissionSchema.safeParse({ ...row, source_approval_id: 'x' }).success).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { WeekScreen } from '../features/week/WeekScreen';
+import { WeekScreen } from '../../features/week/WeekScreen';
 
 export default function Screen() {
   return <WeekScreen />;

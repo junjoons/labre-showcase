@@ -74,7 +74,11 @@ export function RoutineSavedCard({
             onPress={turnOff}
           />
         )}
-        <Button variant="ghost" title="알림·루틴 보기" onPress={() => router.push('/routines')} />
+        <Button
+          variant="ghost"
+          title="알림·루틴 보기"
+          onPress={() => router.push('/settings/routines', { withAnchor: true })}
+        />
       </View>
     </Card>
   );

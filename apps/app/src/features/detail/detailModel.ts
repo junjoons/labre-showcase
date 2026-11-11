@@ -4,9 +4,10 @@ import { dDay } from '../../../../../packages/shared/src/date/seoul';
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** "3월 5일 (목) 23:59 · 내일" */
-export function whenLabel(item: DeadlineItem, now: Date): string {
+export function whenLabel(item: DeadlineItem, now: Date, tail = true): string {
   const d = new Date(`${item.ymd}T00:00:00Z`);
   const base = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEK[d.getUTCDay()]}) ${item.time}`;
+  if (!tail) return base; // D-day 칩이 옆에 있으면 꼬리표는 같은 정보 두 번
   const days = dDay(item.ymd, now);
   return days === 1 ? `${base} · 내일` : days === 0 ? `${base} · 오늘` : base;
 }
@@ -47,4 +48,10 @@ export function whyLabel(item: DeadlineItem): string | null {
   return item.source === 'LMS' && item.course
     ? `${item.course} 수강 중 · HY-ON 수강 목록 기준`
     : null;
+}
+
+/** 날짜 큰 줄 아래 보조 줄: 출처 · 영상 길이(데이터에 있는 것만). */
+export function detailSub(item: DeadlineItem): string {
+  const minutes = item.itemKind === 'video' && item.minutes ? `영상 ${item.minutes}분` : '';
+  return [item.source === 'LMS' ? 'LMS' : '학과', minutes].filter(Boolean).join(' · ');
 }

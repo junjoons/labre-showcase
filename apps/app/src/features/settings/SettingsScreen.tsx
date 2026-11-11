@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { Button, Card, SectionLabel, TOUCH_MIN } from '../../components/display';
+import { TopScrim } from '../../components/TopScrim';
 import { GroupRow, Segment, Switch } from '../../components/input';
 import { useData, useSyncTime } from '../../data';
 import type { Profile } from '../../data';
@@ -22,8 +23,6 @@ import {
 } from './sections/model';
 import { CancelPlusSheet } from './sheets/CancelPlusSheet';
 import { EraseDataSheet } from './sheets/EraseDataSheet';
-import { Screen } from '../../components/Screen';
-import { ScreenHeader } from '../../components/ScreenHeader';
 import { Icon } from '../../components/icons';
 
 function Section({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
@@ -89,9 +88,12 @@ export function SettingsScreen() {
   };
 
   return (
-    <Screen tone="grouped">
-      <ScreenHeader />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 6, gap: 24 }}>
+    <>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.grouped }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: 20, paddingTop: 6, gap: 24 }}
+      >
         <View style={{ gap: 4 }}>
           <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
             설정
@@ -158,7 +160,7 @@ export function SettingsScreen() {
             label="카카오 알림톡 Plus"
             right={<Switch label="카카오 알림톡" value={talk} onChange={setTalk} />}
           />
-          <GroupRow label="알림·루틴" onPress={() => router.push('/routines')} />
+          <GroupRow label="알림·루틴" onPress={() => router.push('/settings/routines')} />
         </Section>
 
         <Section label="화면">
@@ -173,7 +175,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section label="메모리 편집" note="Labre가 기억하는 내용을 보고 지울 수 있어요.">
-          <GroupRow label="기억한 내용 보기" onPress={() => router.push('/memory')} />
+          <GroupRow label="기억한 내용 보기" onPress={() => router.push('/settings/memory')} />
         </Section>
 
         <Section label="행동 허용 범위" note="미리 허락해 둔 작업만 물어보지 않고 해요.">
@@ -202,7 +204,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section label="계정 금고">
-          <GroupRow label="금고" onPress={() => router.push('/vault')} />
+          <GroupRow label="금고" onPress={() => router.push('/settings/vault')} />
         </Section>
 
         <Section label="구독" note="해지는 여기서 한 번에 할 수 있어요. 위약금은 없어요.">
@@ -261,6 +263,7 @@ export function SettingsScreen() {
         onConfirm={erase}
         onClose={() => setSheet(null)}
       />
-    </Screen>
+      <TopScrim tone="grouped" />
+    </>
   );
 }

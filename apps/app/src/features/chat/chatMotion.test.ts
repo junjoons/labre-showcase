@@ -5,12 +5,14 @@ import {
   applyAliases,
   applyPending,
   dropPending,
+  entryKind,
   FRESH_MS,
   isFresh,
   newPending,
   nextFresh,
   reuseItems,
   scrollPlan,
+  statusLineIds,
   typingId,
   type FreshState,
 } from './chatMotion';
@@ -219,5 +221,51 @@ describe('맨 아래 스크롤 결정', () => {
       scroll: true,
       animated: false,
     });
+  });
+});
+
+describe('등장 방식(동작 줄이기 포함)', () => {
+  const base = { kind: 'labre', fresh: true, settled: true };
+  it('평소: 보낸 말풍선은 스프링, 새 행은 아래서 올라오는 페이드, 칸 내용이 바뀌면 페이드, 처음 그릴 때는 없음', () => {
+    expect(entryKind({ ...base, kind: 'me', reduce: false })).toBe('send');
+    expect(entryKind({ ...base, reduce: false })).toBe('row');
+    expect(entryKind({ ...base, fresh: false, reduce: false })).toBe('swap');
+    expect(entryKind({ ...base, fresh: false, settled: false, reduce: false })).toBe('none');
+  });
+  it('동작 줄이기: 스프링·이동·확대 없이 제자리 크로스페이드만(새 행·칸 교체), 처음 그릴 때는 없음', () => {
+    expect(entryKind({ ...base, kind: 'me', reduce: true })).toBe('fade');
+    expect(entryKind({ ...base, reduce: true })).toBe('fade');
+    expect(entryKind({ ...base, fresh: false, reduce: true })).toBe('fade');
+    expect(entryKind({ ...base, fresh: false, settled: false, reduce: true })).toBe('none');
+  });
+});
+
+describe('상태 안내 말풍선(작업 카드 바로 위 한 문장)', () => {
+  it('작업 카드 바로 앞의 받은 말풍선만 해당한다', () => {
+    const rows = [
+      { id: 'a', kind: 'me' },
+      { id: 'b', kind: 'labre' },
+      { id: 'c', kind: 'labre' },
+      { id: 'd', kind: 'task' },
+      { id: 'e', kind: 'labre' },
+      { id: 'f', kind: 'approval' },
+    ];
+    expect([...statusLineIds(rows)]).toEqual(['c']);
+  });
+  it('목 대화의 작업 카드(kind card, card task)도 같다. 내 말풍선·입력 중은 해당 없음', () => {
+    const rows = [
+      { id: 'm', kind: 'me' },
+      { id: 'l', kind: 'labre' },
+      { id: 'c', kind: 'card', card: 'task' },
+      { id: 'x', kind: 'typing' },
+      { id: 'y', kind: 'card', card: 'approval' },
+    ];
+    expect([...statusLineIds(rows)]).toEqual(['l']);
+    expect(
+      statusLineIds([
+        { id: 'm', kind: 'me' },
+        { id: 't', kind: 'task' },
+      ]).size,
+    ).toBe(0);
   });
 });

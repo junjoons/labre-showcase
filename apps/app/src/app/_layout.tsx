@@ -9,6 +9,7 @@ import { ConfigErrorScreen } from '../features/auth/ConfigErrorScreen';
 import { ConsentProvider } from '../features/onboarding/ConsentContext';
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingContext';
 import { PlanProvider } from '../features/plan/PlanContext';
+import { RecordingProvider } from '../features/recording/RecordingContext';
 import { withPushCleanup } from '../features/push/pushAuth';
 import { unregisterDevicePush } from '../features/push/pushRuntime';
 import { usePushLinks } from '../features/push/usePushLinks';
@@ -75,14 +76,14 @@ function QaRoute() {
     const route = Settings.get('qaRoute');
     if (typeof route !== 'string' || !route) return;
     if (String(Settings.get('qaOnboarded')) === '1') finish();
-    const t = setTimeout(() => router.replace(route as never), 300);
+    const t = setTimeout(() => router.replace(route as never, { withAnchor: true }), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
 }
 
-// 세션이 없으면 로그인 화면만 남긴다. 새 라우트는 여기 보호 목록에 넣는다(wiring-check가 검사).
+// 세션이 없으면 로그인 화면만 남긴다. 새 라우트는 여기 보호 목록에 넣는다(wiring-check가 검사). (tabs) 그룹이 탭 4칸과 설정 하위 화면 전체를 지킨다.
 function AppStack() {
   const { required, status } = useAuth();
   const signedIn = !required || status === 'signedIn';
@@ -90,17 +91,14 @@ function AppStack() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding/index" />
         <Stack.Screen name="onboarding/connect" />
         <Stack.Screen name="onboarding/department" />
         <Stack.Screen name="onboarding/notify" />
-        <Stack.Screen name="week" />
         <Stack.Screen name="briefing" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="deadline/[id]" />
-        <Stack.Screen name="record" />
         <Stack.Screen name="record-done" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings" />
         <Stack.Screen name="plan" />
         <Stack.Screen name="exam" />
         <Stack.Screen name="pad" />
@@ -135,8 +133,10 @@ export default function RootLayout() {
             <ConsentProvider>
               <OnboardingProvider>
                 <PlanProvider initial={initialPlan}>
-                  {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
-                  <AppStack />
+                  <RecordingProvider>
+                    {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
+                    <AppStack />
+                  </RecordingProvider>
                 </PlanProvider>
               </OnboardingProvider>
             </ConsentProvider>

@@ -1,15 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
-import {
-  Button,
-  Card,
-  SectionLabel,
-  SourceChip,
-  StatusTag,
-  TOUCH_MIN,
-} from '../../components/display';
+import { Linking, Pressable, ScrollView, Settings, View } from 'react-native';
+import { Button, Card, SectionLabel, StatusTag, TOUCH_MIN } from '../../components/display';
 import type { TagTone } from '../../components/display';
 import { BottomSheet, ConfidenceMeter } from '../../components/input';
 import { useData } from '../../data';
@@ -19,6 +12,7 @@ import { ddayLabel } from '../week/ddayLabel';
 import { dDay } from '../../../../../packages/shared/src/date/seoul';
 import {
   ctaLabel,
+  detailSub,
   isCheck,
   linkLabel,
   reasonOptions,
@@ -29,6 +23,11 @@ import {
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Icon } from '../../components/icons';
+
+// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면을 뺀다.
+declare const process: { env: { EXPO_PUBLIC_QA?: string } };
+// QA 빌드 전용: launch arg -qaSheet report 는 신고 시트를 연 상태로 시작한다(시트 캡처용).
+const QA_SHEET_OPEN = process.env.EXPO_PUBLIC_QA === '1' && Settings.get('qaSheet') === 'report';
 
 function Field({ label, value, last }: { label: string; value: string; last?: boolean }) {
   const { colors } = useTheme();
@@ -56,7 +55,7 @@ export function DetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [item, setItem] = useState<DeadlineItem | null>(null);
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(QA_SHEET_OPEN);
   const now = data.now();
 
   useEffect(() => {
@@ -115,16 +114,22 @@ export function DetailScreen() {
         ) : null}
 
         <View style={{ gap: 16, opacity: reported ? 0.45 : 1 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <StatusTag tone={tagMain.tone}>{tagMain.label}</StatusTag>
-            <SourceChip>{item.source === 'LMS' ? 'LMS' : '학과'}</SourceChip>
-          </View>
-          <Text variant="title1" style={{ fontWeight: '700' }} accessibilityRole="header">
+          <Text variant="title1" accessibilityRole="header">
             {item.title}
           </Text>
+          <View style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text variant="dateline" style={{ flexShrink: 1 }}>
+                {whenLabel(item, now, false)}
+              </Text>
+              <StatusTag tone={tagMain.tone}>{tagMain.label}</StatusTag>
+            </View>
+            <Text variant="subhead" style={{ color: colors.fg2 }}>
+              {detailSub(item)}
+            </Text>
+          </View>
 
-          <Card>
-            <Field label="언제까지" value={whenLabel(item, now)} />
+          <Card style={{ borderRadius: 26 }}>
             <Field label="할 일" value={item.todo} last={!why && !item.target} />
             {why ? <Field label="왜 나한테 왔나요" value={why} last={!item.target} /> : null}
             {item.target ? <Field label="대상 조건" value={item.target} last /> : null}
@@ -133,7 +138,7 @@ export function DetailScreen() {
           {item.quote ? (
             <View>
               <SectionLabel>원문 문장</SectionLabel>
-              <Card style={{ gap: 6 }}>
+              <Card style={{ gap: 6, borderRadius: 26 }}>
                 <Text variant="body">
                   {'“'}
                   {pre}
@@ -168,7 +173,7 @@ export function DetailScreen() {
 
           <View>
             <SectionLabel>확신도</SectionLabel>
-            <Card style={{ gap: 6, paddingVertical: 14 }}>
+            <Card style={{ gap: 6, paddingVertical: 14, borderRadius: 26 }}>
               <ConfidenceMeter score={item.confidence} precise />
               {item.confidenceNote ? (
                 <Text variant="footnote" style={{ color: colors.fg2 }}>

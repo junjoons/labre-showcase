@@ -63,6 +63,24 @@ class QABase: XCTestCase {
         return app.buttons.matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
     }
 
+    /// 탭 바 칸(대화·이번 주·녹음·설정). 시스템이 그리는 탭 바 안의 버튼.
+    func tab(_ name: String) -> XCUIElement {
+        app.tabBars.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+    }
+
+    /// 대화 화면 입력창(accessibilityLabel "메시지"). 대화 도착 확인에 쓴다.
+    func chatInput() -> XCUIElement {
+        let tv = app.textViews.firstMatch
+        // 앱은 launch()가 돌아온(유휴) 뒤 약 1초 안에 첫 화면을 그린다. 한 번만 보면 그리기 전이라 textField로 잘못 고른다.
+        if !tv.exists { _ = tv.waitForExistence(timeout: 5) }
+        return tv.exists ? tv : app.textFields.firstMatch
+    }
+
+    /// 화면 안의 글자(탭 바 글자와 구분한다).
+    func staticText(_ s: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@", s)).firstMatch
+    }
+
     func text(containing parts: [String], anyOf alts: [String] = []) -> XCUIElement {
         var preds = parts.map { NSPredicate(format: "label CONTAINS %@", $0) }
         if !alts.isEmpty {
@@ -102,14 +120,30 @@ class QABase: XCTestCase {
 
     /// 화면에 보일 때까지 끌어서 스크롤. older=true는 손가락을 아래로(위쪽 내용 보기).
     func reveal(_ e: XCUIElement, _ step: String, older: Bool, max: Int = 14) {
-        for _ in 0..<max {
-            if e.exists && e.isHittable { return }
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: older ? 0.35 : 0.65))
-            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: older ? 0.7 : 0.3))
+        // 첫 화면이 그려지기 전에 끌기 시작하면 이미 보이는 대상을 지나쳐 버린다. 스크롤 영역이 뜰 때까지 먼저 기다린다.
+        _ = app.scrollViews.firstMatch.waitForExistence(timeout: 5)
+        // 위쪽 제목 칩과 아래 입력창·탭 바는 목록 위에 떠 있다. 그 뒤에 걸친 대상을 누르면 떠 있는 쪽이 눌리므로,
+        // 보이게 된 뒤에는 가운데 띠로 조금씩 옮긴다.
+        let top: CGFloat = 140, bottom = app.frame.height - 170
+        func inBand() -> Bool {
+            guard e.exists && e.isHittable else { return false }
+            return e.frame.minY >= top && e.frame.maxY <= bottom
+        }
+        func drag(down: Bool, _ d: CGFloat) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.5 - d / 2 : 0.5 + d / 2))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.5 + d / 2 : 0.5 - d / 2))
             from.press(forDuration: 0.05, thenDragTo: to)
             Thread.sleep(forTimeInterval: 0.4)
         }
-        if !(e.exists && e.isHittable) { fail(step) }
+        for _ in 0..<max {
+            if inBand() { return }
+            if e.exists && e.isHittable {
+                drag(down: e.frame.minY < top, 0.15)
+            } else {
+                drag(down: older, 0.35)
+            }
+        }
+        if !inBand() && !(e.exists && e.isHittable) { fail(step) }
     }
 
     /// 시스템 알림(알림 허용 등)이 있으면 허용 쪽 버튼을 누른다. 눌렀으면 true.

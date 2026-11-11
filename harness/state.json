@@ -978,5 +978,80 @@
   "status": "pass",
   "note": "진입점 node scripts/live/run.mjs live:chat-judge(prejudge·shapes·judge·ceiling, --plan 예약)·pnpm --filter @labre/evals label:page|import|agree · 실행 증거: 개발용 미리 판정 187+100·모양 15 생성, .qa/labels/label.html(60개: 개발용 45+모양 15) 헤드리스 화면 확인 · 이 카드 live 지출 [금액 가림](상한 [금액 가림]) · 핵심 항목 실패 5개는 모두 채움, 라벨 20개는 개발용만으로 A1 9·D1 9 등 부족(시험용 12로 보강) · 60개 화면: LABRE_HOLDOUT_DIR=<폴더> node scripts/live/run.mjs live:chat-judge --mode prejudge --set holdout --second 40 다음 LABRE_HOLDOUT_DIR=<폴더> pnpm --filter @labre/evals label:page",
   "at": "2026-11-09T19:05:22.486Z"
+ },
+ "D-77": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-09T19:18:44.081Z"
+ },
+ "D-79": {
+  "status": "pass",
+  "note": "체크리스트 v2.1(G3 사과 방향 반대로·심판만, A1·A2·B2·B4·C5·D3·E4·G2·H1 기준 문구, D3 코드는 시도도 행동으로), 심판 해시 c50ef4f9f176→ea05eed8e860, 옛 해시 기록 안 섞임 시험, dev.json maxApologies 7곳·R03·RT04 제목 고침, --plan 26키 [금액 가림]/opus-batch [금액 가림], 모델 호출 0. 남은 위험: fit 라벨 21행으로 표본 작음, v1 회귀(chat.test N5·K9 사과 금지)는 제품 D-65라 그대로",
+  "at": "2026-11-10T05:54:28.563Z"
+ },
+ "D-88": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-10T07:28:07.801Z"
+ },
+ "D-81": {
+  "status": "pass",
+  "note": "상한 [금액 가림] chat-eval 40, chat-judge 20. live-budget.json caps만 수정(runs 91개, spent [금액 가림] 불변). 70% 꺼짐=[금액 가림] mode.mjs는 사용률 파일 없어 비율 미표시",
+  "at": "2026-11-11T01:42:00.224Z"
+ },
+ "D-82": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T01:50:31.329Z"
+ },
+ "D-83": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T01:59:36.336Z"
+ },
+ "D-80": {
+  "status": "pass",
+  "note": "체크리스트 v2.2·심판 해시 bb73ae7c2c8e(G3 짚음·불만·비꼼=사과 장면 na 금지, A2 불분명 짧은 말은 질문형 제안, D3 진행형 아니면 fail, H1 말뜻 오독도 fail+A2), label:keys 신설(pnpm label:keys 실행 28키, 모름만+메모 포함)·HANDOFF 6-1(3) 교체, label:agree 다른 버전 2회째 건너뛰고 한 줄 안내, --plan [금액 가림]/--opus-batch [금액 가림], 장부 무변경. 남은 위험: 개발용 check 몫 메모는 v2.1 대조에 이미 쓰여 독립 검증 아님(시험용 판정이 맡음), 표본 작음, 재판정은 컨트롤타워 몫",
+  "at": "2026-11-11T02:06:56.899Z"
+ },
+ "D-89": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T02:49:25.867Z"
+ },
+ "D-90": {
+  "status": "pass",
+  "note": "Liquid Glass 3/7 대화 화면: 가운데 GlassChip 제목 칩(로고+Labre, 라벨 'Labre, 설정'=설정 탭, 부제 칩 아래)+위쪽 TopEdge(바탕색 페이드, 투명도 줄이기면 불투명 띠), 입력창 GlassGroup(50 원형 + 파일 첨부 바로/늘 보임, 캡슐 입력칸, 보내기 원 입력칸 안·빈 칸은 흐림, 첨부 있으면 체크+'첨부 <이름>')·키보드 펼침은 TextInput 높이만 움직여 GlassView에 opacity·overflow 없음, 목 모드 +는 숨기지 않고 비활성(자리 유지), 말풍선 22/꼬리8·읽음 왼쪽 아래·'작성 중…' 글자 추가(앱에 없던 글자)·상태 안내(작업 카드 바로 위 받은 말풍선) 17/24·날짜 구분·시스템 칩 caption, 마감 카드(DeadlineCard·BriefingCard 행) 오른쪽 고정 폭 열에 시각+D-day 칩 한 줄(D-0·D-1만 채움, '내일' 문구 삭제), 동작 줄이기=entryKind fade(스프링·이동 없이 크로스페이드, vitest). 호출 증거: ChatScreen이 TopEdge·GlassChip·Composer·statusLineIds·cards를 직접 렌더하고 (tabs)/index가 ChatScreen을 마운트, Release QA 앱 qa-flows 38건 중 33 PASS·5 SKIP(E2E 환경)·0 FAIL(F2_Chat testComposerExpand 새 동작·testTitleChipOpensSettings·testAttachedPlus 신설), wiring-check ok, qa-sweep 22경로 OK·qa-ax-check PASS, 일반 번들 grep qaRoute 전부 0. 캡처 .qa/lg-chat-{base,focus,multi,attach,deadline,status,scroll}-{light,dark,contrast,transparency,motion,large}.jpg 42장(-qaChatFixture markdown/read, -qaComposer focus/multi, -qaAttached 1 -qaAttachName memo.txt, -qaMock deadline/status(목 대화 장면 QA 전용), -qaChatFixture scroll(long+긴 답 신설; 카드의 long은 한 화면에 들어가 페이드가 안 보여 대체)). 본 것: base 말풍선 22/꼬리8·초록 보낸 말풍선·유리 칩과 캡슐이 탭 바 위에 안 겹침; focus 키보드 바로 위 캡슐 3줄 펼침+보내기 흐림+ + 유지; multi 3줄 글·보내기 활성(초록)·읽음 왼쪽 아래; attach + 자리에 체크; deadline 시각·D-day가 한 줄 오른쪽 열에 줄바꿈 없이 정렬(큰 글자도 안 잘림, 확대 크롭 확인); status 17/24 말풍선이 본문 19보다 작음; scroll 칩·부제 뒤로 지난 글이 페이드로 사라져 글자와 안 겹침; transparency 칩·+·캡슐·띠가 #EEEEF2 불투명+0.5 테두리(다크 #2A2A2E)·페이드 대신 띠; contrast 유리 1px 진한 테두리; large 칩·부제·캡슐·오른쪽 열 잘림 없음; motion은 정지로 안 보여 entryKind vitest로 확인",
+  "at": "2026-11-11T03:13:18.755Z"
+ },
+ "D-84": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T10:07:06.664Z"
+ },
+ "D-87": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T10:23:07.316Z"
+ },
+ "D-91": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T11:17:06.223Z"
+ },
+ "D-95": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T11:17:18.402Z"
+ },
+ "D-85": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T11:29:29.131Z"
+ },
+ "D-92": {
+  "status": "pass",
+  "note": "이번 주 행=제목+보조줄+오른쪽 시각·D-day 열 한 줄(원문 버튼은 큰 글자에서 숨김), 마감 상세 날짜줄 dateline 자간0·tabular 없음+칩 같은 줄(내일 꼬리표 뺌), 다음 주에 바뀐것·확인필요 묶음 표시, QA 전용 -qaWeekSeg next. 캡처 .qa/lg-week-{week,next,dl1,dl2,sheet}-{light,dark,contrast,transparency,motion,large}.jpg, 확대 lg-week-dateline-{before,after,dark,large}.jpg·lg-week-rightcol.jpg: 숫자 간격이 한글 리듬과 맞고 겹침·잘림 없음, 큰 글자 오른쪽 열 안 잘림, 투명도 줄이기 불투명. flows 전부 PASS, wiring ok, sweep OK, ax PASS, 일반 번들 qaRoute 0. 동작 줄이기는 이번에 새 움직임을 안 넣어 정지 캡처만",
+  "at": "2026-11-11T11:51:18.224Z"
  }
 }

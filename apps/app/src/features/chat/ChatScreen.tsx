@@ -1,13 +1,21 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { type FlatList, Settings, View } from 'react-native';
-import { GlassButton } from '../../components/display';
-import { Text, useTheme } from '../../theme';
+import { type FlatList, Pressable, Settings, View } from 'react-native';
+import { Text, useReduceMotion, useTheme } from '../../theme';
 import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
 import { SecretBlockedError, SupabaseProvider, useData } from '../../data';
 import type { ChatFile } from '../../data/supabase/chatTypes';
-import { buildLive, focusTarget, isTyping, type LiveItem } from './liveModel';
+import {
+  activeTaskId,
+  buildLive,
+  dockApproval,
+  focusTarget,
+  isTyping,
+  tabBarHidden,
+  type LiveItem,
+} from './liveModel';
+import { useHideTabBar } from './tabBarVisibility';
 import { useExpiryTick, useLiveChat } from './useLiveChat';
 import { answer } from './answer';
 import { ApprovalCard } from './cards/ApprovalCard';
@@ -18,7 +26,7 @@ import { DeadlineCard } from './cards/DeadlineCard';
 import { HandoffCard } from './cards/HandoffCard';
 import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
-import { approvalReply, type TaskStep } from './cards/taskCardModel';
+import { approvalReply, type ApprovalScope, type TaskStep } from './cards/taskCardModel';
 import { Bubble, DateDivider, SystemChip } from './Bubble';
 import { Composer } from './Composer';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -32,13 +40,13 @@ import {
   nextFresh,
   reuseItems,
   scrollPlan,
+  statusLineIds,
   typingId,
   type FreshState,
   type Pending,
 } from './chatMotion';
 import { LiveRow, type RowActions } from './LiveRow';
 import { LIST_LAYOUT, MotionRow, ReduceMotionContext } from './motion';
-import { useReduceMotion } from '../recording/RecordingScreen';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stickyTranslateY } from './composerLogic';
 import { useKeyboardFrame } from './useKeyboardFrame';
@@ -46,9 +54,11 @@ import { liveHref } from '../live/liveAccess';
 import { needsConsent } from '../onboarding/consent';
 import { useConsent } from '../onboarding/ConsentContext';
 import { headerSubtitle, weekSummary } from '../week/remaining';
-import { Icon } from '../../components/icons';
+import { GlassChip } from '../../components/glass';
 import { Logo } from '../../components/Logo';
 import { Screen } from '../../components/Screen';
+import { TopEdge } from '../../components/TopEdge';
+import { titleChipModel } from './titleChip';
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 픽스처를 뺀다.
 declare const process: { env: { EXPO_PUBLIC_QA?: string } };
@@ -61,7 +71,8 @@ const useQaChat: (get: (key: string) => unknown) => import('./qaChatFixture').Qa
 
 const keyOf = (i: { id: string }) => i.id;
 const Separator = () => <View style={{ height: 8 }} />;
-const LIST_CONTENT = { padding: 16 } as const;
+/** 제목 칩 영역의 처음 높이 추정값(첫 측정 전). 실제 높이는 onLayout으로 잰다 */
+const HEADER_GUESS = 72;
 const FILL = { flex: 1 } as const;
 type RowItem = ChatItem | LiveItem;
 
@@ -134,6 +145,15 @@ const MOCK_RESULT = {
   sourceUrl: 'https://dept.example.com/notice/2',
 };
 
+const QA_MOCK_IDS: Record<string, string[]> = {
+  deadline: ['m1', 'c1', 'c4'],
+  status: ['m3', 'm6', 'c5'],
+};
+function qaMockThread(name: string): ChatItem[] {
+  const ids = QA_MOCK_IDS[name];
+  return ids ? INITIAL.filter((i) => ids.includes(i.id)) : INITIAL;
+}
+
 export const DEFAULT_CARDS: CardRenderers = {
   briefing: () => <BriefingCard />,
   change: () => <ChangeCard />,
@@ -155,7 +175,12 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       },
     ],
   }));
-  const [items, setItems] = useState(INITIAL);
+  // QA 빌드 전용: -qaMock deadline|status 는 목 대화에서 마감 카드·상태 안내 말풍선 장면만 남긴다(정지 캡처용).
+  const [items, setItems] = useState<ChatItem[]>(() =>
+    process.env.EXPO_PUBLIC_QA === '1'
+      ? qaMockThread(String(Settings.get('qaMock') ?? ''))
+      : INITIAL,
+  );
   const reduce = useReduceMotion();
   const routerRef = useRef(router);
   routerRef.current = router;
@@ -179,7 +204,19 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const qa = useQaChat((k) => Settings.get(k));
   const snap = qa?.snap ?? liveSnap;
   const liveView = live !== null || qa !== null;
-  const [pending, setPending] = useState<ChatFile | null>(null);
+  // QA 빌드 전용: -qaAttached 1 이면 첨부가 이미 있는 상태로 연다(정지 캡처용). 일반 번들에는 상수 분기로 빠진다.
+  const [pending, setPending] = useState<ChatFile | null>(() =>
+    process.env.EXPO_PUBLIC_QA === '1' && Settings.get('qaAttached')
+      ? {
+          name: String(Settings.get('qaAttachName') ?? 'memo.txt'),
+          bytes: new Uint8Array(),
+          mimeType: 'text/plain',
+        }
+      : null,
+  );
+  const [headerH, setHeaderH] = useState(HEADER_GUESS);
+  const chip = titleChipModel(subtitle);
+  const listContent = useMemo(() => ({ padding: 16, paddingBottom: 16 + headerH }), [headerH]);
   const [error, setError] = useState<string | null>(null);
 
   // D-11: AI 데이터 공유 동의 전에는 보내지 않고 동의 화면을 연다. 동의하면 미뤄 둔 말을 이어서 보낸다.
@@ -258,7 +295,15 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     m.ids = out.map(keyOf);
     return out;
   }, [serverItems, pendings, typing]);
-  const rows: RowItem[] = liveView ? liveItems : items;
+  // 가장 최근 대기 승인 하나는 목록에서 빼서 입력창 바로 위에 세운다(v3). 대기 중에는 탭 바를 내린다.
+  const dock = useMemo(
+    () => (liveView ? dockApproval(liveItems) : { list: liveItems, docked: null }),
+    [liveView, liveItems],
+  );
+  const docked = dock.docked;
+  const isFocused = useIsFocused();
+  useHideTabBar(tabBarHidden({ focused: isFocused, approvalPending: docked !== null }));
+  const rows: RowItem[] = liveView ? dock.list : items;
   const freshRef = useRef<FreshState>({ known: new Set(), fresh: new Map() });
   useMemo(() => {
     freshRef.current = nextFresh(
@@ -269,6 +314,10 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     );
   }, [rows, liveView, snap]);
   const listData = useMemo(() => [...rows].reverse(), [rows]);
+  const statusIds = useMemo(
+    () => statusLineIds(rows as { id: string; kind: string; card?: string }[]),
+    [rows],
+  );
 
   // 푸시 탭(/?task=<id>): 그 작업의 승인 카드로 스크롤하고 2초 강조한다. 카드가 늦게 오면 도착할 때 한 번.
   const { task } = useLocalSearchParams<{ task?: string }>();
@@ -277,8 +326,14 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const target = live && typeof task === 'string' ? focusTarget(liveItems, task) : null;
   useEffect(() => {
     if (!target) return;
-    const index = liveItems.length - 1 - liveItems.findIndex((i) => i.id === target);
-    listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+    // 입력창 위에 떠 있는 승인 카드면 스크롤 없이 강조만 한다.
+    const at = dock.list.findIndex((i) => i.id === target);
+    if (at >= 0)
+      listRef.current?.scrollToIndex({
+        index: dock.list.length - 1 - at,
+        viewPosition: 0.5,
+        animated: true,
+      });
     setHighlight(target);
     router.setParams({ task: undefined });
     const t = setTimeout(() => setHighlight(null), 2000);
@@ -321,16 +376,19 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
 
   const taskCards: CardRenderers = {
     task: () => (
-      <TaskCard {...MOCK_TASK} onStop={() => settle('task', '교내장학 신청을 멈췄어요.')} />
+      <TaskCard
+        {...MOCK_TASK}
+        actions={!items.some((i) => i.kind === 'card' && i.card === 'approval')}
+        onOpenLive={() => router.push('/live')}
+        onStop={() => settle('task', '교내장학 신청을 멈췄어요.')}
+      />
     ),
+    // 목 모드(Supabase 없음)는 목 대화 흐름을 그대로 두고 카드만 v3 모양이다. 승인 뒤 대화에 머문다(실제 대화와 같음).
     approval: () => (
       <ApprovalCard
         {...MOCK_APPROVAL}
-        onApprove={(scope) => {
-          settle('approval', approvalReply(scope));
-          router.push('/live');
-        }}
-        onDeny={() => settle('approval', approvalReply(null))}
+        onApprove={() => settle('approval', approvalReply(true))}
+        onDeny={() => settle('approval', approvalReply(false))}
       />
     ),
     handoff: () => <HandoffCard {...MOCK_HANDOFF} onOpenLive={() => router.push('/live')} />,
@@ -357,16 +415,42 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       case 'card':
         return (cards[item.card] ?? taskCards[item.card])?.() ?? null;
       default:
-        return <Bubble from={item.kind} text={item.text} time={item.time} />;
+        return (
+          <Bubble
+            from={item.kind}
+            text={item.text}
+            time={item.time}
+            status={statusIds.has(item.id)}
+          />
+        );
     }
   };
 
   const renderMockRef = useRef(render);
   renderMockRef.current = render;
-  const actions = useMemo<RowActions>(
-    () => ({ live, openLive: (taskId) => routerRef.current.push(liveHref(taskId) as never) }),
+  const qaRef = useRef(qa);
+  qaRef.current = qa;
+  // 승인 응답: 승인은 1회(카드의 approvalScope), 거절은 scope 없음. 승인 뒤에도 대화에 머문다.
+  const respond = useCallback(
+    (approvalId: string, decision: 'approved' | 'denied', scope?: ApprovalScope) => {
+      if (live) void live.respondApproval(approvalId, decision, scope);
+      else qaRef.current?.respond(approvalId);
+    },
     [live],
   );
+  const dockedTask = docked ? (docked.taskId ?? '') : null;
+  const actions = useMemo<RowActions>(
+    () => ({
+      live,
+      openLive: (taskId) => routerRef.current.push(liveHref(taskId) as never),
+      respond,
+      cancelTask: (taskId) => void live?.cancelTask(taskId),
+      docked: dockedTask === null ? null : { taskId: dockedTask || null },
+    }),
+    [live, respond, dockedTask],
+  );
+  // '작업 중' 칩: 돌고 있는 작업이 있으면 위쪽 오른쪽에, 누르면 그 작업의 라이브 뷰.
+  const runningTask = snap ? activeTaskId(snap.tasks) : null;
   // renderItem·keyExtractor는 고정이고 행은 memo라서, 메시지 하나가 와도 바뀐 행만 다시 그려진다.
   const renderItem = useCallback(
     ({ item }: { item: RowItem }) => {
@@ -376,6 +460,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
           item={item as LiveItem}
           highlighted={item.id === highlight}
           fresh={fresh}
+          status={statusIds.has(item.id)}
           actions={actions}
         />
       ) : (
@@ -384,7 +469,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
         </MotionRow>
       );
     },
-    [liveView, highlight, actions],
+    [liveView, highlight, actions, statusIds],
   );
 
   return (
@@ -392,37 +477,6 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     <Screen bottom={false}>
       <ReduceMotionContext.Provider value={reduce}>
         <View style={{ flex: 1 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: 16,
-              paddingTop: 2,
-              paddingBottom: 8,
-              backgroundColor: colors.bg,
-            }}
-          >
-            <GlassButton label="달력" onPress={() => router.push('/week')}>
-              <Icon name="calendar" size={20} color={colors.fg} />
-            </GlassButton>
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Logo size={22} />
-                <Text variant="headline" style={{ fontWeight: '700' }} accessibilityRole="header">
-                  Labre
-                </Text>
-              </View>
-              {subtitle ? (
-                <Text variant="footnote" style={{ color: colors.fg2 }}>
-                  {subtitle}
-                </Text>
-              ) : null}
-            </View>
-            <GlassButton label="설정" onPress={() => router.push('/settings')}>
-              <Icon name="settings" size={20} color={colors.fg} />
-            </GlassButton>
-          </View>
           <View style={{ flex: 1, overflow: 'hidden' }}>
             <Animated.View style={[{ flex: 1 }, shellStyle]}>
               <Animated.FlatList
@@ -444,18 +498,115 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                 itemLayoutAnimation={reduce ? undefined : LIST_LAYOUT}
                 skipEnteringExitingAnimations
                 ItemSeparatorComponent={Separator}
-                contentContainerStyle={LIST_CONTENT}
+                contentContainerStyle={listContent}
                 style={FILL}
               />
               {error ? <SystemChip label={error} /> : null}
+              {docked ? (
+                // 입력창 바로 위. 트리에서 입력창보다 앞이라 VoiceOver가 먼저 읽는다.
+                <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
+                  <View
+                    style={{
+                      borderRadius: 30,
+                      borderWidth: 2,
+                      borderColor: highlight === docked.id ? colors.accent : 'transparent',
+                    }}
+                  >
+                    <ApprovalCard
+                      key={docked.id}
+                      what={docked.what}
+                      where={docked.where}
+                      aiUse={docked.aiUse}
+                      onApprove={(scope) => respond(docked.approvalId, 'approved', scope)}
+                      onDeny={() => respond(docked.approvalId, 'denied')}
+                    />
+                  </View>
+                </View>
+              ) : null}
               <Composer
                 onSend={push}
-                onRecord={() => router.push('/record')}
-                onAttach={live ? () => void attach() : undefined}
+                // 첨부는 실제 대화(Supabase)에서만 동작한다. 목 모드에서는 +를 숨기지 않고 비활성으로 둔다(Composer).
+                onAttach={live || qa ? () => void attach() : undefined}
                 attachment={pending?.name}
                 keyboard={keyboard}
               />
             </Animated.View>
+          </View>
+          {/* 위쪽: 목록은 칩 뒤로 지나가고 가장자리는 바탕색 페이드(투명도 줄이기면 불투명 띠). 칩은 가운데 유리, 누르면 설정 탭. */}
+          <TopEdge height={headerH} />
+          <View
+            pointerEvents="box-none"
+            onLayout={(e) => setHeaderH(Math.ceil(e.nativeEvent.layout.height))}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              paddingTop: 4,
+              paddingBottom: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={FILL} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={chip.label}
+                onPress={() => routerRef.current.navigate(chip.href)}
+                hitSlop={6}
+              >
+                <GlassChip interactive style={{ minHeight: 40, paddingHorizontal: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Logo size={22} />
+                    <Text
+                      variant="headline"
+                      style={{ fontWeight: '700' }}
+                      accessibilityElementsHidden
+                    >
+                      Labre
+                    </Text>
+                  </View>
+                </GlassChip>
+              </Pressable>
+              <View style={{ flex: 1, alignItems: 'flex-end', paddingRight: 16, paddingLeft: 8 }}>
+                {runningTask ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="작업 중, 라이브 뷰 열기"
+                    onPress={() => routerRef.current.push(liveHref(runningTask) as never)}
+                    hitSlop={6}
+                  >
+                    <GlassChip interactive style={{ minHeight: 36, paddingHorizontal: 12 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: 4,
+                            backgroundColor: colors.fg,
+                          }}
+                        />
+                        <Text variant="footnote" style={{ fontWeight: '600' }} numberOfLines={1}>
+                          작업 중
+                        </Text>
+                      </View>
+                    </GlassChip>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+            {chip.subtitle ? (
+              <Text
+                variant="footnote"
+                style={{
+                  color: colors.fg2,
+                  textAlign: 'center',
+                  marginTop: 4,
+                  paddingHorizontal: 16,
+                }}
+              >
+                {chip.subtitle}
+              </Text>
+            ) : null}
           </View>
         </View>
       </ReduceMotionContext.Provider>

@@ -22,3 +22,6 @@
 /live
 /memory
 /routines
+/settings/memory
+/settings/routines
+/settings/vault

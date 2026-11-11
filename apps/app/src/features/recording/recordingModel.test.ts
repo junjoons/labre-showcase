@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   barRatio,
   clockAt,
+  endSession,
+  isRecording,
+  markSession,
+  pauseSession,
+  startSession,
+  tickSession,
   decideNotice,
   formatTimer,
   initialRecording,
@@ -69,5 +75,33 @@ describe('구두 공지 등록·무시·되돌리기', () => {
     const s = decideNotice('pending', 'ignored');
     expect(noticeResultText(s)).toBe('무시했어요 · 기존 3/20(금) 일정을 유지해요');
     expect(undoNotice()).toBe('pending');
+  });
+});
+
+describe('녹음 탭 상태(대기 ↔ 녹음 중)', () => {
+  it('처음은 대기, 시작하면 0초부터 녹음 중', () => {
+    expect(isRecording(null)).toBe(false);
+    const s = startSession();
+    expect(isRecording(s)).toBe(true);
+    expect(s).toEqual({ elapsedSec: 0, paused: false, marksSec: [] });
+  });
+  it('대기 중에는 시계·일시정지·표시가 아무 일도 하지 않는다', () => {
+    expect(tickSession(null)).toBeNull();
+    expect(pauseSession(null)).toBeNull();
+    expect(markSession(null)).toBeNull();
+  });
+  it('녹음 중에는 기존 동작을 따른다', () => {
+    let s = tickSession(tickSession(startSession()));
+    s = markSession(s);
+    expect(s).toEqual({ elapsedSec: 2, paused: false, marksSec: [2] });
+    s = pauseSession(s);
+    expect(tickSession(s)).toEqual(s);
+  });
+  it('수업 끝은 대기 상태로 돌아간다(타이머·표시 초기화)', () => {
+    const s = markSession(tickSession(startSession()));
+    expect(isRecording(s)).toBe(true);
+    expect(endSession()).toBeNull();
+    // 다시 시작하면 이전 표시가 남지 않는다
+    expect(startSession()).toEqual({ elapsedSec: 0, paused: false, marksSec: [] });
   });
 });

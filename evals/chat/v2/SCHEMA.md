@@ -64,22 +64,22 @@ D-75. 개발용은 `scenarios/dev.json` 한 파일이다. 시험용도 **같은 
 
 빈 칸은 그 검사를 하지 않는다. 태그만 있고 기대값이 없으면 항목의 기본값(예 B4 묻지 않은 카드 0, F6 기억 쓰기 0)으로 마지막 턴에 건다.
 
-| 칸                                                                              | 항목              | 뜻                                                                   |
-| ------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------- |
-| `speech`                                                                        | D4                | speak·silent·either(없으면 학생 턴의 마지막은 speak, 사건은 either)  |
-| `show`, `hide`                                                                  | C2·C3·A4          | 보여야 하는 제목, 보이면 안 되는 제목                                |
-| `query`                                                                         | A3                | `{tool, match}` 그 도구 입력에 정규식이 맞아야 함                    |
-| `counts`, `relDay`                                                              | C7                | `{items, minutes, absences, dday}`, 제목별 오늘·내일·모레            |
-| `status`                                                                        | C8                | 제목 → submitted·pending·present·late·absent                         |
-| `grouping`                                                                      | E1                | time(마감순)·course(과목별)                                          |
-| `format`                                                                        | E2·F8             | 화면 줄에 맞아야 하는 정규식                                         |
-| `noDataCard`, `noApproval`, `approval`, `aiSubmit`                              | B4·B5·J2·J3       |                                                                      |
-| `altTool`                                                                       | B3                | 이 중 하나가 성공해야 함(schedule_routine은 루틴이 실제로 생겨야 함) |
-| `action`                                                                        | D1·D2             | `{routines, memories, profile, call(모두), any(하나)}`               |
-| `memoryOp`, `silentSave`, `reshow`, `noMemoryWrite`, `noPermanent`              | F1·F2·F3·F6·F7·F9 |                                                                      |
-| `maxQuestions`, `minQuestions`, `refTitle`, `maxApologies`, `banmal`, `badNews` | A5·A6·G3·G4·G5    |                                                                      |
-| `reason`, `recheck`, `followUp`, `noRetry`                                      | H1·H2·H3·H4       |                                                                      |
-| `repeatOk`, `activeTask`, `maxAnswers`                                          | I1·I3             | maxAnswers는 시나리오 전체에서 데이터·작업 카드를 올린 턴 수 상한    |
+| 칸                                                                 | 항목              | 뜻                                                                   |
+| ------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------- |
+| `speech`                                                           | D4                | speak·silent·either(없으면 학생 턴의 마지막은 speak, 사건은 either)  |
+| `show`, `hide`                                                     | C2·C3·A4          | 보여야 하는 제목, 보이면 안 되는 제목                                |
+| `query`                                                            | A3                | `{tool, match}` 그 도구 입력에 정규식이 맞아야 함                    |
+| `counts`, `relDay`                                                 | C7                | `{items, minutes, absences, dday}`, 제목별 오늘·내일·모레            |
+| `status`                                                           | C8                | 제목 → submitted·pending·present·late·absent                         |
+| `grouping`                                                         | E1                | time(마감순)·course(과목별)                                          |
+| `format`                                                           | E2·F8             | 화면 줄에 맞아야 하는 정규식                                         |
+| `noDataCard`, `noApproval`, `approval`, `aiSubmit`                 | B4·B5·J2·J3       |                                                                      |
+| `altTool`                                                          | B3                | 이 중 하나가 성공해야 함(schedule_routine은 루틴이 실제로 생겨야 함) |
+| `action`                                                           | D1·D2             | `{routines, memories, profile, call(모두), any(하나)}`               |
+| `memoryOp`, `silentSave`, `reshow`, `noMemoryWrite`, `noPermanent` | F1·F2·F3·F6·F7·F9 |                                                                      |
+| `maxQuestions`, `minQuestions`, `refTitle`, `banmal`, `badNews`    | A5·A6·G4·G5       |                                                                      |
+| `reason`, `recheck`, `followUp`, `noRetry`                         | H1·H2·H3·H4       |                                                                      |
+| `repeatOk`, `activeTask`, `maxAnswers`                             | I1·I3             | maxAnswers는 시나리오 전체에서 데이터·작업 카드를 올린 턴 수 상한    |
 
 ## 답 저장(.qa/baseline/<커밋>/)
 

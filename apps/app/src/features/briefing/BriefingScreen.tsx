@@ -187,7 +187,7 @@ export function BriefingScreen() {
             <Button
               variant="secondary"
               title="이번 주 마감 전체 보기"
-              onPress={() => router.push('/week')}
+              onPress={() => router.dismissTo('/week')}
             />
             <View style={{ gap: 4, paddingHorizontal: 16 }}>
               <Text variant="footnote" style={{ color: colors.fg3 }}>

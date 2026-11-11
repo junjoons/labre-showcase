@@ -15,7 +15,12 @@ export function composerExpanded(focused: boolean, text: string): boolean {
   return focused || canSend(text);
 }
 
-const PAD_V = 10; // 입력칸 위아래 안쪽 여백
+/** 입력 캡슐 높이와 + 원의 지름(v3: 50) */
+export const CAPSULE_H = 50;
+/** 입력칸 위·아래 안쪽 여백(합 23). 한 줄(27) + 23 = 캡슐 50이라 글자가 세로 가운데에 놓인다. */
+export const PAD_TOP = 11;
+export const PAD_BOTTOM = 12;
+const PAD_V = PAD_TOP + PAD_BOTTOM;
 const MIN_LINES = 3;
 const MAX_LINES = 6;
 
@@ -29,9 +34,9 @@ export function composerHeights(fontScale: number): {
   const scale = Math.min(Math.max(fontScale, 0.5), body.maxScale);
   const line = Math.round(body.size * body.leading * scale);
   return {
-    collapsedMin: Math.max(46, line + PAD_V * 2),
-    expandedMin: line * MIN_LINES + PAD_V * 2,
-    expandedMax: line * MAX_LINES + PAD_V * 2,
+    collapsedMin: Math.max(CAPSULE_H, line + PAD_V),
+    expandedMin: line * MIN_LINES + PAD_V,
+    expandedMax: line * MAX_LINES + PAD_V,
   };
 }
 
@@ -80,4 +85,23 @@ export function keyboardWrites(phase: 'start' | 'move' | 'end', reduceMotion: bo
   'worklet';
   if (phase === 'end') return true;
   return phase === 'start' ? reduceMotion : !reduceMotion;
+}
+
+/**
+ * 입력창 컨트롤 상태(D-90). +는 파일 첨부를 바로 연다(메뉴 없음). 첨부가 안 되는 목 모드에서는 숨기지 않고 비활성으로 둔다(자리·모양 유지).
+ * 첨부가 있으면 체크와 "첨부 <이름>". 보내기는 글이 있을 때만 활성, 비면 흐리게.
+ */
+export function composerControls(a: { text: string; canAttach: boolean; attachment?: string }): {
+  plus: { enabled: boolean; icon: 'plus' | 'check'; label: string };
+  send: { enabled: boolean; dimmed: boolean };
+} {
+  const sendable = canSend(a.text);
+  return {
+    plus: {
+      enabled: a.canAttach,
+      icon: a.attachment ? 'check' : 'plus',
+      label: a.attachment ? `첨부 ${a.attachment}` : '파일 첨부',
+    },
+    send: { enabled: sendable, dimmed: !sendable },
+  };
 }

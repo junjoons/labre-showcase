@@ -64,3 +64,15 @@ export function noticeResultText(d: NoticeDecision): string | null {
   if (d === 'ignored') return '무시했어요 · 기존 3/20(금) 일정을 유지해요';
   return null;
 }
+
+/** 녹음 탭의 상태(D-89). null이면 녹음 전 대기, 값이 있으면 녹음 중. 탭을 옮겨도 이 값이 유지된다. */
+export type Session = Recording | null;
+
+export const startSession = (): Session => initialRecording();
+/** 수업 끝: 대기 상태로 돌아간다. */
+export const endSession = (): Session => null;
+export const isRecording = (s: Session): s is Recording => s !== null;
+// 대기 중에는 시계·일시정지·표시 이벤트가 아무 일도 하지 않는다.
+export const tickSession = (s: Session): Session => (s ? tick(s) : s);
+export const pauseSession = (s: Session): Session => (s ? togglePause(s) : s);
+export const markSession = (s: Session): Session => (s ? mark(s) : s);

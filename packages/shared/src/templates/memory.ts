@@ -9,10 +9,8 @@ export const SECRET_MEMORY_REPLY = '그런 정보는 기억하지 않아요.';
 export const PERMISSION_MEMORY_REPLY =
   '제출이나 결제 같은 일은 기억해 두지 않고 그때마다 여쭤봐요.';
 
-/** remember 성공 카드 행의 글과 카드 데이터 */
-export function memorySavedMessage(ref: string, body: string): { body: string; card: MemoryCard } {
-  return { body: `기억했어요: ${body}`, card: { type: 'memory_saved', ref, body } };
-}
+// remember 성공 카드("기억했어요: …")는 D-77에서 없앴다(사용자 지시 2026-11-09: [주인 지시 원문 가림]).
+// 옛 메시지 행의 memory_saved 카드는 schema/memory의 memoryCardSchema가 그대로 받아 앱이 계속 그린다.
 
 /** forget 카드 행의 글과 카드 데이터. 되돌리기는 앱 카드가 한다 */
 export function memoryForgottenMessage(refs: string[]): { body: string; card: MemoryCard } {

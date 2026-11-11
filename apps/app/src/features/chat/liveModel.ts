@@ -1,7 +1,6 @@
 import { AI_SUBMIT_ACTION } from '../../../../../packages/shared/src/policy';
-import type { ApprovalScope as DbScope, ChatSnapshot } from '../../data/supabase/chatTypes';
-import type { ApprovalScope } from './cards/taskCardModel';
-import type { TaskStep } from './cards/taskCardModel';
+import type { ChatSnapshot, TaskRow } from '../../data/supabase/chatTypes';
+import { stepTime, type TaskStep } from './cards/taskCardModel';
 
 export type { ChatSnapshot };
 
@@ -43,10 +42,6 @@ export type LiveItem =
   | { id: string; kind: 'routine_cancelled'; ref: string }
   /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
   | { id: string; kind: 'typing' };
-
-export function toApprovalScope(s: ApprovalScope): DbScope {
-  return s === 'period' ? 'until' : s;
-}
 
 /** id가 같으면 바꾸고 없으면 붙인다. Realtime 행을 목록에 합친다. */
 export function mergeRow<T extends { id: string | number }>(rows: T[], row: T): T[] {
@@ -189,19 +184,9 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
         item: { id: `cancel-${t.id}`, kind: 'labre', text: `${title}을 멈췄어요.`, plain: true },
       });
     else {
-      const rows = s.steps.filter((x) => x.task_id === t.id);
       entries.push({
         at: created,
-        item: {
-          id: `task-${t.id}`,
-          kind: 'task',
-          taskId: t.id,
-          title,
-          steps: rows.map((x, i) => ({
-            label: x.action ?? '단계',
-            state: i === rows.length - 1 ? 'active' : 'done',
-          })),
-        },
+        item: { id: `task-${t.id}`, kind: 'task', taskId: t.id, title, steps: taskSteps(s, t.id) },
       });
     }
   }
@@ -266,4 +251,63 @@ export function typingChange(c: { type: string; record: Record<string, unknown> 
 export function focusTarget(items: LiveItem[], taskId: string): string | null {
   const mine = items.filter((i) => 'taskId' in i && i.taskId === taskId);
   return (mine.find((i) => i.kind === 'approval') ?? mine[mine.length - 1])?.id ?? null;
+}
+
+/** 한 작업의 단계 기록. 마지막 단계만 진행 중이고, 시각은 task_steps.created_at만 쓴다. 대화 카드와 라이브 뷰 시트가 같이 쓴다 */
+export function taskSteps(s: Pick<ChatSnapshot, 'steps'>, taskId: string): TaskStep[] {
+  const rows = s.steps.filter((x) => x.task_id === taskId);
+  return rows.map((x, i) => ({
+    label: x.action ?? '단계',
+    state: i === rows.length - 1 ? 'active' : 'done',
+    time: stepTime(x.created_at),
+  }));
+}
+
+export type ApprovalItem = Extract<LiveItem, { kind: 'approval' }>;
+
+/**
+ * 가장 최근 대기 승인 하나는 대화 목록이 아니라 입력창 바로 위에 선다(v3). 나머지는 목록 그대로.
+ * 승인이 없으면 같은 배열을 돌려준다(행 재사용이 깨지지 않게).
+ */
+export function dockApproval<T extends { id: string; kind: string }>(
+  items: T[],
+): { list: T[]; docked: (T & ApprovalItem) | null } {
+  let at = -1;
+  for (let i = items.length - 1; i >= 0; i--)
+    if (items[i]!.kind === 'approval') {
+      at = i;
+      break;
+    }
+  if (at < 0) return { list: items, docked: null };
+  return {
+    list: items.filter((_, i) => i !== at),
+    docked: items[at] as T & ApprovalItem,
+  };
+}
+
+/** 승인 대기 중에는 탭 바를 내린다. 대화 탭이 보일 때만(다른 탭으로 가 있으면 그대로) */
+export function tabBarHidden(s: { focused: boolean; approvalPending: boolean }): boolean {
+  return s.focused && s.approvalPending;
+}
+
+/**
+ * 작업 카드의 라이브 뷰·중지 버튼. 그 작업의 승인이 대기 중이면 숨긴다(위쪽 '작업 중' 칩과 승인 카드의 취소가 맡는다).
+ * 작업을 모르는 승인이면 어느 카드인지 몰라 숨긴다.
+ */
+export function taskActionsVisible(
+  taskId: string,
+  docked: { taskId: string | null } | null,
+): boolean {
+  return !docked || (docked.taskId !== null && docked.taskId !== taskId);
+}
+
+const ACTIVE = new Set(['queued', 'running', 'waiting_approval', 'waiting_human']);
+
+/** '작업 중' 칩이 가리킬 작업: 돌고 있는 작업 중 가장 최근 것. 없으면 null(칩 없음) */
+export function activeTaskId(tasks: TaskRow[]): string | null {
+  let best: TaskRow | null = null;
+  for (const t of tasks)
+    if (ACTIVE.has(t.status) && (!best || timeOf(t.created_at) >= timeOf(best.created_at)))
+      best = t;
+  return best?.id ?? null;
 }

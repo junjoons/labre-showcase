@@ -4,7 +4,11 @@ import {
   focusTarget,
   isTyping,
   mergeRow,
-  toApprovalScope,
+  activeTaskId,
+  dockApproval,
+  tabBarHidden,
+  taskActionsVisible,
+  taskSteps,
   typingChange,
   type ChatSnapshot,
 } from './liveModel';
@@ -437,13 +441,6 @@ describe('mergeRow', () => {
   });
 });
 
-describe('toApprovalScope', () => {
-  it('기간은 until로', () => {
-    expect(toApprovalScope('period')).toBe('until');
-    expect(toApprovalScope('task')).toBe('task');
-  });
-});
-
 describe('focusTarget', () => {
   const item = (id: string, kind: 'task' | 'approval' | 'handoff', taskId: string) =>
     ({ id, kind, taskId }) as never;
@@ -682,6 +679,127 @@ describe('buildLive 루틴 카드(D-60)', () => {
       ['labre', '배열 아님'],
       ['labre', '시각 아님'],
       ['labre', '번호 없음'],
+    ]);
+  });
+});
+
+describe('buildLive 단계 시각', () => {
+  it('task_steps.created_at이 있으면 서울 시각, 없으면 비운다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [{ id: 't1', goal: '장학', status: 'running', created_at: '2026-03-04T01:00:00Z' }],
+        steps: [
+          {
+            id: 1,
+            task_id: 't1',
+            action: '확인',
+            target: null,
+            result: null,
+            created_at: '2026-03-04T01:02:00Z',
+          },
+          { id: 2, task_id: 't1', action: '작성', target: null, result: null },
+        ],
+      }),
+    );
+    const task = items[0] as Extract<(typeof items)[number], { kind: 'task' }>;
+    expect(task.steps.map((s) => s.time)).toEqual(['10:02', undefined]);
+  });
+});
+
+describe('dockApproval', () => {
+  const ap = (id: string, taskId: string | null) =>
+    ({
+      id,
+      kind: 'approval',
+      taskId,
+      approvalId: id,
+      what: 'w',
+      where: 'x',
+      aiUse: false,
+    }) as const;
+  const msg = { id: 'm1', kind: 'labre', text: '네' } as const;
+  it('가장 최근 대기 승인 하나를 목록에서 빼서 입력창 위로', () => {
+    const items = [ap('a1', 't1'), msg, ap('a2', 't2')];
+    const r = dockApproval(items);
+    expect(r.docked?.id).toBe('a2');
+    expect(r.list.map((i) => i.id)).toEqual(['a1', 'm1']);
+  });
+  it('승인이 없으면 목록 그대로, 같은 배열', () => {
+    const items = [msg];
+    const r = dockApproval(items);
+    expect(r.docked).toBeNull();
+    expect(r.list).toBe(items);
+  });
+  it('넘겨받기·인증번호 카드는 옮기지 않는다', () => {
+    const items = [{ id: 'h', kind: 'handoff', taskId: 't1', reason: 'r' } as const];
+    expect(dockApproval(items).docked).toBeNull();
+  });
+});
+
+describe('tabBarHidden', () => {
+  it('대화 탭이 보이고 승인이 대기 중일 때만 내린다', () => {
+    expect(tabBarHidden({ focused: true, approvalPending: true })).toBe(true);
+    expect(tabBarHidden({ focused: false, approvalPending: true })).toBe(false);
+    expect(tabBarHidden({ focused: true, approvalPending: false })).toBe(false);
+  });
+});
+
+describe('taskActionsVisible', () => {
+  it('그 작업의 승인이 대기 중이면 라이브 뷰·중지를 숨긴다', () => {
+    expect(taskActionsVisible('t1', null)).toBe(true);
+    expect(taskActionsVisible('t1', { taskId: 't1' })).toBe(false);
+    expect(taskActionsVisible('t1', { taskId: 't2' })).toBe(true);
+  });
+  it('작업이 없는 승인이 대기 중이어도 숨긴다(어느 작업인지 모름)', () => {
+    expect(taskActionsVisible('t1', { taskId: null })).toBe(false);
+  });
+});
+
+describe('activeTaskId', () => {
+  const t = (id: string, status: string, created_at: string) => ({
+    id,
+    goal: id,
+    status,
+    created_at,
+  });
+  it('돌고 있는 작업(queued·running·waiting_approval·waiting_human) 중 가장 최근', () => {
+    expect(
+      activeTaskId([
+        t('a', 'running', '2026-03-04T01:00:00Z'),
+        t('b', 'waiting_approval', '2026-03-04T02:00:00Z'),
+        t('c', 'done', '2026-03-04T03:00:00Z'),
+      ]),
+    ).toBe('b');
+    expect(activeTaskId([t('q', 'queued', '2026-03-04T01:00:00Z')])).toBe('q');
+    expect(activeTaskId([t('h', 'waiting_human', '2026-03-04T01:00:00Z')])).toBe('h');
+  });
+  it('끝났거나 멈춘 작업뿐이면 없다', () => {
+    expect(
+      activeTaskId([
+        t('a', 'done', '2026-03-04T01:00:00Z'),
+        t('b', 'failed', '2026-03-04T01:00:00Z'),
+        t('c', 'cancelled', '2026-03-04T01:00:00Z'),
+      ]),
+    ).toBeNull();
+    expect(activeTaskId([])).toBeNull();
+  });
+});
+
+describe('taskSteps', () => {
+  it('그 작업의 단계만, 마지막이 진행 중', () => {
+    const steps = taskSteps(
+      {
+        steps: [
+          { id: 1, task_id: 't1', action: 'a', target: null, result: null },
+          { id: 2, task_id: 't2', action: 'x', target: null, result: null },
+          { id: 3, task_id: 't1', action: null, target: null, result: null },
+        ],
+      },
+      't1',
+    );
+    expect(steps).toEqual([
+      { label: 'a', state: 'done', time: undefined },
+      { label: '단계', state: 'active', time: undefined },
     ]);
   });
 });

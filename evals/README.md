@@ -18,4 +18,4 @@ LLM 심판·라벨(D-76, `chat/v2/judge.ts`·`judge-rubric.ts`·`ceiling.ts`·`l
 - `pnpm --filter @labre/evals label:import <저장 JSON>`: 개발용 라벨은 `.qa/labels/labels.json`, 시험용은 시험용 폴더로. `label:agree [--split fit|check|all]`: 일치율 보고.
 - 시험용은 모든 명령에서 `LABRE_HOLDOUT_DIR`가 있을 때만 읽고 그 폴더 안에만 쓰며, 출력은 항목별 합계뿐이다.
 
-옛 회귀(`chat/scenarios.ts` 69개, `chat/gates.ts`)는 오프라인(`pnpm eval:chat`)에서만 계속 돈다. v2 대응표는 `chat/v2/legacy-map.ts`, 게이트 흡수표는 `checklist.ts`의 `GATE_ABSORPTION`. 결과표는 `docs/PROBE.md`.
+옛 회귀(`chat/scenarios.ts` 71개, `chat/gates.ts`)는 오프라인(`pnpm eval:chat`)에서만 계속 돈다. v2 대응표는 `chat/v2/legacy-map.ts`, 게이트 흡수표는 `checklist.ts`의 `GATE_ABSORPTION`. 결과표는 `docs/PROBE.md`.

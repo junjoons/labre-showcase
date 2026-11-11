@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeadlineItem } from '../../data';
-import { ctaLabel, reasonOptions, splitMark, whenLabel, whyLabel } from './detailModel';
+import { textStyle } from '../../theme/textStyle';
+import { ctaLabel, detailSub, reasonOptions, splitMark, whenLabel, whyLabel } from './detailModel';
 
 const now = new Date('2026-03-04T11:12:00+09:00');
 const item = { ymd: '2026-03-05', time: '23:59', source: 'LMS' } as DeadlineItem;
@@ -11,6 +12,9 @@ describe('detailModel', () => {
     expect(whenLabel({ ...item, ymd: '2026-03-09', time: '17:00' }, now)).toBe(
       '3월 9일 (월) 17:00',
     );
+  });
+  it('칩이 옆에 있으면 꼬리표를 빼고 부른다', () => {
+    expect(whenLabel(item, now, false)).toBe('3월 5일 (목) 23:59');
   });
   it('mark 구간을 나눈다', () => {
     expect(splitMark('가 (나) 다', '(나)')).toEqual(['가 ', '(나)', ' 다']);
@@ -38,5 +42,16 @@ describe('detailModel', () => {
     expect(whyLabel({ ...lms, why: '일반물리학 수강 중' })).toBe('일반물리학 수강 중');
     expect(whyLabel({ ...lms, source: '학과', why: '' })).toBeNull();
     expect(whyLabel({ ...lms, source: '학과', why: '재학생 대상 공지' })).toBe('재학생 대상 공지');
+  });
+  it('보조 줄은 출처와 영상 길이만', () => {
+    expect(detailSub({ ...item, itemKind: 'video', minutes: 52 } as DeadlineItem)).toBe(
+      'LMS · 영상 52분',
+    );
+    expect(detailSub({ ...item, source: '학과' } as DeadlineItem)).toBe('학과');
+  });
+  it('날짜 큰 줄 스타일은 자간 0이고 tabular-nums가 없다(11/10 자간)', () => {
+    const s = textStyle('dateline');
+    expect(s.letterSpacing).toBe(0);
+    expect(s).not.toHaveProperty('fontVariant');
   });
 });

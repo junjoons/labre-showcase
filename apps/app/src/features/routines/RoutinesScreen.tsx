@@ -6,6 +6,7 @@ import { Icon } from '../../components/icons';
 import { BottomSheet, EmptyState, Switch } from '../../components/input';
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
+import { TAB_BAR_CLEARANCE } from '../nav/routes';
 import { useData } from '../../data';
 import type { RoutineItem } from '../../data';
 import { Text, useTheme } from '../../theme';
@@ -256,7 +257,7 @@ export function RoutinesScreen() {
             position: 'absolute',
             left: 16,
             right: 16,
-            bottom: 24,
+            bottom: TAB_BAR_CLEARANCE,
             minHeight: TOUCH_MIN + 8,
             borderRadius: 22,
             paddingLeft: 18,

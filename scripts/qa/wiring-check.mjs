@@ -20,6 +20,9 @@ const KNOWN_TARGETS = new Set([
 // /sign-in은 세션이 없을 때 _layout.tsx의 보호 스택이 여는 시작 화면이다(D-02).
 const START_ROUTES = ['/', '/onboarding', '/sign-in'];
 const KNOWN_UNLINKED = new Set([
+  '/memory', // 옛 URL 리다이렉트(D-89). 새 URL /settings/memory로 보낸다
+  '/routines', // 옛 URL 리다이렉트(D-89)
+  '/vault', // 옛 URL 리다이렉트(D-89)
   '/exam', // S-13 진입 경로 미정(SCREENS: 푸시 N-05로 추정). 푸시로만 열린다
   '/pad', // S-14 패드 루트. 링크 없이 앱 실행 시 index가 패드면 PadBoard를 직접 렌더한다
 ]);
@@ -89,7 +92,7 @@ const matchesRoute = (segments) =>
   );
 
 const TARGET =
-  /(?:\bhref=\{?\s*|\bhref:\s*|\brouter\.(?:push|replace|navigate)\(\s*)(['"`])(\/[^'"`]*)\1/g;
+  /(?:\bhref=\{?\s*|\bhref:\s*|\brouter\.(?:push|replace|navigate|dismissTo)\(\s*)(['"`])(\/[^'"`]*)\1/g;
 
 const failures = [];
 
@@ -156,8 +159,10 @@ const targetsOf = (entry) => {
   }
   return out;
 };
+// 탭 바 칸(D-89): (tabs) 그룹의 탭 루트(파일 하나 또는 폴더의 index)는 탭 바가 여는 시작점이다.
+const isTabRoot = (path) => /^\([^)]+\)\/[^/]+(\/index)?\.tsx?$/.test(relative(appDir, path));
 const startPaths = [...entryRoute]
-  .filter(([, r]) => START_ROUTES.includes(routeKey(r)))
+  .filter(([p, r]) => START_ROUTES.includes(routeKey(r)) || isTabRoot(p))
   .map(([p]) => p);
 const visited = new Set(startPaths);
 const todo = [...startPaths];
@@ -177,13 +182,34 @@ for (const [path, route] of entryRoute) {
 
 // 보호 스택: 루트 _layout.tsx가 Stack.Protected를 쓰면 모든 라우트가 name="..."으로 나와야 한다.
 // 빠진 라우트는 expo-router가 보호 없이 붙여 세션 없이 열린다.
+// 그룹((tabs)) 폴더는 자기 _layout을 갖고, 루트가 그 그룹 이름 하나로 안의 모든 화면을 지킨다.
+// 그 이름이 로그인 보호(guard={signedIn}) 블록 안에 있어야 하고, 그룹 안 레이아웃이 자기 보호를 따로 두면 안 된다.
 const rootLayout = text.get(join(appDir, '_layout.tsx')) ?? '';
 if (/Stack\.Protected/.test(rootLayout)) {
   const named = new Set([...rootLayout.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]));
+  const signedBlock =
+    /<Stack\.Protected guard=\{signedIn\}>([\s\S]*?)<\/Stack\.Protected>/.exec(rootLayout)?.[1] ??
+    '';
+  const signedNames = new Set([...signedBlock.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]));
   for (const path of entries) {
     if (/(^|\/)_layout\.tsx?$/.test(path)) continue;
-    const name = relative(appDir, path).replace(/\.tsx?$/, '');
-    if (!named.has(name)) failures.push(`UNGUARDED ${name}`);
+    const file = relative(appDir, path).replace(/\.tsx?$/, '');
+    const group = /^(\([^)]+\))\//.exec(file)?.[1];
+    const name = group ?? file;
+    const bad = !named.has(name)
+      ? `UNGUARDED ${name}`
+      : group && !signedNames.has(group)
+        ? `UNGUARDED ${group} (로그인 보호 밖)`
+        : null;
+    if (bad && !failures.includes(bad)) failures.push(bad);
+  }
+  for (const path of entries) {
+    if (
+      /\/_layout\.tsx?$/.test(relative(appDir, path)) &&
+      /\bStack\.Protected\b/.test(text.get(path))
+    ) {
+      failures.push(`NESTED_GUARD ${relative(appDir, path)}`);
+    }
   }
 }
 

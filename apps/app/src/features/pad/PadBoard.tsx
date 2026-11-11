@@ -345,7 +345,7 @@ function ChatPanel() {
         contentContainerStyle={{ padding: 16 }}
         style={{ flex: 1 }}
       />
-      <Composer onSend={push} onRecord={() => router.push('/record')} keyboard={keyboard} />
+      <Composer onSend={push} keyboard={keyboard} />
     </View>
   );
 }

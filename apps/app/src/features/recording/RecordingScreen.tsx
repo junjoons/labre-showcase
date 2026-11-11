@@ -1,37 +1,14 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, ScrollView, View } from 'react-native';
-import { StatusTag } from '../../components/display';
-import { Text, useTheme } from '../../theme';
-import {
-  barRatio,
-  clockAt,
-  formatTimer,
-  initialRecording,
-  mark,
-  tick,
-  togglePause,
-  type Recording,
-} from './recordingModel';
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, ScrollView, View } from 'react-native';
+import { Button, StatusTag } from '../../components/display';
+import { Text, useReduceMotion, useTheme } from '../../theme';
+import { barRatio, clockAt, formatTimer, type Recording } from './recordingModel';
+import { useRecording } from './RecordingContext';
 import { Screen } from '../../components/Screen';
-import { ScreenHeader } from '../../components/ScreenHeader';
 
 const START = '10:30';
 const BARS = 5;
-
-export function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => alive && setReduce(v));
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
-}
 
 function LevelBars({ paused, reduceMotion }: { paused: boolean; reduceMotion: boolean }) {
   const { colors } = useTheme();
@@ -72,16 +49,35 @@ function LevelBars({ paused, reduceMotion }: { paused: boolean; reduceMotion: bo
   );
 }
 
+// 녹음 탭: 녹음 전에는 대기 화면, 시작하면 녹음 중 화면. 상태는 RecordingProvider가 쥐어 탭을 옮겨도 이어진다.
 export function RecordingScreen() {
+  const { session, start } = useRecording();
+  return session ? <RecordingActive rec={session} /> : <RecordingIdle onStart={start} />;
+}
+
+function RecordingIdle({ onStart }: { onStart: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Screen>
+      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 16, paddingBottom: 96 }}>
+        <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
+          강의 녹음
+        </Text>
+        <Text variant="body" style={{ color: colors.fg2, marginTop: 8 }}>
+          마감·시험·과제 변경만 골라내고, 수업 내용은 저장하지 않아요.
+        </Text>
+        <View style={{ marginTop: 28, alignSelf: 'flex-start' }}>
+          <Button title="녹음 시작" onPress={onStart} large />
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+function RecordingActive({ rec }: { rec: Recording }) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
-  const [rec, setRec] = useState<Recording>(initialRecording);
-
-  useEffect(() => {
-    if (rec.paused) return;
-    const id = setInterval(() => setRec((r) => tick(r)), 1000);
-    return () => clearInterval(id);
-  }, [rec.paused]);
+  const { togglePause, mark, end } = useRecording();
 
   const btn = {
     minHeight: 44,
@@ -94,7 +90,6 @@ export function RecordingScreen() {
 
   return (
     <Screen>
-      <ScreenHeader />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
         <Text variant="subhead" style={{ color: colors.recFg, marginTop: 16 }}>
           수업 녹음
@@ -156,18 +151,17 @@ export function RecordingScreen() {
             marginTop: 28,
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setRec((r) => togglePause(r))}
-            style={btn}
-          >
+          <Pressable accessibilityRole="button" onPress={togglePause} style={btn}>
             <Text variant="headline" style={{ fontWeight: '600' }}>
               {rec.paused ? '다시 듣기' : '일시정지'}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.replace('/record-done')}
+            onPress={() => {
+              end();
+              router.push('/record-done');
+            }}
             style={{
               width: 72,
               height: 72,
@@ -181,7 +175,7 @@ export function RecordingScreen() {
               수업 끝
             </Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setRec((r) => mark(r))} style={btn}>
+          <Pressable accessibilityRole="button" onPress={mark} style={btn}>
             <Text variant="headline" style={{ fontWeight: '600' }}>
               방금 표시
             </Text>

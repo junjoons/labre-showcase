@@ -5,6 +5,7 @@ import {
   memoryHint,
   routinesHint,
   profileView,
+  settingsConnectMode,
   lmsSyncRow,
   subscriptionLine,
   themeAt,
@@ -69,5 +70,11 @@ describe('설정 모델', () => {
     expect(memoryHint(null)).toBeUndefined();
     expect(routinesHint(2)).toBe('켜짐 2개');
     expect(routinesHint(null)).toBeUndefined();
+  });
+  it('체험 계정이면 학교 연결·금고 줄을 숨긴다', () => {
+    expect(settingsConnectMode({ demo: true })).toBe('demo');
+    expect(settingsConnectMode({ demo: false })).toBe('school');
+    expect(settingsConnectMode({})).toBe('school');
+    expect(settingsConnectMode(null)).toBe('school');
   });
 });

@@ -4,3 +4,6 @@
 export function taskAcceptedText(): string {
   return '네, 바로 볼게요.';
 }
+
+// 체험 모드(D-114). 체험 학생(profiles.demo)의 작업은 러너가 열지 않고 이 한 줄로 끝낸다. 학교 계정이 없어 웹 작업을 맡길 수 없다.
+export const DEMO_TASK_REPLY = '체험 모드에서는 웹 작업을 맡길 수 없어요.';

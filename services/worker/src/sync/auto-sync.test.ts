@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 27개
+// 남긴 것: 시험 이름 29개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -16,6 +16,8 @@
 // describe: scheduled relogin (D-30)
 //   it: alive session: syncs without logging in
 //   it: expired session: logs in once with the auto item, then syncs
+//   it: 학교 차단 대비 브레이크·학생 정지 중에는 재로그인하지 않는다(D-112)
+//   it: 멈춤이 없으면(hold null) 재로그인은 그대로다
 //   it: locked item: skips without logging in and notifies once per lock across slots
 //   it: no auto item: skips silently (no card, no push, no login)
 //   it: bad password: locked, no retry in the slot or the next, one notification

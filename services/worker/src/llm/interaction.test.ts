@@ -1,8 +1,8 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 24개
+// 남긴 것: 시험 이름 32개
 // describe: interaction adapter
-//   it: builds Haiku params with cached system, tool schemas and alternating messages
-//   it: Haiku 5.5 설정: adaptive 사고, medium effort, 사고가 들어갈 max_tokens(D-48)
+//   it: builds params with cached system (1h, D-104), tool schemas and alternating messages
+//   it: Sonnet 5.5 기본 설정: adaptive 사고, medium effort(API 기본 high라 명시), 사고가 들어갈 max_tokens(D-48)
 //   it: reply 도구는 말풍선 배열만 받고(길이·개수는 코드가 본다), item_update는 id가 아니라 번호를 받는다
 //   it: strict 도구 집합은 턴 종류와 상관없이 기억·루틴 둘로 고정, strict 도구는 모든 칸 required·추가 칸 없음·strict가 받지 않는 제약 없음(D-103, 대화 도구 전부 strict는 live 400 grammar too large)
 //   it: 요청 하나의 strict 도구 스키마 전체에 유니언 타입 칸이 16개 이하다(live 400 too many parameters with union types, D-103)
@@ -24,3 +24,11 @@
 //   it: 표시는 system·기억 블록 포함 최대 4개다
 //   it: 같은 턴 두 번째 호출의 messages는 첫 호출 messages의 확장이다(표시 위치만 옮겨 간다)
 //   it: 응답의 usage를 InteractionTurn에 실어 준다
+//   it: D-104 캐시 표시 4개 위치: system 1(1시간)·기억 블록·이번 학생 메시지·같은 턴 마지막 tool_result(5분)
+// describe: 턴 도중 학생 말(D-104, Sonnet 5.5 가이드)
+//   it: 마지막 tool_result 뒤 같은 user 메시지의 text 블록으로 들어가고 tool_result 안이나 system 메시지에는 없다
+//   it: 3초 묶음의 앞 학생 글은 상황 메모가 붙은 이번 메시지와 한 user 메시지로 합쳐진다(역할 교대)
+// describe: 사고·effort 스위치(D-104)
+//   it: 기본은 adaptive·medium, 알려진 값은 그대로, 모르는 값은 기본 + 사유 코드(값은 싣지 않음)
+//   it: 요청에 스위치 값이 실린다
+//   it: env에서 읽어 어댑터가 쓰고, 모르는 값은 사유 코드만 남긴다

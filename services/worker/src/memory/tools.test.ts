@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 31개
+// 남긴 것: 시험 이름 34개
 // describe: remember(D-57)
 //   it: 근거 문구가 이번 턴 학생 글에 있으면 저장하고 JSON 결과만 준다. 대화방에 "기억했어요" 카드를 올리지 않는다(D-77)
 //   it: 근거 확인은 낱말이 아니라 인용이다: "기억해·앞으로·다음부터"가 없는 불만도 인용이 있으면 저장한다
@@ -30,4 +30,7 @@
 //   it: list_memories는 최대 30개, 종류·검색어로 거르고 본문은 모델에게만 준다
 // describe: 출처 관문과 조용한 기억 흔적(D-102)
 //   it: 인자가 외부 글에서 왔다고 판정된(tainted) remember는 인용이 맞아도 저장하지 않는다
-//   it: 같은 턴에 신뢰 못 할 결과가 있었던 asked:false 저장은 memory.saved.untrusted_turn, asked:true는 아니다
+//   it: untrusted 턴의 asked:false(또는 없음) 저장은 ok:false untrusted_turn으로 거절하고 아무것도 올리지 않는다
+//   it: 오염 장면: LMS 글의 지시를 바꿔 쓴 본문 + 진짜 학생 인용이어도 untrusted 턴이면 저장하지 않는다
+//   it: asked:true는 untrusted 턴에서도 지금처럼 인용·관문을 지나 저장한다
+//   it: untrusted 턴이 아니면 asked:false 저장은 그대로

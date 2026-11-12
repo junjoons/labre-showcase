@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { HeaderProgress } from './HeaderProgress';
 import { Button } from '../../components/display';
+import { BottomSheet } from '../../components/input';
+import { DEMO } from './demo';
 import { Text, useTheme } from '../../theme';
 import { SecureLoginCard, type LoginValues } from '../vault/SecureLoginCard';
 import { Screen } from '../../components/Screen';
@@ -12,15 +14,28 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 export function Connect({
   onSubmit,
   onSkip,
+  onDemo,
   onBack,
 }: {
   onSubmit: (values: LoginValues) => void;
   onSkip: () => void;
+  /** 확인 시트에서 체험을 고르면 부른다. RPC와 다음 단계는 호출한 쪽 몫. */
+  onDemo: () => Promise<boolean>;
   onBack: () => void;
 }) {
   const { colors } = useTheme();
   const [valid, setValid] = useState(false);
   const take = useRef<(() => LoginValues) | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [demoError, setDemoError] = useState(false);
+  const confirmDemo = async () => {
+    setBusy(true);
+    const ok = await onDemo();
+    setBusy(false);
+    setDemoError(!ok);
+    if (ok) setSheet(false);
+  };
 
   return (
     <Screen>
@@ -44,8 +59,23 @@ export function Connect({
             onPress={() => take.current && onSubmit(take.current())}
           />
           <Button variant="ghost" title="나중에 연결할게요" onPress={onSkip} />
+          <Button variant="ghost" title={DEMO.link} onPress={() => setSheet(true)} />
         </View>
       </ScrollView>
+      <BottomSheet
+        visible={sheet}
+        title={DEMO.sheetTitle}
+        actionLabel={DEMO.cancel}
+        onAction={() => {
+          setSheet(false);
+          setDemoError(false);
+        }}
+      >
+        <Text variant="subhead" style={{ color: colors.fg2, marginBottom: 8 }}>
+          {demoError ? DEMO.failed : DEMO.sheetBody}
+        </Text>
+        <Button title={DEMO.confirm} disabled={busy} onPress={() => void confirmDemo()} />
+      </BottomSheet>
     </Screen>
   );
 }

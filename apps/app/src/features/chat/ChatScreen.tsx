@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { type FlatList, Pressable, Settings, View } from 'react-native';
 import { Text, useReduceMotion, useTheme } from '../../theme';
 import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
-import { SecretBlockedError, SupabaseProvider, useData } from '../../data';
+import { SecretBlockedError, SupabaseProvider, useData, useDemo } from '../../data';
 import type { ChatFile } from '../../data/supabase/chatTypes';
 import {
   activeTaskId,
@@ -59,6 +59,8 @@ import { Logo } from '../../components/Logo';
 import { Screen } from '../../components/Screen';
 import { TopEdge } from '../../components/TopEdge';
 import { titleChipModel } from './titleChip';
+import { REST_LINE } from './restNotice';
+import { useRest } from './useRest';
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 픽스처를 뺀다.
 declare const process: { env: { EXPO_PUBLIC_QA?: string } };
@@ -200,6 +202,8 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   }, [data]);
   const live = data instanceof SupabaseProvider ? data : null;
   const liveSnap = useLiveChat(data);
+  const isFocused = useIsFocused();
+  const resting = useRest(data, isFocused);
   // QA 빌드 전용: launch arg로 고정 대화(Markdown 답변, 카드 뒤 새 메시지)와 움직임 장면을 그린다.
   const qa = useQaChat((k) => Settings.get(k));
   const snap = qa?.snap ?? liveSnap;
@@ -215,7 +219,8 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       : null,
   );
   const [headerH, setHeaderH] = useState(HEADER_GUESS);
-  const chip = titleChipModel(subtitle);
+  const demo = useDemo();
+  const chip = titleChipModel(subtitle, demo);
   const listContent = useMemo(() => ({ padding: 16, paddingBottom: 16 + headerH }), [headerH]);
   const [error, setError] = useState<string | null>(null);
 
@@ -301,7 +306,6 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     [liveView, liveItems],
   );
   const docked = dock.docked;
-  const isFocused = useIsFocused();
   useHideTabBar(tabBarHidden({ focused: isFocused, approvalPending: docked !== null }));
   const rows: RowItem[] = liveView ? dock.list : items;
   const freshRef = useRef<FreshState>({ known: new Set(), fresh: new Map() });
@@ -522,6 +526,15 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                     />
                   </View>
                 </View>
+              ) : null}
+              {resting ? (
+                <Text
+                  variant="footnote"
+                  style={{ color: colors.fg2, paddingHorizontal: 20, paddingTop: 6 }}
+                  accessibilityRole="text"
+                >
+                  {REST_LINE}
+                </Text>
               ) : null}
               <Composer
                 onSend={push}

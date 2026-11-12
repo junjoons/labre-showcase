@@ -10,6 +10,7 @@ import type {
   OralDecision,
   OralNotice,
   Profile,
+  ServiceStatus,
   ReportReason,
   RoutineItem,
   RoutineSet,
@@ -177,10 +178,27 @@ export class SupabaseProvider implements DataProvider {
   }
 
   async getProfile(): Promise<Profile> {
-    const rows = (await this.call('profiles?select=department,grade&limit=1')) as
-      { department: string | null; grade: number | null }[] | null;
+    const rows = (await this.call('profiles?select=department,grade,demo&limit=1')) as
+      { department: string | null; grade: number | null; demo: boolean | null }[] | null;
     // profiles에는 이름 열이 없다.
-    return { name: '', department: rows?.[0]?.department ?? null, grade: rows?.[0]?.grade ?? null };
+    return {
+      name: '',
+      department: rows?.[0]?.department ?? null,
+      grade: rows?.[0]?.grade ?? null,
+      demo: rows?.[0]?.demo === true,
+    };
+  }
+
+  async startDemo(): Promise<void> {
+    await this.rpc('start_demo');
+  }
+
+  async serviceStatus(): Promise<ServiceStatus> {
+    const r = (await this.rpc('service_status')) as { online?: unknown; paused?: unknown } | null;
+    if (typeof r?.online !== 'boolean' || typeof r.paused !== 'boolean') {
+      throw new Error('service_status: unexpected shape');
+    }
+    return { online: r.online, paused: r.paused };
   }
 
   async getWeek(start: string = weekStart(new Date())): Promise<WeekView> {

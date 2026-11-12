@@ -14,5 +14,6 @@ export {
 } from './supabase/SupabaseProvider';
 export type { TaskStep } from './supabase/realtime';
 export { DataProviderRoot, useData } from './useData';
+export { useDemo } from './useDemo';
 export { useSyncLabel, useSyncTime } from './useLastSync';
 export { syncLabel, syncTime } from './syncLabel';

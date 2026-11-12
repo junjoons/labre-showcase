@@ -8,7 +8,9 @@ import { useData, useSyncTime } from '../../data';
 import type { Profile } from '../../data';
 import { useAuth } from '../auth/AuthContext';
 import { useConsent } from '../onboarding/ConsentContext';
+import { isTester, noticeLinks, TESTER_NOTICE } from '../onboarding/testerNotice';
 import { useOnboarding } from '../onboarding/OnboardingContext';
+import { DEMO } from '../onboarding/demo';
 import { usePlan } from '../plan/PlanContext';
 import { Text, useTheme } from '../../theme';
 import {
@@ -16,6 +18,7 @@ import {
   memoryHint,
   profileView,
   routinesHint,
+  settingsConnectMode,
   SETTINGS_GROUP_ORDER,
   type SettingsGroup,
   QUIET_HOURS,
@@ -146,12 +149,17 @@ export function SettingsScreen() {
         </View>
       </Card>
     ),
-    connect: (
-      <Section label="연결과 보안" note="읽기만 해요.">
-        <GroupRow label={lms.name} value={lms.value} stackValue right={<View />} />
-        <GroupRow label="금고" onPress={() => router.push('/settings/vault')} />
-      </Section>
-    ),
+    connect:
+      settingsConnectMode(profile) === 'demo' ? (
+        <Section label="체험 모드" note={DEMO.settingsLine}>
+          <GroupRow label="체험 자료로 보는 중" right={<View />} />
+        </Section>
+      ) : (
+        <Section label="연결과 보안" note="읽기만 해요.">
+          <GroupRow label={lms.name} value={lms.value} stackValue right={<View />} />
+          <GroupRow label="금고" onPress={() => router.push('/settings/vault')} />
+        </Section>
+      ),
     notify: (
       <Section label="알림" note="주 5건을 넘기지 않아요. 같은 날 마감은 한 번에 묶어 보내요.">
         <GroupRow
@@ -241,6 +249,17 @@ export function SettingsScreen() {
         />
       </Section>
     ),
+    tester: isTester() ? (
+      <Section label="테스트" note={TESTER_NOTICE.feedbackHint}>
+        {noticeLinks().feedback ? (
+          <GroupRow
+            label={TESTER_NOTICE.feedbackLink}
+            onPress={() => void Linking.openURL(noticeLinks().feedback as string)}
+          />
+        ) : null}
+        <GroupRow label="테스트 안내 다시 보기" onPress={() => router.push('/tester-notice')} />
+      </Section>
+    ) : null,
     subscription: (
       <Section label="구독" note="해지는 여기서 한 번에 할 수 있어요. 위약금은 없어요.">
         <GroupRow

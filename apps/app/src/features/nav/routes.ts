@@ -46,6 +46,7 @@ export const ROUTES: readonly RouteEntry[] = [
   { path: '/deadline/[id]', file: 'deadline/[id]', kind: 'cover' },
   { path: '/live', file: 'live', kind: 'cover' },
   { path: '/consent', file: 'consent', kind: 'cover' },
+  { path: '/tester-notice', file: 'tester-notice', kind: 'cover' },
   { path: '/plan', file: 'plan', kind: 'cover' },
   { path: '/exam', file: 'exam', kind: 'cover' },
   { path: '/pad', file: 'pad', kind: 'cover' },

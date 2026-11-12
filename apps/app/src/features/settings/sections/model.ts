@@ -17,6 +17,10 @@ export function lmsSyncRow(time: string | null | undefined): { name: string; val
   };
 }
 
+/** 체험 계정은 학교 연결·금고 줄을 숨기고 설명 한 줄만 보인다. 프로필을 읽기 전(null)은 평소 화면. */
+export const settingsConnectMode = (p: { demo?: boolean } | null): 'school' | 'demo' =>
+  p?.demo === true ? 'demo' : 'school';
+
 export const INTERESTS = ['장학금', '공모전·대외활동', '학생회 공지', '취업·인턴'];
 
 export function subscriptionLine(cancelled: boolean) {
@@ -55,6 +59,7 @@ export const SETTINGS_GROUP_ORDER = [
   'permissions',
   'usage',
   'aiShare',
+  'tester',
   'subscription',
   'account',
   'erase',

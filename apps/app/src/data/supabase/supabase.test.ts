@@ -565,3 +565,25 @@ describe('resolveProvider (목 제공자 fail-open 차단)', () => {
     expect(resolveProvider(full, { qa: true, dev: true })).toMatchObject({ kind: 'supabase' });
   });
 });
+
+describe('SupabaseProvider 체험·서비스 상태(D-118)', () => {
+  it('start_demo와 service_status RPC를 부르고 두 값만 돌려준다', async () => {
+    const { p, calls } = provider((url) =>
+      url.endsWith('/rpc/service_status') ? { online: false, paused: true } : true,
+    );
+    await p.startDemo();
+    expect(await p.serviceStatus()).toEqual({ online: false, paused: true });
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://<가림:supabase-주소>/rest/v1/rpc/start_demo',
+      'https://<가림:supabase-주소>/rest/v1/rpc/service_status',
+    ]);
+  });
+  it('service_status 모양이 다르면 던진다', async () => {
+    const { p } = provider(() => ({ online: 'yes' }));
+    await expect(p.serviceStatus()).rejects.toThrow();
+  });
+  it('프로필 demo 열을 읽는다', async () => {
+    const { p } = provider(() => [{ department: null, grade: null, demo: true }]);
+    expect((await p.getProfile()).demo).toBe(true);
+  });
+});

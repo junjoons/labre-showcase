@@ -100,6 +100,7 @@ describe('지금 URL이 그대로 열린다', () => {
     ['/briefing', '/briefing'],
     ['/live', '/live'],
     ['/consent', '/consent'],
+    ['/tester-notice', '/tester-notice'],
     ['/plan', '/plan'],
     ['/exam', '/exam'],
     ['/pad', '/pad'],

@@ -10,6 +10,7 @@ import type {
   OralDecision,
   OralNotice,
   Profile,
+  ServiceStatus,
   RoutineItem,
   RoutineSet,
   ReportReason,
@@ -118,6 +119,8 @@ export interface MockData {
   memories?: MemoryOverview;
   /** 루틴 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaRoutines). */
   routines?: RoutineItem[];
+  /** 서비스 상태. 없으면 켜져 있고 일시정지 아님. */
+  status?: ServiceStatus;
 }
 
 const NO_SETTINGS: MemorySettings = { deadlineLine: null, replyTone: 'haeyo' };
@@ -134,7 +137,7 @@ export class MockProvider implements DataProvider {
 
   constructor(
     private readonly clock: Clock,
-    private readonly profile: Profile = { name: '김한양', department: '융합전자공학부', grade: 1 },
+    private profile: Profile = { name: '김한양', department: '융합전자공학부', grade: 1 },
     private readonly data: MockData = {},
   ) {
     this.deadlines = (data.seed ?? SEED).map((d) => ({ ...d }));
@@ -149,6 +152,14 @@ export class MockProvider implements DataProvider {
 
   async getProfile(): Promise<Profile> {
     return this.profile;
+  }
+
+  async startDemo(): Promise<void> {
+    this.profile = { ...this.profile, demo: true };
+  }
+
+  async serviceStatus(): Promise<ServiceStatus> {
+    return this.data.status ?? { online: true, paused: false };
   }
 
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {

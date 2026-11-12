@@ -21,4 +21,8 @@ describe('titleChipModel(대화 위쪽 제목 칩)', () => {
     );
     expect(titleChipModel(headerSubtitle({ remaining: 0, tomorrow: 0 })).subtitle).toBe('AI 비서');
   });
+  it('체험 계정은 부제가 "AI 비서 · 체험 자료"다(AI 비서는 그대로)', () => {
+    expect(titleChipModel('이번 주 마감 3건', true).subtitle).toBe('AI 비서 · 체험 자료');
+    expect(titleChipModel(null, true).label).toBe('Labre, AI 비서, 설정');
+  });
 });

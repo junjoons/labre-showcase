@@ -8,6 +8,7 @@ import { auth, dataConfig, supabaseTarget } from '../features/auth/appAuth';
 import { ConfigErrorScreen } from '../features/auth/ConfigErrorScreen';
 import { ConsentProvider } from '../features/onboarding/ConsentContext';
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingContext';
+import { markNoticeSeen, shouldShowNotice } from '../features/onboarding/testerNotice';
 import { PlanProvider } from '../features/plan/PlanContext';
 import { RecordingProvider } from '../features/recording/RecordingContext';
 import { withPushCleanup } from '../features/push/pushAuth';
@@ -60,9 +61,19 @@ const provider = misconfigured
           // QA 빌드 전용: -qaNoName 1 은 이름·학과가 없는 실제 로그인 사용자 상태를 목 데이터로 만든다.
           process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaNoName')) === '1'
             ? { name: '', department: null, grade: null }
-            : undefined,
+            : // QA 빌드 전용: -qaDemo 1 은 이미 체험 모드인 계정으로 연다(체험 표시 캡처용).
+              process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaDemo')) === '1'
+              ? { name: '김한양', department: '융합전자공학부', grade: 1, demo: true }
+              : undefined,
           qaMemories && qaRoutines
-            ? { memories: qaMemories.QA_MEMORIES, routines: qaRoutines.QA_ROUTINES }
+            ? {
+                memories: qaMemories.QA_MEMORIES,
+                routines: qaRoutines.QA_ROUTINES,
+                // QA 빌드 전용: -qaRest 1 은 워커가 꺼진 상태(대화의 '쉬는 중' 줄)를 목으로 만든다.
+                ...(String(Settings.get('qaRest')) === '1'
+                  ? { status: { online: false, paused: false } }
+                  : {}),
+              }
             : undefined,
         );
 // 실학생(supabase)은 구독 중이 아닌 무료로 시작한다. 목 샘플(QA 화면 흐름)만 Plus 상태를 픽스처로 쓴다.
@@ -88,6 +99,13 @@ function AppStack() {
   const { required, status } = useAuth();
   const signedIn = !required || status === 'signedIn';
   usePushRegistration();
+  const router = useRouter();
+  // 테스터 빌드(EXPO_PUBLIC_TESTER=1)는 첫 로그인 뒤 안내 한 장을 한 번 연다.
+  useEffect(() => {
+    if (!signedIn || !shouldShowNotice(Settings)) return;
+    markNoticeSeen(Settings);
+    router.push('/tester-notice');
+  }, [signedIn, router]);
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={signedIn}>
@@ -107,6 +125,7 @@ function AppStack() {
         <Stack.Screen name="routines" />
         <Stack.Screen name="live" />
         <Stack.Screen name="consent" />
+        <Stack.Screen name="tester-notice" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />

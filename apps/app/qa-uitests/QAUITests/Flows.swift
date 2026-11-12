@@ -37,6 +37,38 @@ final class F1_Onboarding: QABase {
     }
 }
 
+// 1c. 체험 모드(D-118): 학교 연결 화면에서 둘러보기 -> 확인 시트(취소는 그대로) -> 확인 -> 온보딩 끝 -> 대화 부제 -> 이번 주 머리.
+// 목 제공자는 앱 안 메모리라 한 번의 실행 안에서 끝까지 간다. -qaRoute로 연결 화면에서 시작한다.
+final class F1c_Demo: QABase {
+    func testFlow() {
+        launch("/onboarding/connect", onboarded: false)
+        see(any("HY-ON 계정을"), "LMS 연결 화면 도착")
+        tap(button("한양대 계정 없이 둘러보기"), "둘러보기")
+        see(any("실제 학교 사이트에는 접속하지 않아요"), "확인 시트 문구")
+        // 시각 확인용 캡처(d118). 경로는 TEST_RUNNER_QA_SHEET_SHOT로 받고 없으면 건너뛴다.
+        if let path = ProcessInfo.processInfo.environment["QA_SHEET_SHOT"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: path))
+        }
+        tap(button("취소"), "시트 취소")
+        gone(any("실제 학교 사이트에는 접속하지 않아요"), "시트 닫힘")
+        check(any("HY-ON 계정을").exists, "취소하면 연결 화면에 그대로")
+        tap(button("한양대 계정 없이 둘러보기"), "둘러보기 다시")
+        tap(button("체험으로 둘러보기"), "시트에서 확인")
+        see(any("학과와 학년을"), "온보딩 다음 단계 도착")
+        tap(button("전자공학부, 공과대학"), "학과 선택")
+        tap(any("2학년", exact: true), "학년 선택")
+        tap(button("다음"), "학과 다음")
+        see(any("알림을 켜 주세요"), "알림 화면 도착")
+        tap(button("알림 허용하기"), "알림 허용하기")
+        allowSystemAlert()
+        tap(button("Labre 시작하기"), "Labre 시작하기", timeout: 10)
+        see(chatInput(), "대화 화면 도착")
+        see(any("AI 비서 · 체험 자료"), "대화 부제에 체험 자료")
+        tap(tab("이번 주"), "이번 주 탭")
+        see(any("체험 자료예요"), "이번 주 머리에 체험 자료 한 줄")
+    }
+}
+
 // 2. 대화: 브리핑·D-1 카드
 final class F2_Chat: QABase {
     func testCards() {

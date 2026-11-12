@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 40개
+// 남긴 것: 시험 이름 60개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: opens credential_fill only when the task token key exists
@@ -31,6 +31,13 @@
 //   it: wires the unattended relogin (D-30) only when the runner has credential_fill
 //   it: shares one per-student queue between the runner and the sync slot (rule 8)
 //   it: startWorker runs the first sync tick at start
+// describe: multi-student sync and the Kernel cap (D-113)
+//   it: keeps the self-only auto sync without LABRE_MULTI_SYNC
+//   it: runs the multi-student sync instead of the self-only one with LABRE_MULTI_SYNC=1
+//   it: needs Kernel for either sync
+//   it: reads the Kernel cap from LABRE_KERNEL_MAX_CONCURRENT (default 3)
+//   it: runner sessions wait for a free Kernel slot before the sessions request
+//   it: startWorker runs the first multi-student tick at start
 // describe: runner openBrowser and the live session hook (D-13)
 //   it: hands the CDP address only to the live hook, never in the runner result
 //   it: still opens and closes the session without the hook (production)
@@ -40,3 +47,16 @@
 // describe: cost guard wiring (D-31)
 //   it: blocks Kernel session creation over the cap before the sessions request
 //   it: blocks agent turns over the Anthropic cap
+// describe: student caps wiring (D-111)
+//   it: a capped student gets the template line once instead of a model call
+//   it: the global cap answers with the pause line instead of silence
+//   it: counts the turn and the model cost on that student row (scope through the batch window)
+//   it: assembles the lease port with Supabase only
+// describe: school block guard wiring (D-112)
+//   it: assembles the guard with Supabase and hands it to the fresh lookups and the sync slot
+//   it: runner block signals on the LMS host also reach the guard; other hosts only the site_blocks count
+//   it: a brake turned on pushes the operator (LABRE_OPERATOR_USER_ID) once with the code only
+// describe: 체험 모드 조립 (D-114)
+//   it: 체험 학생의 출결 질문은 Kernel·학교 관문 없이 [체험] 자료로 답하고 user_items·lms_attendance에 쓴다
+//   it: 일반 학생은 그대로 학교 관문을 지나 Kernel 세션을 연다
+//   it: 조립된 러너는 체험 학생의 작업을 세션 없이 거부 카드로 끝낸다

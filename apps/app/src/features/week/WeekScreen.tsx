@@ -4,7 +4,8 @@ import { Fragment } from 'react';
 import { ScrollView, Settings, View } from 'react-native';
 import { Card, SectionLabel } from '../../components/display';
 import { Segment } from '../../components/input';
-import { useData, useSyncLabel } from '../../data';
+import { useData, useDemo, useSyncLabel } from '../../data';
+import { DEMO } from '../onboarding/demo';
 import type { DeadlineItem, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { addDays } from '../chat/cards/DeadlineCard';
@@ -36,6 +37,7 @@ export function WeekScreen() {
   const [week, setWeek] = useState<WeekView | null>(null);
   const now = data.now();
   const synced = useSyncLabel();
+  const demo = useDemo();
 
   useEffect(() => {
     let alive = true;
@@ -91,6 +93,11 @@ export function WeekScreen() {
           <Text variant="subhead" style={{ color: colors.fg2 }}>
             {sub}
           </Text>
+          {demo ? (
+            <Text variant="subhead" style={{ color: colors.fg2 }}>
+              {DEMO.weekLine}
+            </Text>
+          ) : null}
         </View>
         <View style={{ marginHorizontal: 16 }}>
           <Segment

@@ -15,6 +15,14 @@ export interface Profile {
   /** 모르면 null. 화면은 있는 값만 보인다. */
   department: string | null;
   grade: number | null;
+  /** 체험 모드 계정(profiles.demo). 없으면 false로 다룬다. */
+  demo?: boolean;
+}
+
+/** service_status RPC: 워커가 살아 있는지와 일시정지인지 두 값만. */
+export interface ServiceStatus {
+  online: boolean;
+  paused: boolean;
 }
 
 export interface DeadlineItem {
@@ -145,4 +153,8 @@ export interface DataProvider {
   getRoutines(): Promise<RoutineItem[]>;
   /** 끄기·켜기·지우기·24시간 안 되돌리기(routine_user_set_status). 승인 카드 없이 바로(Q-27). 실패하면 던진다. */
   setRoutineStatus(seq: number, status: RoutineSet): Promise<void>;
+  /** 체험 모드를 켠다(start_demo RPC, 한 방향). 학교 계정을 이은 학생이면 던진다. */
+  startDemo(): Promise<void>;
+  /** 서비스 상태(service_status RPC). 읽지 못하면 던진다. */
+  serviceStatus(): Promise<ServiceStatus>;
 }

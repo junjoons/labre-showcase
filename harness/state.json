@@ -1053,5 +1053,70 @@
   "status": "pass",
   "note": "이번 주 행=제목+보조줄+오른쪽 시각·D-day 열 한 줄(원문 버튼은 큰 글자에서 숨김), 마감 상세 날짜줄 dateline 자간0·tabular 없음+칩 같은 줄(내일 꼬리표 뺌), 다음 주에 바뀐것·확인필요 묶음 표시, QA 전용 -qaWeekSeg next. 캡처 .qa/lg-week-{week,next,dl1,dl2,sheet}-{light,dark,contrast,transparency,motion,large}.jpg, 확대 lg-week-dateline-{before,after,dark,large}.jpg·lg-week-rightcol.jpg: 숫자 간격이 한글 리듬과 맞고 겹침·잘림 없음, 큰 글자 오른쪽 열 안 잘림, 투명도 줄이기 불투명. flows 전부 PASS, wiring ok, sweep OK, ax PASS, 일반 번들 qaRoute 0. 동작 줄이기는 이번에 새 움직임을 안 넣어 정지 캡처만",
   "at": "2026-11-11T11:51:18.224Z"
+ },
+ "D-96": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T14:02:18.162Z"
+ },
+ "D-97": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T14:16:53.882Z"
+ },
+ "D-93": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T14:18:58.131Z"
+ },
+ "D-107": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T14:23:40.145Z"
+ },
+ "D-108": {
+  "status": "pass",
+  "note": "상한 [금액 가림]→[금액 가림](live-budget.ts·test·json caps만, spent [금액 가림] 불변, runs 94→95: 다른 프로세스의 db:dev:apply 한 건이 내 시험 중 추가됨, 내가 돌린 live 없음). 남은 chat-eval 26(14/40)·chat-judge 12(8/20), D-105 계획 약 8·3회라 MAX_RUNS 그대로. 패스트모드 70%=[금액 가림](현재 33.5%). DECISIONS·HANDOFF 갱신",
+  "at": "2026-11-11T14:33:46.822Z"
+ },
+ "D-98": {
+  "status": "pass",
+  "note": "C3-0 탐색 러너·측정 구현, 14장면x3회x3팔 live(본 .43+재실행 /bin/zsh.13, 계획 .93), PROBE 절·고칠 곳 9개, c between_tools 수락됨",
+  "at": "2026-11-11T15:01:28.841Z"
+ },
+ "D-94": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T15:26:18.453Z"
+ },
+ "D-99": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T16:43:12.950Z"
+ },
+ "D-100": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T17:00:40.671Z"
+ },
+ "D-101": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T17:23:51.954Z"
+ },
+ "D-102": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T17:42:28.706Z"
+ },
+ "D-109": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-11T18:05:39.381Z"
+ },
+ "D-103": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-11-12T04:32:19.933Z"
  }
 }

@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 45개
+// 남긴 것: 시험 이름 46개
 // describe: 세션 생성 요청
 //   it: labre_user 태그와 학생별 프로필을 붙인다
 //   it: 예약 스킬은 화면 없는 모드다
@@ -20,6 +20,7 @@
 //   it: LABRE_KERNEL_API_KEY가 없으면 undefined(가짜로 돌아간다)
 // describe: 접근성 트리 변환
 //   it: ref는 backendNodeId 십진 문자열이고 무시된 노드는 건너뛴다
+//   it: 링크의 http·https url 속성만 navigatesTo로 옮긴다(D-109 이동 제한이 링크 클릭을 판정한다)
 // describe: createKernelBrowser
 // describe: iframe 주소
 //   it: iframe 노드에만 물어 src를 싣고, 묻지 못한 iframe은 주소 없이 둔다

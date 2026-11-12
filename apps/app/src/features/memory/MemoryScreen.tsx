@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, SectionLabel, StatusTag, TOUCH_MIN } from '../../components/display';
+import { Button, Card, TOUCH_MIN } from '../../components/display';
 import { Icon } from '../../components/icons';
 import { BottomSheet, EmptyState } from '../../components/input';
 import { Screen } from '../../components/Screen';
@@ -11,15 +11,16 @@ import type { MemoryOverview } from '../../data';
 import { Text, useTheme } from '../../theme';
 import {
   DELETE_NOTE,
-  groupMemories,
-  MEMORY_NOTE,
+  MEMORY_FOOTNOTE,
+  MEMORY_INTRO,
+  memoryRows,
   UNDO_BAR_MS,
   type MemoryRowView,
 } from './memoryModel';
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면 코드를 뺀다.
 declare const process: { env: { EXPO_PUBLIC_QA?: string } };
-const readQaScene: () => 'undo' | 'erase' | 'detail' | null =
+const readQaScene: () => 'undo' | 'erase' | null =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('./qaMemoryScene') as typeof import('./qaMemoryScene')).readQaMemoryScene
     : () => null;
@@ -27,39 +28,41 @@ const readQaScene: () => 'undo' | 'erase' | 'detail' | null =
 const DELETE_FAILED = '지우지 못했어요. 다시 시도해 주세요.';
 const RESTORE_FAILED = '되돌리지 못했어요. 목록을 다시 불러왔어요.';
 
-function Row({ row, onPress }: { row: MemoryRowView; onPress: (() => void) | null }) {
+function Row({ row, onDelete }: { row: MemoryRowView; onDelete: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      accessible
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${row.body}, ${row.meta}`}
-      onPress={onPress ?? undefined}
+    <View
       style={{
-        minHeight: 52,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        gap: 8,
+        minHeight: 64,
+        paddingLeft: 16,
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: 1,
         borderBottomColor: colors.sep,
       }}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <View accessible style={{ flex: 1, paddingVertical: 12, gap: 2 }}>
         <Text variant="body">{row.body}</Text>
-        {row.seq === null ? null : (
-          <Text variant="footnote" style={{ color: colors.fg2 }}>
-            {row.meta}
+        {row.quote ? (
+          <Text variant="subhead" style={{ color: colors.fg2 }}>
+            {row.quote}
           </Text>
-        )}
+        ) : null}
+        <Text variant="footnote" style={{ color: colors.fg2 }}>
+          {row.date}
+        </Text>
       </View>
-      {row.seq === null ? (
-        <StatusTag tone="fill">설정</StatusTag>
-      ) : (
-        <Icon name="chevron-right" size={18} color={colors.fg3} />
-      )}
-    </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={row.deleteLabel}
+        onPress={onDelete}
+        style={{ minHeight: TOUCH_MIN, paddingHorizontal: 16, justifyContent: 'center' }}
+      >
+        <Text variant="subhead" style={{ color: colors.destructive, fontWeight: '600' }}>
+          지우기
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -71,7 +74,6 @@ export function MemoryScreen() {
   // 지운 행은 서버 응답을 기다리지 않고 바로 숨긴다. 실패하면 되살린다.
   const [hidden, setHidden] = useState<number[]>([]);
   const [undo, setUndo] = useState<{ seq: number; deleted: Promise<void> } | null>(null);
-  const [detail, setDetail] = useState<MemoryRowView | null>(null);
   const [eraseAll, setEraseAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,10 +93,7 @@ export function MemoryScreen() {
     () => (overview?.items ?? []).filter((m) => !hidden.includes(m.seq)),
     [overview, hidden],
   );
-  const groups = useMemo(
-    () => (overview ? groupMemories(items, overview.settings) : []),
-    [overview, items],
-  );
+  const rows = useMemo(() => memoryRows(items), [items]);
 
   // 되돌리기 바는 몇 초만 보인다. 지운 것은 서버에서 이미 지워졌고 24시간 안은 되돌릴 수 있다.
   useEffect(() => {
@@ -104,7 +103,6 @@ export function MemoryScreen() {
   }, [undo]);
 
   const remove = (seq: number) => {
-    setDetail(null);
     setError(null);
     setHidden((h) => [...h, seq]);
     const deleted = data.deleteMemory(seq);
@@ -144,11 +142,10 @@ export function MemoryScreen() {
   useEffect(() => {
     if (!scene || !overview || sceneDone.current) return;
     sceneDone.current = true;
-    const first = groupMemories(overview.items, overview.settings)[0]?.rows[0];
+    const first = memoryRows(overview.items)[0];
     const t = setTimeout(() => {
       if (scene === 'erase') setEraseAll(true);
-      else if (scene === 'detail' && first) setDetail(first);
-      else if (scene === 'undo' && first?.seq != null) remove(first.seq);
+      else if (scene === 'undo' && first) remove(first.seq);
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,13 +159,11 @@ export function MemoryScreen() {
       >
         <View style={{ gap: 6 }}>
           <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
-            기억한 내용
+            Labre가 기억하는 것
           </Text>
-          {items.length > 0 ? (
-            <Text variant="subhead" style={{ color: colors.fg2 }}>
-              {MEMORY_NOTE}
-            </Text>
-          ) : null}
+          <Text variant="subhead" style={{ color: colors.fg2 }}>
+            {MEMORY_INTRO}
+          </Text>
         </View>
 
         {error ? (
@@ -191,37 +186,36 @@ export function MemoryScreen() {
           <EmptyState
             icon={<Icon name="check" size={32} color={colors.fg2} />}
             title="아직 기억한 게 없어요"
-            description={`${MEMORY_NOTE}\n대화에서 "앞으로 답은 짧게 해 줘"처럼 말씀해 보세요.`}
+            description={`대화에서 "앞으로 답은 짧게 해 줘"처럼 말씀해 보세요.`}
           />
         ) : null}
 
-        {groups.map((g) => (
-          <View key={g.key}>
-            <SectionLabel>{g.title}</SectionLabel>
-            <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
-              <View style={{ marginBottom: -1 }}>
-                {g.rows.map((r) => (
-                  <Row key={r.key} row={r} onPress={r.seq === null ? null : () => setDetail(r)} />
-                ))}
-              </View>
-            </Card>
-          </View>
-        ))}
+        {rows.length > 0 ? (
+          <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
+            <View style={{ marginBottom: -1 }}>
+              {rows.map((r) => (
+                <Row key={r.key} row={r} onDelete={() => remove(r.seq)} />
+              ))}
+            </View>
+          </Card>
+        ) : null}
 
         {items.length > 0 ? (
-          <View style={{ gap: 8 }}>
-            <Text variant="footnote" style={{ color: colors.fg2, paddingHorizontal: 4 }}>
-              {DELETE_NOTE}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="기억 모두 지우기"
+            onPress={() => setEraseAll(true)}
+            style={{ minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text variant="subhead" style={{ color: colors.destructive }}>
+              기억 모두 지우기
             </Text>
-            <Card>
-              <Button
-                variant="destructive"
-                title="기억 모두 지우기"
-                onPress={() => setEraseAll(true)}
-              />
-            </Card>
-          </View>
+          </Pressable>
         ) : null}
+
+        <Text variant="footnote" style={{ color: colors.fg2, paddingHorizontal: 4 }}>
+          {MEMORY_FOOTNOTE}
+        </Text>
       </ScrollView>
 
       {undo ? (
@@ -259,27 +253,6 @@ export function MemoryScreen() {
           </Pressable>
         </View>
       ) : null}
-
-      <BottomSheet
-        visible={detail !== null}
-        title="이 기억을 지울까요?"
-        actionLabel="닫기"
-        onAction={() => setDetail(null)}
-      >
-        <Text variant="body" style={{ marginBottom: 4 }}>
-          {detail?.body}
-        </Text>
-        <Text variant="footnote" style={{ color: colors.fg2, marginBottom: 12 }}>
-          {detail?.meta}
-          {'\n'}
-          {DELETE_NOTE}
-        </Text>
-        <Button
-          variant="destructive"
-          title="지우기"
-          onPress={() => detail?.seq != null && remove(detail.seq)}
-        />
-      </BottomSheet>
 
       <BottomSheet
         visible={eraseAll}

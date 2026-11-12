@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 26개
+// 남긴 것: 시험 이름 31개
 // describe: remember(D-57)
 //   it: 근거 문구가 이번 턴 학생 글에 있으면 저장하고 JSON 결과만 준다. 대화방에 "기억했어요" 카드를 올리지 않는다(D-77)
 //   it: 근거 확인은 낱말이 아니라 인용이다: "기억해·앞으로·다음부터"가 없는 불만도 인용이 있으면 저장한다
@@ -8,6 +8,7 @@
 //   it: 어느 학생 메시지에도 없으면 quote_not_found(도구 결과·LMS 글은 학생 메시지 목록에 오지 않는다)
 //   it: 사건 턴(학생 글 없음)은 앞선 학생 메시지가 있어도 저장하지 않는다
 //   it: 앞선 메시지도 저장 전에 비밀·민감 검사를 지난다
+//   it: 말없이 저장(asked:false·없음)은 인용이 앞선 메시지에만 있으면 quote_not_found(D-102)
 //   it: 이번 턴 글에 있으면 이번 턴 메시지를 근거로 쓴다(앞선 것보다 먼저)
 // describe: 인용 대조(D-84): 짧은 인용 거절, 앞뒤 기호 정리
 //   it: '확인해줘'에서 '해줘'만 인용해 다른 내용을 저장하려 하면 quote_too_short
@@ -19,10 +20,14 @@
 //   it: 루틴·조용한 기억이 쓰는 quoteInStudent는 그대로다(기호 정리 없음)
 //   it: 같은 slot·scope를 다시 저장하면 코드가 이전 것을 대체한다
 //   it: 도구 결과·LMS 글에서 온 문구(학생 글에 없음)와 사건 턴은 quote_not_found
-//   it: 민감·비밀·권한은 저장 없이 약속 없는 템플릿 한 문장, 값은 되풀이하지 않는다
+//   it: 직접 부탁(asked: true)의 민감·비밀·권한은 저장 없이 약속 없는 템플릿 한 문장, 값은 되풀이하지 않는다
+//   it: 말없는 저장(asked: false·없음)의 민감·비밀·권한은 템플릿 없이 ok:false·said_to_student:false만(D-103)
 //   it: 형식·말투 요청은 better_as_setting으로 돌린다
 //   it: 잊은 slot은 suppressed, 날짜가 든 본문과 모르는 키는 invalid_input, 한 턴 상한은 limit
 //   it: until은 서울 기준 오늘·이번 주·학기 끝
 // describe: forget·list_memories(D-57)
 //   it: forget은 바로 지우고 되돌리기 카드, all은 확인이 필요하다
 //   it: list_memories는 최대 30개, 종류·검색어로 거르고 본문은 모델에게만 준다
+// describe: 출처 관문과 조용한 기억 흔적(D-102)
+//   it: 인자가 외부 글에서 왔다고 판정된(tainted) remember는 인용이 맞아도 저장하지 않는다
+//   it: 같은 턴에 신뢰 못 할 결과가 있었던 asked:false 저장은 memory.saved.untrusted_turn, asked:true는 아니다

@@ -1,6 +1,5 @@
 // 대화 담당이 조회 도구로 바로 보여 주는 답(D-48). 날짜·제목·링크는 DB 값에서 넣는다(규칙 6). 모델 말풍선은 숫자·날짜를 못 쓴다.
 import { dDay, formatDay, seoulYmd } from '../date/seoul';
-import type { ResolvedDay } from '../date/relative';
 import { isDeadlineLine } from '../schema/memory';
 import { courseLabel } from './lms';
 
@@ -80,13 +79,18 @@ function relativeDue(due: Date, now: Date): string {
  * 학생 형식(D-57)의 한 항목. 자리표시자만 DB 값으로 채우고, 빈 값 때문에 남은 빈 괄호·겹친 구분자·양끝 구분자는 지운다.
  * 형식은 isDeadlineLine을 지난 것만 온다(고정 문구·숫자 없음)
  */
-function formatLine(line: string, item: DeadlineRow, now: Date): string {
+function formatLine(
+  line: string,
+  item: DeadlineRow,
+  now: Date,
+  esc: (text: string) => string = (text) => text,
+): string {
   const due = new Date(item.due_at);
   const minutes = minutesOf(item);
   const values: Record<string, string> = {
-    course: courseKey(item),
+    course: esc(courseKey(item)),
     // 형식에 {type}이 있으면 종류는 거기서 보이므로 제목에 "토론:"을 붙이지 않는다
-    title: line.includes('{type}') ? item.title : titleOf(item),
+    title: esc(line.includes('{type}') ? item.title : titleOf(item)),
     due: dueText(item, now),
     due_relative: relativeDue(due, now),
     video_length: minutes ? `영상 ${minutes}분` : '',
@@ -176,9 +180,169 @@ export function deadlinesText(input: {
   return blocks.join('\n\n');
 }
 
-/** 아직 없는 기능(캘린더 등록, 아침 알림 등) 부탁에 하는 한 마디(D-55) */
-export function unsupportedText(): string {
-  return '그건 아직 못 해요.';
+// ----- 피클식 목록(D-101, 설계 v2 3.6절) -----
+// 모델은 한 줄 답만 쓰고 목록은 {{list}}가 이 함수들로 그린다. 첫 줄(deadlineFirstLine)은 목록 글에 넣지 않는다: 모델이 첫 줄을 쓰면
+// 그 뒤에 목록 행이 오고, 모델이 안 쓰면 코드 첫 줄 + 목록이 나간다. 날짜·제목·과목·링크·영상 길이는 모두 DB 필드에서 온다(규칙 6)
+
+/** 목록에 보이는 최대 건수(D-101). 지난 마감·오늘·내일 항목은 이 수와 상관없이 다 보이고 나머지가 남은 자리를 채운다 */
+export const LIST_CAP = 10;
+/** 기간 안이 비었을 때 보이는 다음 마감 건수 */
+export const NEXT_PREVIEW = 3;
+
+/** 마크다운 특수문자를 글자로. 화면이 마크다운을 그려도 LMS 글이 링크·강조를 만들지 못한다 */
+export const escapeMarkdown = (text: string): string =>
+  text.replace(/[\\`*_[\]()~#>!|<]/g, (c) => `\\${c}`);
+
+/** LMS 글 한 줄로: 제어·폭 없는·양방향 제어 문자를 빼고 줄바꿈·빈칸을 한 칸으로(말풍선 모양을 바꾸지 못하게) */
+export const oneLine = (text: string): string =>
+  text
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export type DeadlineView = 'by_due' | 'by_course';
+
+/** 코드 첫 줄: 모델이 첫 줄을 쓰지 않았을 때 목록 앞에 붙는다("내일까지 마감 2건이에요.") */
+export function deadlineFirstLine(label: string, count: number): string {
+  return count === 0 ? `${label} 마감은 없어요.` : `${label} 마감 ${count}건이에요.`;
+}
+
+const LINK_URL = /^https:\/\/[^\s()<>\\]+$/;
+
+/** 항목 줄 하나: 링크 제목 · (과목) · 마감 · D-n 또는 지났어요 · 영상 길이. 학생 형식(custom)이 있으면 그 형식 */
+function listLine(
+  item: DeadlineRow,
+  now: Date,
+  opts: { course: boolean; custom: string | null },
+): string {
+  if (opts.custom) return formatLine(opts.custom, item, now, escapeMarkdown);
+  const title = escapeMarkdown(titleOf(item));
+  const link = item.type && item.url && LINK_URL.test(item.url) ? `[${title}](${item.url})` : title;
+  const due = new Date(item.due_at);
+  const parts = [link];
+  if (opts.course && item.course) parts.push(escapeMarkdown(courseKey(item)));
+  parts.push(dueText(item, now));
+  if (due.getTime() < now.getTime()) parts.push('지났어요');
+  else {
+    const days = dDay(seoulYmd(due), now);
+    parts.push(days <= 0 ? 'D-day' : `D-${days}`);
+  }
+  const minutes = minutesOf(item);
+  if (minutes) parts.push(`영상 ${minutes}분`);
+  return parts.join(' · ');
+}
+
+/** 실제로 0건인 수강 과목 각주: "도시문화는 이번 주 남은 게 없어요." */
+function emptyCoursesNote(names: string[], label: string): string {
+  const joined = names.map((n) => escapeMarkdown(courseLabel(n))).join(', ');
+  const word = /[가-힣]$/.test(joined) ? joined : `${joined} 과목`;
+  return `${word}${topic(word)} ${label} 남은 게 없어요.`;
+}
+
+/**
+ * 마감 목록 글(첫 줄 없음). by_course는 과목 머리 + 항목 줄(열리는 날은 미래일 때만), by_due는 지난 마감·오늘·내일·그 뒤 묶음.
+ * 상한은 LIST_CAP건이되 지난 마감·오늘·내일 항목은 다 보이고(그만큼 나머지 자리가 줄어든다) 넘친 수는 "외 N건"이다. all이면 전부.
+ * 기간 안이 비면 다음 마감 NEXT_PREVIEW건. 보인 항목은 화면 순서(위부터)로 shown에 돌려준다(item_update 번호의 기준)
+ */
+export function deadlineListText<T extends DeadlineRow>(input: {
+  view: DeadlineView;
+  /** 기간 안의 마감(마감 지난 미제출 제외) */
+  items: T[];
+  /** 기간 뒤의 마감들(마감 순) */
+  next?: T[] | null;
+  /** 마감 지난 미제출 과제·토론. 넘기면 "지난 마감" 묶음이 붙는다(빈 배열이면 "지난 마감은 없어요.") */
+  overdue?: T[] | null;
+  now: Date;
+  /** 학생 형식의 한 줄(profiles.deadline_line, D-57) */
+  line?: string | null;
+  /** 상한 없이 전부 */
+  all?: boolean;
+  /** 기간 안에 실제로 0건인 수강 과목(DB 과목명). by_course 각주 */
+  emptyCourses?: string[];
+  /** 기간 말(각주 문장에 쓴다) */
+  label?: string;
+  /** 동기화 데이터로 답할 때 그 데이터가 몇 분 전 것인지 */
+  staleMinutes?: number | null;
+}): { text: string; shown: T[]; hidden: number } {
+  const { view, items, next, overdue, now, line, all, emptyCourses, label, staleMinutes } = input;
+  const custom = line && isDeadlineLine(line) ? line : null;
+  const flat = !!custom?.includes('{course}');
+  const dayOf = (i: T) => dDay(seoulYmd(new Date(i.due_at)), now);
+  const byTime = (a: T, b: T) => a.due_at.localeCompare(b.due_at);
+  const block = (header: string | null, rows: T[], course: boolean) =>
+    [
+      ...(header && !flat ? [`[${escapeMarkdown(header)}]`] : []),
+      ...rows.map((r) => listLine(r, now, { course: course && !custom, custom })),
+    ].join('\n');
+  const blocks: string[] = [];
+  const shown: T[] = [];
+  const sorted = [...items].sort(byTime);
+  const late = overdue ? [...overdue].sort(byTime) : [];
+  const urgent = sorted.filter((i) => dayOf(i) <= 1);
+  const rest = sorted.filter((i) => dayOf(i) > 1);
+  const budget = all ? Infinity : Math.max(0, LIST_CAP - urgent.length - late.length);
+  const kept = rest.slice(0, budget);
+  const hidden = rest.length - kept.length;
+  const overdueBlock = () => {
+    if (!overdue) return;
+    if (late.length === 0) blocks.push('지난 마감은 없어요.');
+    else {
+      blocks.push(block('지난 마감', late, true));
+      shown.push(...late);
+    }
+  };
+
+  if (sorted.length === 0) {
+    if (view === 'by_due') overdueBlock();
+    const upcoming = [...(next ?? [])].sort(byTime).slice(0, all ? Infinity : NEXT_PREVIEW);
+    if (upcoming.length > 0) {
+      blocks.push(block('다음 마감', upcoming, true));
+      shown.push(...upcoming);
+    }
+    if (view !== 'by_due') overdueBlock();
+  } else if (view === 'by_due') {
+    overdueBlock();
+    const today = urgent.filter((i) => dayOf(i) <= 0);
+    const tomorrow = urgent.filter((i) => dayOf(i) === 1);
+    // 오늘·내일·지난 마감 없이 "그 뒤"뿐이면 머리 없이 보인다(먼 날짜 하나를 물은 답에 "그 뒤"는 어색하다)
+    if (today.length === 0 && tomorrow.length === 0 && blocks.length === 0 && kept.length > 0) {
+      blocks.push(block(null, kept, true));
+      shown.push(...kept);
+    } else
+      for (const [header, rows] of [
+        ['오늘', today],
+        ['내일', tomorrow],
+        ['그 뒤', kept],
+      ] as const) {
+        if (rows.length === 0) continue;
+        blocks.push(block(header, [...rows], true));
+        shown.push(...rows);
+      }
+    if (hidden > 0) blocks.push(`외 ${hidden}건`);
+  } else {
+    const ordered = orderDeadlines([...urgent, ...kept]);
+    if (flat) blocks.push(block(null, ordered, false));
+    else {
+      let group: T[] = [];
+      const flush = () => {
+        if (group.length > 0) blocks.push(block(courseKey(group[0] as T) || null, group, false));
+        group = [];
+      };
+      for (const row of ordered) {
+        if (group.length > 0 && courseKey(group[0] as T) !== courseKey(row)) flush();
+        group.push(row);
+      }
+      flush();
+    }
+    shown.push(...ordered);
+    if (hidden > 0) blocks.push(`외 ${hidden}건`);
+    overdueBlock();
+  }
+  if (view === 'by_course' && emptyCourses && emptyCourses.length > 0 && label)
+    blocks.push(emptyCoursesNote(emptyCourses, label));
+  if (staleMinutes !== null && staleMinutes !== undefined)
+    blocks.push(`지금은 LMS를 못 열어서 ${Math.max(0, Math.floor(staleMinutes))}분 전 기준이에요.`);
+  return { text: blocks.join('\n\n'), shown, hidden };
 }
 
 /** 공지 검색 결과 */
@@ -198,13 +362,75 @@ function topic(word: string): string {
   return code >= 0 && code < 11172 && code % 28 > 0 ? '은' : '는';
 }
 
-/**
- * 날짜 카드(D-50). 날짜·요일은 resolveDay가 서울 기준으로 계산한 값에서만 쓴다(규칙 6). 요일이 든 말(다음 주
- * 화요일)은 요일을 되풀이하지 않고, 오늘·내일 같은 말에는 요일을 붙인다
- */
-export function dateText(day: ResolvedDay): string {
-  const d = new Date(`${day.ymd}T00:00:00Z`);
-  const date = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
-  const weekday = /요일$/.test(day.label) ? '' : ` ${WEEK[d.getUTCDay()]}요일`;
-  return `${day.label}${topic(day.label)} ${date}${weekday}이에요`;
+// ----- 사실 자리 값(D-99, 설계 v2 3.2절) -----
+// 대화 모델이 쓴 {{due:d7k2}} 같은 자리를 채우는 값이다. 모두 명사구이고 조사는 넣지 않는다. 서울 시각, 한 턴의 now 하나로
+// 계산한다(규칙 6). "이번 주 금요일"·"자정"은 값으로 만들지 않는다(국립국어원 권고).
+
+const DAY_MS = 86400_000;
+function seoulParts(at: Date) {
+  const s = new Date(at.getTime() + OFFSET_MS);
+  return {
+    m: s.getUTCMonth() + 1,
+    d: s.getUTCDate(),
+    dow: s.getUTCDay(),
+    h: s.getUTCHours(),
+    mi: s.getUTCMinutes(),
+  };
+}
+
+/** 마감 때: 오늘 HH:MM · 내일 HH:MM · 그 뒤(와 지난 날)는 M/D(요일) HH:MM */
+export function slotDueText(at: Date, now: Date): string {
+  const p = seoulParts(at);
+  const days = dDay(seoulYmd(at), now);
+  const clock = `${pad(p.h)}:${pad(p.mi)}`;
+  if (days === 0) return `오늘 ${clock}`;
+  if (days === 1) return `내일 ${clock}`;
+  return `${p.m}/${p.d}(${WEEK[p.dow]}) ${clock}`;
+}
+
+/** 남은 때: 1시간 안은 N분, 하루 안은 N시간, 그 뒤는 N일(모두 내림, 최소 1분). 지났으면 null */
+export function slotLeftText(at: Date, now: Date): string | null {
+  const diff = at.getTime() - now.getTime();
+  if (diff <= 0) return null;
+  if (diff < 3600_000) return `${Math.max(1, Math.floor(diff / 60_000))}분`;
+  if (diff < DAY_MS) return `${Math.floor(diff / 3600_000)}시간`;
+  return `${Math.floor(diff / DAY_MS)}일`;
+}
+
+/** 그날: M월 D일(요일) */
+export function slotDayText(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${WEEK[d.getUTCDay()]})`;
+}
+
+/** 벽시계: 오전·오후 N시, 분이 있으면 N시 M분. 0시는 오전 12시, 12시는 오후 12시 */
+export function slotClockText(h: number, mi: number): string {
+  const half = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${half} ${h12}시${mi ? ` ${mi}분` : ''}`;
+}
+
+/** 한 번 울릴 때: M/D(요일) 오전·오후 N시 */
+export function slotOnceText(at: Date): string {
+  const p = seoulParts(at);
+  return `${p.m}/${p.d}(${WEEK[p.dow]}) ${slotClockText(p.h, p.mi)}`;
+}
+
+/** 길이(분): N분 */
+export const slotMinutesText = (minutes: number): string => `${minutes}분`;
+
+/** 자리 줄임 상한(코드 포인트) */
+export const SLOT_TEXT_MAX = 24;
+
+/** 제목·과목 줄임: 24자 넘으면 첫 ':'·'(' 앞(2~24자일 때)이나 앞 20자+… */
+export function slotShortText(text: string): string {
+  const t = text.trim();
+  const chars = [...t];
+  if (chars.length <= SLOT_TEXT_MAX) return t;
+  const cut = chars.findIndex((c) => c === ':' || c === '(');
+  if (cut >= 2) {
+    const head = chars.slice(0, cut).join('').trim();
+    if ([...head].length >= 2 && [...head].length <= SLOT_TEXT_MAX) return head;
+  }
+  return `${chars.slice(0, 20).join('').trim()}…`;
 }

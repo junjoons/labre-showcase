@@ -6,6 +6,7 @@ export const QA_MEMORIES: MemoryOverview = {
   items: [
     {
       seq: 1,
+      evidenceQuote: '답변이 너무 길어. 세 줄 안으로 해줘',
       kind: 'rule',
       body: '답은 세 줄 안으로 짧게',
       scope: 'global',
@@ -14,6 +15,7 @@ export const QA_MEMORIES: MemoryOverview = {
     },
     {
       seq: 2,
+      evidenceQuote: '이모지 좀 빼줘',
       kind: 'dislike',
       body: '이모지는 쓰지 않기',
       scope: 'global',
@@ -22,6 +24,7 @@ export const QA_MEMORIES: MemoryOverview = {
     },
     {
       seq: 3,
+      evidenceQuote: '마감은 날짜 순으로 보여줘',
       kind: 'like',
       body: '마감은 날짜 순으로 보여주기',
       scope: 'global',
@@ -38,6 +41,7 @@ export const QA_MEMORIES: MemoryOverview = {
     },
     {
       seq: 5,
+      evidenceQuote: '금요일 오전엔 수업 없어',
       kind: 'pattern',
       body: '금요일 오전에는 수업이 없어요',
       scope: 'global',

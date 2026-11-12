@@ -43,3 +43,28 @@ export function profileView(
     .join(' · ');
   return { name, initial: name.slice(0, 1), line };
 }
+
+/** 설정 묶음 순서(시안 v3). 연결과 보안, 알림, 내 정보(기억), 관심 항목, 화면, 지금 있는 그 밖의 묶음, 내 데이터 지우기 */
+export const SETTINGS_GROUP_ORDER = [
+  'profile',
+  'connect',
+  'notify',
+  'memory',
+  'interests',
+  'display',
+  'permissions',
+  'usage',
+  'aiShare',
+  'subscription',
+  'account',
+  'erase',
+] as const;
+export type SettingsGroup = (typeof SETTINGS_GROUP_ORDER)[number];
+
+/** 기억 행 보조 문구. 수를 모르면(불러오기 전·실패) 없음 */
+export const memoryHint = (n: number | null): string | undefined =>
+  n === null ? undefined : `${n}개`;
+
+/** 알림 루틴 행 보조 문구. 켜진 루틴 수를 모르면 없음 */
+export const routinesHint = (on: number | null): string | undefined =>
+  on === null ? undefined : `켜짐 ${on}개`;

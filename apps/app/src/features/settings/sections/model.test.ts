@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   QUIET_HOURS,
+  SETTINGS_GROUP_ORDER,
+  memoryHint,
+  routinesHint,
   profileView,
   lmsSyncRow,
   subscriptionLine,
@@ -46,5 +49,25 @@ describe('설정 모델', () => {
     expect(profileView({ name: '', department: '전자공학부', grade: 0 }).line).toBe('전자공학부');
     expect(profileView({ name: '', department: '', grade: 0 }).line).toBe('');
     expect(profileView(null)).toEqual({ name: '', initial: '', line: '' });
+  });
+  it('묶음 순서: 프로필 > 연결과 보안 > 알림 > 내 정보 > 관심 항목 > 화면 > 그 밖 > 내 데이터 지우기', () => {
+    const o = [...SETTINGS_GROUP_ORDER];
+    expect(o.slice(0, 6)).toEqual([
+      'profile',
+      'connect',
+      'notify',
+      'memory',
+      'interests',
+      'display',
+    ]);
+    expect(o[o.length - 1]).toBe('erase');
+    expect(new Set(o).size).toBe(o.length);
+  });
+  it('행 보조 문구는 수를 알 때만(없으면 숨김)', () => {
+    expect(memoryHint(6)).toBe('6개');
+    expect(memoryHint(0)).toBe('0개');
+    expect(memoryHint(null)).toBeUndefined();
+    expect(routinesHint(2)).toBe('켜짐 2개');
+    expect(routinesHint(null)).toBeUndefined();
   });
 });

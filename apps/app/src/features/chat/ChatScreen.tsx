@@ -594,19 +594,17 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                 ) : null}
               </View>
             </View>
-            {chip.subtitle ? (
-              <Text
-                variant="footnote"
-                style={{
-                  color: colors.fg2,
-                  textAlign: 'center',
-                  marginTop: 4,
-                  paddingHorizontal: 16,
-                }}
-              >
-                {chip.subtitle}
-              </Text>
-            ) : null}
+            <Text
+              variant="footnote"
+              style={{
+                color: colors.fg2,
+                textAlign: 'center',
+                marginTop: 4,
+                paddingHorizontal: 16,
+              }}
+            >
+              {chip.subtitle}
+            </Text>
           </View>
         </View>
       </ReduceMotionContext.Provider>

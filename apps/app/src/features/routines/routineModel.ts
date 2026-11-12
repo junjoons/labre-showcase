@@ -10,6 +10,11 @@ export { UNDO_BAR_MS } from '../memory/memoryModel';
 /** 활성 루틴 상한(018 routine_set_status_core와 같다) */
 export const ROUTINE_LIMIT = 10;
 
+/** 묶음 머리. 활성 개수 n/10 */
+export const mineLabel = (active: number): string => `내가 만든 루틴 ${active}/${ROUTINE_LIMIT}`;
+
+export const EMPTY_ROW = '아직 만든 루틴이 없어요';
+export const DEFAULT_TAG = '끌 수 없음';
 export const EMPTY_HINT = '대화에서 "마감 당일 아침에 알려줘"처럼 말하면 만들어져요.';
 export const ROUTINE_FAILED = '바꾸지 못했어요. 다시 시도해 주세요.';
 export const ROUTINE_DELETE_FAILED = '지우지 못했어요. 다시 시도해 주세요.';

@@ -461,7 +461,7 @@ export class SupabaseProvider implements DataProvider {
   async getMemories(): Promise<MemoryOverview> {
     const [rows, prof] = await Promise.all([
       this.call(
-        'memories?select=seq,kind,body,scope,source,created_at&order=created_at.desc&limit=500',
+        'memories?select=seq,kind,body,scope,source,created_at,evidence_quote&order=created_at.desc&limit=500',
       ),
       this.call('profiles?select=deadline_line,reply_tone&limit=1'),
     ]);
@@ -473,6 +473,7 @@ export class SupabaseProvider implements DataProvider {
         scope: string;
         source: string;
         created_at: string;
+        evidence_quote: string | null;
       }[]
     )
       .filter((r) => (MEMORY_KINDS as string[]).includes(r.kind))
@@ -483,6 +484,7 @@ export class SupabaseProvider implements DataProvider {
         scope: r.scope,
         source: r.source,
         createdAt: r.created_at,
+        evidenceQuote: r.evidence_quote,
       }));
     const p = (prof as { deadline_line: string | null; reply_tone: string }[] | null)?.[0];
     return {

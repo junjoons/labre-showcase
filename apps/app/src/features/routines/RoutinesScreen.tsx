@@ -14,7 +14,10 @@ import {
   activeCount,
   DEFAULT_NOTE,
   DEFAULT_ROWS,
+  DEFAULT_TAG,
   EMPTY_HINT,
+  EMPTY_ROW,
+  mineLabel,
   ROUTINE_DELETE_FAILED,
   ROUTINE_FAILED,
   ROUTINE_LIMIT,
@@ -58,7 +61,7 @@ function RoutineRow({
         accessibilityRole="button"
         accessibilityLabel={`${row.title}, ${row.description}, ${row.next}`}
         onPress={onOpen}
-        style={{ flex: 1, paddingVertical: 10, gap: 2 }}
+        style={{ flex: 1, paddingVertical: 10, paddingRight: 12, gap: 2 }}
       >
         <Text variant="body" style={{ color: row.on ? colors.fg : colors.fg2 }}>
           {row.title}
@@ -165,7 +168,7 @@ export function RoutinesScreen() {
         contentContainerStyle={{ padding: 20, paddingTop: 6, paddingBottom: 96, gap: 24 }}
       >
         <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
-          알림·루틴
+          알림 루틴
         </Text>
 
         <View>
@@ -194,7 +197,7 @@ export function RoutinesScreen() {
                       {r.description}
                     </Text>
                   </View>
-                  <StatusTag tone="fill">기본</StatusTag>
+                  <StatusTag tone="fill">{DEFAULT_TAG}</StatusTag>
                 </View>
               ))}
             </View>
@@ -225,11 +228,11 @@ export function RoutinesScreen() {
 
         {items ? (
           <View>
-            <SectionLabel>{`내가 만든 루틴 (${active}/${ROUTINE_LIMIT})`}</SectionLabel>
+            <SectionLabel>{mineLabel(active)}</SectionLabel>
             {rows.length === 0 ? (
               <Card>
                 <Text variant="subhead" style={{ color: colors.fg2 }}>
-                  {EMPTY_HINT}
+                  {EMPTY_ROW}
                 </Text>
               </Card>
             ) : (
@@ -246,6 +249,12 @@ export function RoutinesScreen() {
                 </View>
               </Card>
             )}
+            <Text
+              variant="footnote"
+              style={{ color: colors.fg2, marginTop: 8, paddingHorizontal: 4 }}
+            >
+              {EMPTY_HINT}
+            </Text>
           </View>
         ) : null}
       </ScrollView>

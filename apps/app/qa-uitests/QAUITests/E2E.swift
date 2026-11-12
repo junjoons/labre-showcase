@@ -141,7 +141,7 @@ final class E2E_VaultAuto: E2EBase {
             throw XCTSkip("vault-ui 환경 없음")
         }
         try launchLive(route: "/settings")
-        see(any("연결된 데이터"), "설정 화면 도착", timeout: 20)
+        see(any("연결과 보안"), "설정 화면 도착", timeout: 20)
         reveal(button("금고"), "금고 진입 항목 도달", older: false)
         tap(button("금고"), "설정에서 금고 진입")
         see(any("금고", exact: true), "금고 화면 도착")

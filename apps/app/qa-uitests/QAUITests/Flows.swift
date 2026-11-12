@@ -82,8 +82,8 @@ final class F2_Chat: QABase {
         launch("/")
         see(chatInput(), "대화 화면 도착")
         see(any("이번 주 마감 3건 · 내일 1건"), "칩 아래 부제")
-        tap(button("Labre, 설정"), "제목 칩")
-        see(any("연결된 데이터"), "설정 화면 도착")
+        tap(button("Labre, AI 비서, 설정"), "제목 칩")
+        see(any("연결과 보안"), "설정 화면 도착")
         check(tab("설정").isSelected, "탭 바 설정 칸 선택")
     }
 
@@ -246,17 +246,18 @@ final class F7_Settings: QABase {
             throw XCTSkip("DECISIONS 삭제 문구 환경변수 없음(qa-flows.sh로 실행)")
         }
         launch("/settings")
-        see(any("연결된 데이터"), "설정 화면 도착")
+        see(any("연결과 보안"), "설정 화면 도착")
         check(tab("설정").isSelected, "탭 바 설정 칸 선택")
-        tap(button("무료·Plus 비교"), "무료·Plus 비교 진입")
-        tap(button("뒤로"), "플랜 화면에서 돌아가기")
-
         reveal(button("금고"), "금고 진입 항목 도달", older: false)
         tap(button("금고"), "설정에서 금고 진입")
         see(any("금고", exact: true), "금고 화면 도착")
         check(tab("설정").isSelected, "금고에서도 탭 바 설정 칸이 선택된 채")
         tap(button("뒤로"), "금고에서 뒤로")
-        see(any("연결된 데이터"), "금고에서 설정 복귀")
+        see(any("연결과 보안"), "금고에서 설정 복귀")
+
+        reveal(button("무료·Plus 비교"), "무료·Plus 비교 행 도달", older: false)
+        tap(button("무료·Plus 비교"), "무료·Plus 비교 진입")
+        tap(button("뒤로"), "플랜 화면에서 돌아가기")
 
         reveal(button("구독 해지"), "구독 해지 버튼 도달", older: false)
         tap(button("구독 해지"), "구독 해지")
@@ -325,7 +326,7 @@ final class F9a_Consent: QABase {
 
     func testSettingsToggle() {
         launch("/settings")
-        see(any("연결된 데이터"), "설정 화면 도착")
+        see(any("연결과 보안"), "설정 화면 도착")
         let sw = app.switches["AI 데이터 공유"]
         reveal(sw, "AI 데이터 공유 토글 도달", older: false)
         see(any("꺼짐", exact: true), "처음에는 꺼짐")
@@ -430,22 +431,23 @@ final class F7b_Memory: QABase {
 
     func testSettingsToList() {
         launch("/settings")
-        see(any("연결된 데이터"), "설정 화면 도착")
-        reveal(button("기억한 내용 보기"), "기억 진입 행 도달", older: false)
-        tap(button("기억한 내용 보기"), "설정에서 기억 화면 진입")
+        see(any("연결과 보안"), "설정 화면 도착")
+        reveal(button("Labre가 기억하는 것"), "기억 진입 행 도달", older: false)
+        see(any("Labre가 기억하는 것, 6개"), "기억 행 보조 문구 수")
+        tap(button("Labre가 기억하는 것"), "설정에서 기억 화면 진입")
         see(any("답은 세 줄 안으로 짧게"), "기억 목록")
         check(tab("설정").isSelected, "기억 화면에서도 탭 바 설정 칸이 선택된 채")
-        see(any("응답 규칙", exact: true), "응답 규칙 묶음")
-        see(any("11월 9일 대화 · 직접 말함"), "날짜와 출처 줄")
+        see(any("Labre가 기억하는 것", exact: true), "기억 화면 큰 제목")
+        see(any("\u{201C}이모지 좀 빼줘\u{201D}"), "학생 말 인용")
+        see(any("11월 9일 대화"), "날짜 줄")
+        check(!any("응답 규칙", exact: true).exists, "묶음 머리 없음")
         tap(button("뒤로"), "기억에서 뒤로")
-        see(any("연결된 데이터"), "설정 복귀")
+        see(any("연결과 보안"), "설정 복귀")
     }
 
     func testDeleteAndUndo() {
         launch("/memory")
-        tap(any("이모지는 쓰지 않기"), "행 상세 열기")
-        see(any("이 기억을 지울까요?"), "상세 시트")
-        tap(button("지우기"), "지우기")
+        tap(button("지우기: 이모지는 쓰지 않기"), "지우기")
         see(any("지웠어요", exact: true), "되돌리기 바")
         gone(any("이모지는 쓰지 않기"), "지운 행이 목록에서 빠짐")
         tap(button("되돌리기"), "되돌리기")
@@ -478,11 +480,10 @@ final class F7b_Memory: QABase {
 
     func testForgottenUndo() {
         launch("/memory", extra: chat)
-        tap(any("이모지는 쓰지 않기"), "행 상세 열기")
-        tap(button("지우기"), "지우기")
+        tap(button("지우기: 이모지는 쓰지 않기"), "지우기")
         see(any("지웠어요", exact: true), "되돌리기 바")
         tap(button("뒤로"), "설정으로 돌아가기")
-        see(any("연결된 데이터"), "설정 복귀")
+        see(any("연결과 보안"), "설정 복귀")
         tap(tab("대화"), "대화 탭")
         tap(button("되돌리기"), "칩의 되돌리기")
         see(any("되돌렸어요"), "칩이 되돌렸다고 알림")
@@ -496,16 +497,16 @@ final class F7c_Routines: QABase {
 
     func testSettingsToList() {
         launch("/settings")
-        see(any("연결된 데이터"), "설정 화면 도착")
-        reveal(button("알림·루틴"), "알림·루틴 진입 행 도달", older: false)
-        tap(button("알림·루틴"), "설정에서 알림·루틴 진입")
+        see(any("연결과 보안"), "설정 화면 도착")
+        reveal(button("알림 루틴, 켜짐 2개"), "알림 루틴 진입 행 도달", older: false)
+        tap(button("알림 루틴, 켜짐 2개"), "설정에서 알림 루틴 진입")
         see(any("기본 알림", exact: true), "기본 알림 묶음")
         see(any("마감 전날 저녁 묶음"), "기본 알림 행")
-        see(any("내가 만든 루틴 (2/10)"), "켜진 루틴 개수")
+        see(any("내가 만든 루틴 2/10"), "켜진 루틴 개수")
         see(any(onceRow), "루틴 행")
         see(any("꺼져 있어요"), "꺼진 행")
         tap(button("뒤로"), "알림·루틴에서 뒤로")
-        see(any("연결된 데이터"), "설정 복귀")
+        see(any("연결과 보안"), "설정 복귀")
     }
 
     func testToggle() {
@@ -513,7 +514,7 @@ final class F7c_Routines: QABase {
         see(any(onceRow), "루틴 행")
         tap(any("동아리 회의 알림 켜기"), "끄기 스위치")
         see(any(onceRow + ", 꺼져 있어요"), "끈 행")
-        see(any("내가 만든 루틴 (1/10)"), "켜진 개수 줄어듦")
+        see(any("내가 만든 루틴 1/10"), "켜진 개수 줄어듦")
         tap(any("동아리 회의 알림 켜기"), "다시 켜기")
         see(any(onceRow + ", 다음 11/10(화) 15:00"), "켠 행")
     }
@@ -556,7 +557,7 @@ final class F7d_Tabs: QABase {
         see(staticText("이번 주"), "이번 주 화면")
         check(tab("이번 주").isSelected, "이번 주 칸 선택")
         tap(tab("설정"), "설정 탭")
-        see(any("연결된 데이터"), "설정 화면")
+        see(any("연결과 보안"), "설정 화면")
         tap(tab("대화"), "대화 탭")
         see(chatInput(), "대화로 돌아옴(상태 유지)")
     }
@@ -589,7 +590,7 @@ final class F7d_Tabs: QABase {
         see(any("금고", exact: true), "옛 /vault가 열림")
         check(tab("설정").isSelected, "설정 칸 선택")
         tap(button("뒤로"), "뒤로")
-        see(any("연결된 데이터"), "설정으로 돌아옴")
+        see(any("연결과 보안"), "설정으로 돌아옴")
         launch("/memory")
         see(any("답은 세 줄 안으로 짧게"), "옛 /memory가 열림")
         launch("/routines")
@@ -599,7 +600,7 @@ final class F7d_Tabs: QABase {
     // 시각 인수용(lg-nav-scroll): 긴 목록(설정)을 올려 읽으면 탭 바가 줄어든다. 다시 내리면 돌아온다. 캡처는 xcresult 첨부(.qa/flow-shots)로 남긴다.
     func testScrollMinimizesTabBar() {
         launch("/settings")
-        see(any("연결된 데이터"), "설정 화면 도착")
+        see(any("연결과 보안"), "설정 화면 도착")
         see(tab("설정"), "탭 바")
         let before = tab("대화").frame
         var shrunk = false
@@ -623,5 +624,46 @@ final class F7d_Tabs: QABase {
         let back = Date().addingTimeInterval(6)
         while !tab("대화").exists && Date() < back { Thread.sleep(forTimeInterval: 0.3) }
         check(tab("대화").exists && tab("대화").frame == before, "위로 올리면 탭 바가 돌아옴")
+    }
+}
+
+// D-94: VoiceOver 라벨·순서. XCUITest가 보는 접근성 트리의 순서와 역할(탭 4칸, 위쪽 칩, 입력창, 승인 카드가 입력창보다 먼저).
+final class F7e_VoiceOver: QABase {
+    private func order(_ labels: [String]) -> [Int] {
+        let buttons = app.buttons.allElementsBoundByIndex
+        return labels.map { l in buttons.firstIndex(where: { $0.label == l }) ?? -1 }
+    }
+
+    func testChatLabelsAndOrder() {
+        launch("/", extra: ["-qaChatFixture", "task"])
+        see(chatInput(), "대화 화면 도착")
+        for name in ["대화", "이번 주", "녹음", "설정"] {
+            check(app.tabBars.buttons.matching(NSPredicate(format: "label == %@", name)).count == 1, "탭 바 \(name) 칸이 라벨 하나로 있음")
+        }
+        check(app.tabBars.buttons.count == 4, "탭 바는 4칸")
+        let chip = button("Labre, AI 비서, 설정")
+        let working = button("작업 중, 라이브 뷰 열기")
+        see(chip, "제목 칩 라벨 'Labre, AI 비서, 설정'(역할 버튼)")
+        see(working, "작업 중 칩 라벨(역할 버튼)")
+        let plus = button("파일 첨부")
+        let send = button("보내기")
+        see(plus, "입력창 +(역할 버튼, 라벨 '파일 첨부')")
+        see(send, "보내기(역할 버튼)")
+        check(chatInput().exists, "입력칸이 있음")
+        let idx = order(["Labre, AI 비서, 설정", "작업 중, 라이브 뷰 열기", "파일 첨부", "보내기"])
+        check(!idx.contains(-1), "위 네 버튼이 접근성 트리에 모두 있음(\(idx))")
+        check(idx[0] < idx[1], "제목 칩이 작업 중 칩보다 먼저(\(idx))")
+        check(idx[1] < idx[2] && idx[2] < idx[3], "위쪽 칩이 입력창 +, 보내기보다 먼저 읽히고 + 가 보내기 앞(\(idx))")
+        check(chip.frame.maxY <= plus.frame.minY, "칩은 화면에서도 입력창 위")
+    }
+
+    func testApprovalBeforeComposer() {
+        launch("/", extra: ["-qaChatFixture", "approval"])
+        see(any("승인할까요?"), "승인 카드")
+        let idx = order(["승인", "파일 첨부", "보내기"])
+        check(!idx.contains(-1), "승인·+·보내기가 접근성 트리에 모두 있음(\(idx))")
+        check(idx[0] < idx[1] && idx[0] < idx[2], "승인 카드 버튼이 입력창 +, 보내기보다 먼저 읽힘(\(idx))")
+        check(button("승인").frame.maxY <= chatInput().frame.minY, "화면에서도 승인 카드가 입력창 위")
+        check(button("승인").isEnabled && button("취소").exists, "승인·취소 버튼 라벨")
     }
 }

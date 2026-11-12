@@ -125,3 +125,7 @@ QA.md 규칙을 따른다(원본 PNG 직접 Read 금지, 축소·크롭본만, �
 7. 탭 흐름을 건드렸으면 `bash scripts/qa/qa-flows.sh` 전부 PASS(접근성 라벨 "달력"·"설정"·"뒤로"·"보내기" 등 기존 문구 유지).
 8. 일반 번들에 QA 코드 없음: `env -u EXPO_PUBLIC_QA corepack pnpm --filter @labre/app bundle` 뒤 `grep -rc qaRoute apps/app/dist`가 모두 0.
 9. done 메모에 캡처 파일 이름과 1~6 결과를 한 줄로 적는다. 이미지는 커밋하지 않는다.
+
+## 5. Liquid Glass 적용(D-88~D-94)
+
+(보안 관련: 생략)

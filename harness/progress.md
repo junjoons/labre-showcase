@@ -209,3 +209,16 @@
 - D-95 pass 승인 = 항상을 서버가 지키게 하기: (보안 관련: 생략)
 - D-85 pass 개편 덩어리 1: (보안 관련: 생략)
 - D-92 pass Liquid Glass 5/7 이번 주·마감 상세: 오른쪽 시각 열 한 줄, 마감 상세 날짜 줄 자간 고침(사용자 [주인 지시 원문 가림]), 이번 주 날짜 띠는 넣지 않음: 이번 주 행=제목+보조줄+오른쪽 시각·D-day 열 한 줄(원문 버튼은 큰 글자에서 숨김), 마감 상세 날짜줄 dateline 자간0·tabular 없음+칩 같은 줄(내일 꼬리표 뺌), 다음 주에 바뀐것·확인필요 묶음 표시, QA 전용 -qaWeekSeg next. 캡처 .qa/lg-week-{week,next,dl1,dl2,sheet}-{light,dark,contrast,transparency,motion,large}.jpg, 확대 lg-week-dateline-{before,after,dark,large}.jpg·lg-week-rightcol.jpg: 숫자 간격이 한글 리듬과 맞고 겹침·잘림 없음, 큰 글자 오른쪽 열 안 잘림, 투명도 줄이기 불투명. flows 전부 PASS, wiring ok, sweep OK, ax PASS, 일반 번들 qaRoute 0. 동작 줄이기는 이번에 새 움직임을 안 넣어 정지 캡처만
+- D-96 pass 덩어리 1 후속: (보안 관련: 생략)
+- D-97 pass 덩어리 3 C3-a 평가: (보안 관련: 생략)
+- D-93 pass Liquid Glass 6/7 설정 탭과 하위 화면: 시안 묶음 순서, 기억 최소 화면(문장·학생 말 인용과 날짜·지우기), 알림 루틴, 금고는 상태 칩 없이 공용 부품만: (보안 관련: 생략)
+- D-107 pass 대화 화면 AI 고지: (보안 관련: 생략)
+- D-108 pass live 상한 올리기(사용자 결정 11/11): Anthropic 금액 상한 [금액 가림]→[금액 가림](덩어리 3 측정 약 [금액 가림] 필요, 남은 [금액 가림], [금액 가림]), 실행 횟수 상한은 D-105 계획과 대조해 모자랄 때만 올림: 상한 [금액 가림]→[금액 가림](live-budget.ts·test·json caps만, spent [금액 가림] 불변, runs 94→95: 다른 프로세스의 db:dev:apply 한 건이 내 시험 중 추가됨, 내가 돌린 live 없음). 남은 chat-eval 26(14/40)·chat-judge 12(8/20), D-105 계획 약 8·3회라 MAX_RUNS 그대로. 패스트모드 70%=[금액 가림](현재 33.5%). DECISIONS·HANDOFF 갱신
+- D-98 pass 덩어리 3 C3-0 탐색 실험(live 소액 약 [금액 가림]): 새 프롬프트 v2 + 가짜 v2 결과(say 미리보기·고정 번호·title_from_lms)로 20장면 x 3회, 자리 문법 깨짐·정직성·반복·between_tools 수용 여부를 C3-b 전에 확인: C3-0 탐색 러너·측정 구현, 14장면x3회x3팔 live(본 .43+재실행 /bin/zsh.13, 계획 .93), PROBE 절·고칠 곳 9개, c between_tools 수락됨
+- D-94 pass Liquid Glass 7/7 마무리 점검: (보안 관련: 생략)
+- D-99 pass 덩어리 3 C3-b1 사실 자리 엔진: (보안 관련: 생략)
+- D-100 pass 덩어리 3 C3-b2 판단 재료·도구 결과 스키마: (보안 관련: 생략)
+- D-101 pass 덩어리 3 C3-b3 피클식 목록: (보안 관련: 생략)
+- D-102 pass 덩어리 3 C3-g 출처 관문과 정화: (보안 관련: 생략)
+- D-109 pass 실행 에이전트 이동 제한(C3-g 짝, 데이터 유출 경로 막기): (보안 관련: 생략)
+- D-103 pass 덩어리 3 C3-c 새 대화 프롬프트(v2 2.2절 전문, 캐시 순서)·도구 설명 다시 쓰기·행동 지시 next 칸 삭제·조용한 remember(asked)·학생 턴 침묵 대체 경로(wait 되돌림, text 끝, max_tokens, refusal)·feature_request 템플릿과 date_show 삭제: (보안 관련: 생략)

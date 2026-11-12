@@ -9,6 +9,7 @@ import {
   routineRows,
   ROUTINE_LIMIT,
   withStatus,
+  mineLabel,
 } from './routineModel';
 
 const base = {
@@ -55,6 +56,13 @@ const event: RoutineItem = {
   status: 'paused',
   nextRunAt: null,
 };
+
+describe('mineLabel', () => {
+  it('n/10', () => {
+    expect(mineLabel(2)).toBe('내가 만든 루틴 2/10');
+    expect(mineLabel(0)).toBe('내가 만든 루틴 0/10');
+  });
+});
 
 describe('routineRows', () => {
   it('새 번호가 위, 설명은 서버 카드와 같은 함수 결과', () => {

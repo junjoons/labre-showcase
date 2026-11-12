@@ -89,6 +89,8 @@ export interface MemoryItem {
   source: string;
   /** 서버 ISO 시각 */
   createdAt: string;
+  /** 근거가 된 학생의 말(memories.evidence_quote). 없으면 null이나 생략 */
+  evidenceQuote?: string | null;
 }
 
 /** 기억 화면의 설정 표시 행(profiles). 지우기 대상이 아니라 대화로 바꾼다. */

@@ -10,61 +10,45 @@ export function canSend(text: string): boolean {
   return textToSend(text).length > 0;
 }
 
-/** 입력칸을 탭해 포커스가 있거나, 글이 있으면 펼친다. 비어 있고 포커스가 없으면 접는다. */
-export function composerExpanded(focused: boolean, text: string): boolean {
-  return focused || canSend(text);
+/** 입력 캡슐 한 줄 높이(v3: 50) */
+export const CAPSULE_H = 50;
+/**
+ * iOS 시스템 글꼴 한 줄 높이 ÷ 글자 크기(SF Pro 어센더 0.952 + 디센더 0.241). 입력칸은 lineHeight를 주지 않으므로
+ * (textStyle.inputTextProps) 실제 한 줄은 타입 스케일의 leading(27)이 아니라 이 값(19pt에서 22.7)이다.
+ */
+export const NATIVE_LEADING = 1.193;
+/** 최대 줄 수. 그 뒤는 입력칸 안에서 스크롤한다. */
+export const MAX_LINES = 6;
+/** 큰 글자에서 위아래 여백의 하한 */
+const PAD_MIN = 8;
+
+export interface ComposerMetrics {
+  /** 한 줄 높이(pt) */
+  line: number;
+  /** 위·아래 안쪽 여백(같은 값이라 한 줄이 세로 가운데) */
+  pad: number;
+  /** 빈 칸·한 줄 높이 */
+  min: number;
+  /** 최대 줄 수 높이 */
+  max: number;
 }
 
-/** 입력 캡슐 높이와 + 원의 지름(v3: 50) */
-export const CAPSULE_H = 50;
-/** 입력칸 위·아래 안쪽 여백(합 23). 한 줄(27) + 23 = 캡슐 50이라 글자가 세로 가운데에 놓인다. */
-export const PAD_TOP = 11;
-export const PAD_BOTTOM = 12;
-const PAD_V = PAD_TOP + PAD_BOTTOM;
-const MIN_LINES = 3;
-const MAX_LINES = 6;
-
-/** 줄 높이는 본문 타입 스케일과 현재 글자 배율(배율 상한 적용)에서 계산한다. */
-export function composerHeights(fontScale: number): {
-  collapsedMin: number;
-  expandedMin: number;
-  expandedMax: number;
-} {
+/** 입력칸 치수. 글자 배율(상한 적용)에서 한 줄 높이를 내고, 한 줄이 캡슐 50의 세로 가운데에 오도록 여백을 나눈다. */
+export function composerMetrics(fontScale: number): ComposerMetrics {
   const body = TYPE_SCALE.body;
   const scale = Math.min(Math.max(fontScale, 0.5), body.maxScale);
-  const line = Math.round(body.size * body.leading * scale);
-  return {
-    collapsedMin: Math.max(CAPSULE_H, line + PAD_V),
-    expandedMin: line * MIN_LINES + PAD_V,
-    expandedMax: line * MAX_LINES + PAD_V,
-  };
-}
-
-function unit(t: number): number {
-  'worklet';
-  return Math.min(Math.max(t, 0), 1);
+  const line = body.size * NATIVE_LEADING * scale;
+  const pad = Math.max(PAD_MIN, (CAPSULE_H - line) / 2);
+  return { line, pad, min: line + pad * 2, max: line * MAX_LINES + pad * 2 };
 }
 
 /**
- * 입력창이 펼쳐진 정도 0~1. 글이 있으면 키보드와 상관없이 1이고, 비어 있으면 키보드 진행도(키보드와 같은 프레임)를 따른다.
- * 워클릿이라 UI 스레드에서 프레임마다 계산된다.
+ * 줄 수에 맞는 캡슐 높이. 빈 칸(0줄)과 한 줄은 같은 높이, 줄이 늘 때마다 한 줄씩, 최대 줄 수에서 멈춘다.
+ * 앱에서는 입력칸이 글 높이만큼 스스로 늘고(min~max 사이) 이 함수는 그 높이를 시험으로 고정한다(D-159).
  */
-export function composerExpansion(progress: number, filled: boolean): number {
-  'worklet';
-  return filled ? 1 : unit(progress);
-}
-
-/** 입력칸 높이 범위. 접힘(최소=최대)에서 펼침(3~6줄)까지 펼친 정도 e로 보간한다. */
-export function composerInputHeights(
-  h: { collapsedMin: number; expandedMin: number; expandedMax: number },
-  e: number,
-): { min: number; max: number } {
-  'worklet';
-  const t = unit(e);
-  return {
-    min: h.collapsedMin + (h.expandedMin - h.collapsedMin) * t,
-    max: h.collapsedMin + (h.expandedMax - h.collapsedMin) * t,
-  };
+export function composerCapsuleHeight(lines: number, m: ComposerMetrics): number {
+  const n = Math.min(Math.max(Math.ceil(lines), 1), MAX_LINES);
+  return m.line * n + m.pad * 2;
 }
 
 /**

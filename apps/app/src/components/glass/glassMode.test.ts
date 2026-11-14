@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { glassPlan, topEdgePlan } from './glassMode';
+import { BOTTOM_FADE, bottomEdgePlan, glassPlan, topEdgePlan } from './glassMode';
 
 const on = {
   liquidGlass: true,
@@ -64,5 +64,17 @@ describe('topEdgePlan(위쪽 가장자리 페이드, D-90)', () => {
   });
   it('투명도 줄이기에서는 페이드 대신 불투명 띠(critique P2)', () => {
     expect(topEdgePlan(true)).toBe('band');
+  });
+});
+
+describe('bottomEdgePlan(아래쪽 가장자리, D-159)', () => {
+  it('평소에는 띠 없이 화면 맨 아래만 바탕색으로 옅게 흐려진다(대화가 입력창·탭 바 뒤로 이어짐)', () => {
+    expect(bottomEdgePlan(false, 160)).toEqual({ kind: 'fade', height: BOTTOM_FADE.height });
+    expect(BOTTOM_FADE.height).toBeLessThanOrEqual(48);
+    expect(BOTTOM_FADE.maxOpacity).toBeGreaterThan(0);
+    expect(BOTTOM_FADE.maxOpacity).toBeLessThan(1);
+  });
+  it('투명도 줄이기에서는 입력창·탭 바 영역 전체를 불투명 띠로(위쪽과 같은 규칙)', () => {
+    expect(bottomEdgePlan(true, 160)).toEqual({ kind: 'band', height: 160 });
   });
 });

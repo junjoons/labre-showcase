@@ -19,3 +19,19 @@ export function glassPlan(input: {
 export function topEdgePlan(reduceTransparency: boolean): 'fade' | 'band' {
   return reduceTransparency ? 'band' : 'fade';
 }
+
+/** 아래쪽 페이드(D-159): 화면 맨 아래(탭 바 밑·홈 인디케이터 둘레)에서 바탕색이 투명 -> maxOpacity로 짙어진다. */
+export const BOTTOM_FADE = { height: 44, maxOpacity: 0.8 } as const;
+
+/**
+ * 화면 아래쪽 가장자리(D-159, 피클 레퍼런스): 대화는 입력창·탭 바(유리) 뒤로 화면 끝까지 이어지고 맨 아래만 옅게 흐려진다.
+ * 투명도 줄이기에서는 유리가 불투명 면이 되므로 위쪽(topEdgePlan)처럼 입력창·탭 바 영역(overlayHeight)을 불투명 띠로 덮는다.
+ */
+export function bottomEdgePlan(
+  reduceTransparency: boolean,
+  overlayHeight: number,
+): { kind: 'fade' | 'band'; height: number } {
+  return reduceTransparency
+    ? { kind: 'band', height: overlayHeight }
+    : { kind: 'fade', height: BOTTOM_FADE.height };
+}

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TYPE_SCALE } from '../../theme/textStyle';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
+  CAPSULE_H,
   canSend,
-  composerExpanded,
-  composerExpansion,
-  composerHeights,
+  composerCapsuleHeight,
+  composerMetrics,
   composerControls,
-  composerInputHeights,
+  MAX_LINES,
+  NATIVE_LEADING,
   stickyTranslateY,
   keyboardWrites,
   textToSend,
@@ -32,46 +35,51 @@ describe('composerLogic', () => {
     expect(canSend('가')).toBe(true);
   });
 
-  it('펼침: 포커스가 있거나 글이 있으면 펼치고, 비고 포커스가 없을 때만 접는다', () => {
-    expect(composerExpanded(false, '')).toBe(false);
-    expect(composerExpanded(true, '')).toBe(true);
-    expect(composerExpanded(false, '안녕')).toBe(true);
-    expect(composerExpanded(true, '안녕')).toBe(true);
-    expect(composerExpanded(false, ' \n')).toBe(false);
+  it('한 줄 높이: 시스템 글꼴 한 줄이 캡슐 50 안에서 위아래 같은 여백으로 세로 가운데(D-159)', () => {
+    const m = composerMetrics(1);
+    expect(m.line).toBeCloseTo(TYPE_SCALE.body.size * NATIVE_LEADING, 5);
+    expect(m.min).toBeCloseTo(CAPSULE_H, 5);
+    expect(m.pad * 2 + m.line).toBeCloseTo(CAPSULE_H, 5);
+    // 보내기·+ 원(34)도 한 줄 캡슐의 세로 가운데
+    expect((m.min - 34) / 2).toBeCloseTo(8, 5);
   });
+});
 
-  it('높이는 타입 스케일에서 계산한다(최소 3줄, 최대 6줄, 배율 상한)', () => {
-    const body = TYPE_SCALE.body;
-    const line = Math.round(body.size * body.leading);
-    const h1 = composerHeights(1);
-    expect(h1.expandedMin).toBe(line * 3 + 23);
-    expect(h1.expandedMax).toBe(line * 6 + 23);
-    const big = composerHeights(1.3);
-    expect(big.expandedMin).toBeGreaterThan(h1.expandedMin);
-    const capped = composerHeights(3);
-    const atMax = composerHeights(body.maxScale);
-    expect(capped).toEqual(atMax);
-    expect(h1.collapsedMin).toBeGreaterThanOrEqual(50);
-    expect(composerHeights(0.8).collapsedMin).toBe(50);
-    expect(h1.collapsedMin).toBe(line + 23);
+describe('입력창 높이는 줄 수로만 정한다(D-159, 주인 11/14: 빈 칸이 커지지 않게)', () => {
+  const m = composerMetrics(1);
+  it('빈 글·한 줄은 같은 한 줄 높이 50', () => {
+    expect(composerCapsuleHeight(0, m)).toBeCloseTo(50, 5);
+    expect(composerCapsuleHeight(1, m)).toBeCloseTo(50, 5);
+  });
+  it('줄이 늘 때마다 한 줄씩 커지고 최대 줄 수에서 멈춘다(그 뒤는 안에서 스크롤)', () => {
+    const one = composerCapsuleHeight(1, m);
+    expect(composerCapsuleHeight(2, m)).toBeCloseTo(one + m.line, 5);
+    expect(composerCapsuleHeight(3, m)).toBeCloseTo(one + m.line * 2, 5);
+    expect(MAX_LINES).toBe(6);
+    expect(composerCapsuleHeight(6, m)).toBeCloseTo(one + m.line * 5, 5);
+    expect(composerCapsuleHeight(9, m)).toBeCloseTo(composerCapsuleHeight(6, m), 5);
+    expect(m.max).toBeCloseTo(composerCapsuleHeight(MAX_LINES, m), 5);
+    // 고정 숫자(기본 글자 크기): 50 · 72.7 · 95.3 · 163.3
+    expect(Math.round(composerCapsuleHeight(2, m) * 10) / 10).toBe(72.7);
+    expect(Math.round(composerCapsuleHeight(3, m) * 10) / 10).toBe(95.3);
+    expect(Math.round(composerCapsuleHeight(6, m) * 10) / 10).toBe(163.3);
+  });
+  it('큰 글자에서도 한 줄이 들어가고 여백은 8 아래로 줄지 않는다(배율 상한 적용)', () => {
+    const big = composerMetrics(1.6);
+    expect(big.pad).toBeGreaterThanOrEqual(8);
+    expect(big.min).toBeGreaterThanOrEqual(CAPSULE_H);
+    expect(composerMetrics(3)).toEqual(composerMetrics(TYPE_SCALE.body.maxScale));
+    expect(composerMetrics(0.8).min).toBeCloseTo(CAPSULE_H, 5);
+  });
+  it('입력창은 키보드 진행도·포커스로 높이를 바꾸지 않는다(최소 높이 = 한 줄)', () => {
+    const src = readFileSync(fileURLToPath(new URL('./Composer.tsx', import.meta.url)), 'utf8');
+    expect(src).not.toMatch(/keyboard\.progress|useAnimatedStyle|composerExpansion/);
+    expect(src).toMatch(/minHeight: metrics\.min/);
+    expect(src).toMatch(/maxHeight: metrics\.max/);
   });
 });
 
 describe('키보드 프레임 동기화(D-42)', () => {
-  it('펼침 정도: 글이 있으면 항상 1, 없으면 키보드 진행도를 따른다(0~1로 자른다)', () => {
-    expect(composerExpansion(0, true)).toBe(1);
-    expect(composerExpansion(0.4, false)).toBe(0.4);
-    expect(composerExpansion(-0.2, false)).toBe(0);
-    expect(composerExpansion(1.3, false)).toBe(1);
-  });
-  it('높이는 접힘에서 펼침으로 같은 정도(e)에 맞춰 보간한다', () => {
-    const h = composerHeights(1);
-    expect(composerInputHeights(h, 0)).toEqual({ min: h.collapsedMin, max: h.collapsedMin });
-    expect(composerInputHeights(h, 1)).toEqual({ min: h.expandedMin, max: h.expandedMax });
-    const mid = composerInputHeights(h, 0.5);
-    expect(mid.min).toBeGreaterThan(h.collapsedMin);
-    expect(mid.min).toBeLessThan(h.expandedMin);
-  });
   it('입력창 묶음은 키보드 높이에서 홈 인디케이터 여백을 뺀 만큼 올라가 키보드에 붙는다', () => {
     expect(stickyTranslateY(0, 34)).toBe(-0);
     expect(stickyTranslateY(20, 34)).toBe(-0);

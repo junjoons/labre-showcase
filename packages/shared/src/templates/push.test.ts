@@ -89,7 +89,7 @@ describe('push templates', () => {
   });
   it('예약 동기화 재로그인 멈춤(D-30)은 받는 값이 없는 고정 문장이다', () => {
     expect(pushLines(reloginLockedPush())).toBe(
-      '[자동 동기화 멈춤] 학교 로그인\n금고 비밀번호를 고칠 때까지 자동으로 다시 로그인하지 않아요\n금고 열기 ›',
+      '[자동 동기화 멈춤] 학교 로그인\n금고 비밀번호를 고칠 때까지 자동으로 다시 로그인하지 않아요.\n금고 열기 ›',
     );
     expect(reloginLockedPush.length).toBe(0);
   });

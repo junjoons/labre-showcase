@@ -1703,6 +1703,486 @@
     "kernelUsd": 0
    },
    "settledAt": "2026-11-12T14:51:00.316Z"
+  },
+  {
+   "id": "<가림:uuid-110>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T16:24:30.030Z",
+   "pid": 93675,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T16:51:19.715Z"
+  },
+  {
+   "id": "<가림:uuid-111>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T16:24:31.022Z",
+   "pid": 93689,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T16:45:37.497Z"
+  },
+  {
+   "id": "<가림:uuid-112>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T16:54:33.991Z",
+   "pid": 98253,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T17:01:34.874Z"
+  },
+  {
+   "id": "<가림:uuid-113>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T16:54:36.055Z",
+   "pid": 98259,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T17:00:08.070Z"
+  },
+  {
+   "id": "<가림:uuid-114>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T17:01:44.590Z",
+   "pid": 98864,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T17:26:55.122Z"
+  },
+  {
+   "id": "<가림:uuid-115>",
+   "command": "db:dev:apply",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T17:30:42.453Z",
+   "pid": 2094,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T17:30:43.783Z"
+  },
+  {
+   "id": "<가림:uuid-116>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T19:19:13.112Z",
+   "pid": 29864,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T19:47:31.077Z"
+  },
+  {
+   "id": "<가림:uuid-117>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T19:19:14.137Z",
+   "pid": 29888,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T19:22:36.615Z"
+  },
+  {
+   "id": "<가림:uuid-118>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T19:48:13.736Z",
+   "pid": 32058,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T19:53:34.761Z"
+  },
+  {
+   "id": "<가림:uuid-119>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T20:56:41.415Z",
+   "pid": 48931,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T21:08:01.638Z"
+  },
+  {
+   "id": "<가림:uuid-120>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T20:56:41.465Z",
+   "pid": 48932,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T21:07:04.014Z"
+  },
+  {
+   "id": "<가림:uuid-121>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T20:56:41.501Z",
+   "pid": 48933,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T21:00:18.203Z"
+  },
+  {
+   "id": "<가림:uuid-122>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T21:08:43.183Z",
+   "pid": 49922,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T21:10:57.166Z"
+  },
+  {
+   "id": "<가림:uuid-123>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T21:08:43.220Z",
+   "pid": 49921,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T21:11:02.685Z"
+  },
+  {
+   "id": "<가림:uuid-124>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-12T22:06:29.862Z",
+   "pid": 64369,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-12T22:09:37.308Z"
+  },
+  {
+   "id": "<가림:uuid-125>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-13T18:25:35.229Z",
+   "pid": 50026,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-13T18:34:30.194Z"
+  },
+  {
+   "id": "<가림:uuid-126>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-13T18:34:45.547Z",
+   "pid": 51824,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-13T18:37:24.762Z"
+  },
+  {
+   "id": "<가림:uuid-127>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T03:27:01.677Z",
+   "pid": 94408,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T03:27:23.242Z"
+  },
+  {
+   "id": "<가림:uuid-128>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T03:27:01.680Z",
+   "pid": 94406,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T03:31:19.551Z"
+  },
+  {
+   "id": "<가림:uuid-129>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T03:27:01.713Z",
+   "pid": 94405,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T03:42:02.396Z"
+  },
+  {
+   "id": "<가림:uuid-130>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T03:27:01.765Z",
+   "pid": 94407,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T03:27:30.113Z"
+  },
+  {
+   "id": "<가림:uuid-131>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T03:42:42.654Z",
+   "pid": 96626,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T03:43:30.079Z"
+  },
+  {
+   "id": "<가림:uuid-132>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T03:42:42.663Z",
+   "pid": 96625,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T03:45:29.979Z"
+  },
+  {
+   "id": "<가림:uuid-133>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T04:08:34.767Z",
+   "pid": 3584,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T04:13:03.739Z"
+  },
+  {
+   "id": "<가림:uuid-134>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T04:15:25.461Z",
+   "pid": 5067,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T04:16:42.361Z"
+  },
+  {
+   "id": "<가림:uuid-135>",
+   "command": "live:hy-canvas-probe",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T04:30:48.171Z",
+   "pid": 8315,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T04:32:05.093Z"
+  },
+  {
+   "id": "<가림:uuid-136>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T06:00:43.526Z",
+   "pid": 36662,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T06:13:10.414Z"
+  },
+  {
+   "id": "<가림:uuid-137>",
+   "command": "live:chat-judge",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T06:13:23.892Z",
+   "pid": 42632,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T06:16:42.781Z"
+  },
+  {
+   "id": "<가림:uuid-138>",
+   "command": "live:hy-learningx-probe",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T06:34:21.886Z",
+   "pid": 54991,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T06:35:25.282Z"
+  },
+  {
+   "id": "<가림:uuid-139>",
+   "command": "live:hy-learningx-probe",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-11-14T06:39:45.038Z",
+   "pid": 56512,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "settledAt": "2026-11-14T06:40:36.349Z"
   }
  ]
 }

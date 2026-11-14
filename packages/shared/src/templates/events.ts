@@ -8,26 +8,40 @@ export type FailReason = 'site_down' | 'unknown';
 export function taskFailedLines(reason: FailReason, repeated = false): string[] {
   if (reason === 'site_down') {
     return repeated
-      ? ['이번에도 학교 사이트가 안 열려요', '조금 뒤에 한 번 더 볼게요']
-      : ['학교 사이트가 지금 안 열려요', '조금 있다가 다시 볼게요'];
+      ? ['이번에도 학교 사이트가 안 열려요.', '조금 뒤에 한 번 더 볼게요.']
+      : ['학교 사이트가 지금 안 열려요.', '조금 있다가 다시 볼게요.'];
   }
   return repeated
-    ? ['이번에도 끝까지 못 했어요', '조금 뒤에 해 보는 게 좋겠어요']
-    : ['이번엔 끝까지 못 했어요', '한 번 더 해 볼까요?'];
+    ? ['이번에도 끝까지 못 했어요.', '조금 뒤에 해 보는 게 좋겠어요.']
+    : ['이번엔 끝까지 못 했어요.', '한 번 더 해 볼까요?'];
 }
 
 /** 동기화 알림(아침 묶음 마감, 관심 분야 새 공지). 화면의 알림을 가리키는 짧은 말 */
 export function syncNoticeLines(topic: 'deadlines' | 'notices', interest?: string): string[] {
-  if (topic === 'deadlines') return ['챙길 마감이 있어서 보내요', '위에서 한 번 봐 주세요'];
-  return [interest ? `${interest} 공지가 새로 올라왔어요` : '새 공지가 올라왔어요'];
+  if (topic === 'deadlines') return ['챙길 마감이 있어서 보내요.', '위에서 한 번 봐 주세요.'];
+  return [interest ? `${interest} 공지가 새로 올라왔어요.` : '새 공지가 올라왔어요.'];
 }
 
 /** 넘겨받기 안내가 아직 화면에 없을 때 올리는 템플릿 카드 */
 export function handoffText(reason: 'login_required' | 'human_step'): string {
   return reason === 'login_required'
-    ? '학교 로그인이 풀렸어요. 아래 보안 로그인으로 들어와 주세요'
-    : '화면에서 한 번만 확인해 주세요';
+    ? '학교 로그인이 풀렸어요. 아래 보안 로그인으로 들어와 주세요.'
+    : '화면에서 한 번만 확인해 주세요.';
 }
 
 /** 먼저 안부를 건넬 차례인데 모델이 침묵했을 때 */
 export const CHECKIN_FALLBACK = ['요즘 좀 어때요?'];
+
+/**
+ * 맡긴 일 결과 사건 턴(D-148): 답 못 받은 학생 메시지가 있는데 모델이 두 번 다 말하지 않았을 때 한 줄. 결과가 화면에 있다는 것만 말하고
+ * 학생에게 다시 묻게 하지 않는다. 끊김 줄(TURN_STUCK_*)과 다른 줄이다
+ */
+export const RESULT_SILENT_OPEN_LINE = '찾은 결과를 위에 정리해 뒀어요.';
+/** 같은 경우의 실패 결과(D-148). 실패 카드에 본 곳과 못 한 이유가 있다 */
+export const RESULT_FAILED_OPEN_LINE = '못 찾은 이유랑 본 곳을 위에 정리해 뒀어요.';
+/**
+ * 뒤에서 이어 받은 그 자리 LMS 읽기(D-154)가 끝났는데 답 못 받은 물음이 있고 모델이 말하지 않았을 때. 화면에 카드가 없어 결과를 가리키지 않는다
+ */
+export const LMS_READ_DONE_LINE = '읽어 온 내용으로 답을 정리하지 못했어요. 죄송해요.';
+/** 같은 경우의 실패·상한(D-154) */
+export const LMS_READ_FAILED_LINE = 'LMS에서 끝까지 읽어 오지 못했어요. 죄송해요.';

@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 60개
+// 남긴 것: 시험 이름 70개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: opens credential_fill only when the task token key exists
@@ -38,6 +38,10 @@
 //   it: reads the Kernel cap from LABRE_KERNEL_MAX_CONCURRENT (default 3)
 //   it: runner sessions wait for a free Kernel slot before the sessions request
 //   it: startWorker runs the first multi-student tick at start
+// describe: new-item alerts watch (D-158)
+//   it: builds the watch for the owner (and testers with LABRE_MULTI_SYNC=1), on by default
+//   it: LABRE_NEW_ITEM_ALERTS=off turns it off, and it needs Kernel and the chat model
+//   it: startWorker runs the first watch tick at start
 // describe: runner openBrowser and the live session hook (D-13)
 //   it: hands the CDP address only to the live hook, never in the runner result
 //   it: still opens and closes the session without the hook (production)
@@ -60,3 +64,9 @@
 //   it: 체험 학생의 출결 질문은 Kernel·학교 관문 없이 [체험] 자료로 답하고 user_items·lms_attendance에 쓴다
 //   it: 일반 학생은 그대로 학교 관문을 지나 Kernel 세션을 연다
 //   it: 조립된 러너는 체험 학생의 작업을 세션 없이 거부 카드로 끝낸다
+// describe: 테스트 범위 스위치 조립 (D-115)
+//   it: LABRE_TASKS_MODE=off면 대화 모델에 task_create가 없다
+//   it: 운영 조립의 대화 모델에는 lms_read가 있고 notices_search는 없다. 웹 작업이 꺼져도 lms_read는 남는다(D-154)
+//   it: 체험 학생은 모드가 on이어도 대화 모델에 task_create가 없고, 일반 학생은 있다
+//   it: off로 조립한 러너는 에이전트 작업을 Kernel 0회로 템플릿 카드로 끝낸다
+//   it: 러너에 학생별 작업당 상한을 넘긴다: 주인 [금액 가림], 테스터 [금액 가림], on이면 상한 없음 (D-145)

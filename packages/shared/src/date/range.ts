@@ -32,6 +32,35 @@ const DAY_ONLY = /(?<![\d월])(\d{1,2})\s*일(?!요일)/;
 const WEEKDAY = /(?:이번|다다음|다음|담)?\s*주?\s*[월화수목금토일]요일/;
 const RELATIVE_DAY = /오늘|내일|모레|글피/;
 const WEEK = /(다다음|다음|담)\s*주|이번\s*주/;
+const MONTH = /이번\s*달/;
+const SEMESTER = /이번\s*학기/;
+
+/**
+ * findPeriod가 알아듣는 기간 말(D-123). 모델이 넘긴 range를 못 알아들으면 결과에 이 목록을 사실로 준다. 요일·날짜는 예시 하나씩이다
+ */
+export const RANGE_WORDS = [
+  '오늘',
+  '내일',
+  '모레',
+  '내일까지',
+  '이번 주',
+  '다음 주',
+  '다다음 주',
+  '이번 달',
+  '이번 학기',
+  '금요일',
+  '다음 주 화요일',
+  '11월 23일',
+] as const;
+
+/** 그달 말일 YYYY-MM-DD */
+const monthEnd = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+
+/** 학기 끝: 1~2월은 2월 말, 3~6월은 6월 말, 7~8월은 8월 말, 9~12월은 12월 말(memory until end_of_semester와 같은 경계) */
+function semesterEnd(today: string): string {
+  const [y, m] = today.split('-').map(Number) as [number, number];
+  return monthEnd(y, m <= 2 ? 2 : m <= 6 ? 6 : m <= 8 ? 8 : 12);
+}
 
 /** 00:00~04:59(서울)에는 "오늘"·"내일"이 모호하다. 학생은 보통 다가오는 낮을 말한다(D-55) */
 const EARLY_HOURS = 5;
@@ -89,7 +118,12 @@ export function findPeriod(text: string, now: Date): Period | null {
   if (relative && rel) return dayOrUntil(text, relative, rel.label, rel.ymd, now);
 
   const week = WEEK.exec(text);
-  if (!week) return null;
+  if (!week) {
+    if (MONTH.test(text))
+      return { label: '이번 달', from: today, to: monthEnd(year, Number(today.slice(5, 7))) };
+    if (SEMESTER.test(text)) return { label: '이번 학기', from: today, to: semesterEnd(today) };
+    return null;
+  }
   const n = week[1] === '다다음' ? 2 : week[1] ? 1 : 0;
   const label = ['이번 주', '다음 주', '다다음 주'][n] as string;
   const monday = addDays(weekStart(now), n * 7);

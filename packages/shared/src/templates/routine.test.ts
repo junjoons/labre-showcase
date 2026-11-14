@@ -5,6 +5,7 @@ import {
   MISSED_ROUTINE_LINE,
   ROUTINE_LIMIT_TEXT,
   ROUTINE_SAVE_FAILED,
+  ROUTINE_SAVE_FAILED_AGAIN,
   SYSTEM_ROUTINES,
   describeRoutine,
   routineCancelledMessage,
@@ -130,9 +131,20 @@ describe('고정 문구(D-59)', () => {
     );
   });
   it('안내 문장은 해요체다', () => {
-    for (const text of [ROUTINE_LIMIT_TEXT, ROUTINE_SAVE_FAILED, MISSED_ROUTINE_LINE]) {
+    for (const text of [ROUTINE_LIMIT_TEXT, MISSED_ROUTINE_LINE]) {
       expect(text).toMatch(/요\.$/);
       expect(text).not.toMatch(/습니다/);
+    }
+  });
+  it('저장 실패 두 줄(D-132 H1): 쉬운 이유·사과, 학생에게 다시 말하라고 넘기지 않고, 다시 할지는 질문 한 번', () => {
+    expect(ROUTINE_SAVE_FAILED).not.toBe(ROUTINE_SAVE_FAILED_AGAIN);
+    for (const text of [ROUTINE_SAVE_FAILED, ROUTINE_SAVE_FAILED_AGAIN]) {
+      expect(text, text).toMatch(/죄송해요/);
+      expect(text, text).toMatch(/저장/);
+      expect(text, text).not.toMatch(/다시\s*말해\s*주세요|잠시\s*뒤에/);
+      expect(text, text).not.toMatch(/습니다/);
+      expect(text.match(/\?/g), text).toHaveLength(1);
+      expect(text, text).toMatch(/요\?$/);
     }
   });
 });

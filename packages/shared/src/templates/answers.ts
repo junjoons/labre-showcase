@@ -136,8 +136,17 @@ function groupLines(items: DeadlineRow[], now: Date, line?: string | null): stri
 }
 
 /**
+ * 받아 둔 자료로 그린 마감 카드 끝 줄(D-135). 언제 받은 목록인지만 말하고 원인은 말하지 않는다: 새 조회가 늦어 뒤에서 이어 받는 중인지,
+ * 바로 실패했는지는 뒤따르는 실제 이유 줄(느림 줄·LMS 문제 줄)이 말한다. 옛 꼬리("지금은 LMS를 못 열어서 N분 전 기준이에요.")는 늦음에도
+ * 붙어 원인을 틀리게 말했다(X01 H1)
+ */
+export function staleTail(minutes: number): string {
+  return `${Math.max(0, Math.floor(minutes))}분 전에 받아 둔 목록이에요.`;
+}
+
+/**
  * 기간 안의 마감 답(D-55, 학생이 준 형식). 첫 줄은 물은 기간의 답, 빈 줄 뒤 과목별 묶음. 최대 5건, 넘으면 "외 N건".
- * 비면 "없어요" 뒤 다음 마감을 같은 묶음으로 5건까지. 새 조회가 실패해 동기화 데이터로 답하면 "N분 전 기준"을 적는다.
+ * 비면 "없어요" 뒤 다음 마감을 같은 묶음으로 5건까지. 새 조회가 실패해 동기화 데이터로 답하면 받아 둔 때(staleTail)를 적는다.
  * 날짜·시각·제목·과목명·영상 길이는 모두 DB 필드에서 온다(규칙 6)
  */
 export function deadlinesText(input: {
@@ -174,9 +183,7 @@ export function deadlinesText(input: {
       if (overdue.length > MAX_DEADLINES) blocks.push(`외 ${overdue.length - MAX_DEADLINES}건`);
     }
   }
-  if (staleMinutes !== null && staleMinutes !== undefined) {
-    blocks.push(`지금은 LMS를 못 열어서 ${Math.max(0, Math.floor(staleMinutes))}분 전 기준이에요.`);
-  }
+  if (staleMinutes !== null && staleMinutes !== undefined) blocks.push(staleTail(staleMinutes));
   return blocks.join('\n\n');
 }
 
@@ -340,16 +347,15 @@ export function deadlineListText<T extends DeadlineRow>(input: {
   }
   if (view === 'by_course' && emptyCourses && emptyCourses.length > 0 && label)
     blocks.push(emptyCoursesNote(emptyCourses, label));
-  if (staleMinutes !== null && staleMinutes !== undefined)
-    blocks.push(`지금은 LMS를 못 열어서 ${Math.max(0, Math.floor(staleMinutes))}분 전 기준이에요.`);
+  if (staleMinutes !== null && staleMinutes !== undefined) blocks.push(staleTail(staleMinutes));
   return { text: blocks.join('\n\n'), shown, hidden };
 }
 
 /** 공지 검색 결과 */
 export function noticesText(hits: { title: string; url: string | null }[]): string {
-  if (hits.length === 0) return '맞는 공지를 찾지 못했어요';
+  if (hits.length === 0) return '맞는 공지를 찾지 못했어요.';
   return [
-    '찾은 공지예요',
+    '찾은 공지예요.',
     ...hits.slice(0, MAX_LINES).map((h) => `- ${h.title}${h.url ? ` ${h.url}` : ''}`),
   ].join('\n');
 }
@@ -433,4 +439,80 @@ export function slotShortText(text: string): string {
     if ([...head].length >= 2 && [...head].length <= SLOT_TEXT_MAX) return head;
   }
   return `${chars.slice(0, 20).join('').trim()}…`;
+}
+
+/**
+ * 학생 턴이 보인 말 없이 끝나려 할 때의 한 줄(D-149). 학생에게 다시 보내 달라고 하지 않고, 몇 초 뒤 대화 담당이 같은 요청으로 실제로 다시
+ * 시도한다(자동 재시도). 끝 부호 규칙(D-136)을 지킨다
+ */
+export const TURN_RETRY_NOTICE_LINE = '죄송해요, 보내다가 막혔어요. 바로 다시 정리해서 보낼게요.';
+/**
+ * 자동 재시도(D-149)도 끝내 답을 못 냈을 때의 마지막 한 줄. 무엇을 못 했는지만 말한다(다시 보내 달라는 말, 돌아오는 길이 없는 약속 없음)
+ */
+export const TURN_GAVE_UP_LINE = '다시 정리해 봤지만 확인된 내용만으로는 이 답을 못 만들었어요.';
+/** 직전 턴도 TURN_GAVE_UP_LINE으로 끝났을 때(D-149). 같은 줄을 연달아 두 번 보내지 않는다 */
+export const TURN_GAVE_UP_AGAIN_LINE = '이번에도 확인된 내용만으로는 답을 못 만들었어요.';
+/**
+ * D-137의 끊김 줄(학생에게 다시 보내 달라고 했다). D-149부터 새로 보내지 않고, 저장된 옛 행에서 직전 턴이 끊겼는지 알아볼 때만 쓴다
+ */
+export const TURN_STUCK_LINE =
+  '죄송해요, 답을 정리하다 막혔어요. 같은 질문을 한 번만 더 보내 주시면 바로 이어서 답해 드려요.';
+/** D-137의 연달아 끊김 줄. 옛 행 판단용(D-149) */
+export const TURN_STUCK_AGAIN_LINE =
+  '또 막혀서 죄송해요. 질문을 짧게 나눠 하나씩 보내 주시면 하나씩 바로 답해 드려요.';
+/** D-137 전의 끊김 줄. 저장된 옛 행에서 직전 턴이 끊겼는지 알아볼 때만 쓴다(학생에게 새로 보내지 않는다) */
+export const LEGACY_TURN_FALLBACK_LINE = '죄송해요, 방금 제 답이 끊겼어요.';
+/** 끊김 줄 전부(D-149 새 줄 셋 + 옛 줄 셋). 직전 턴 판단과 채점(S11)이 쓴다 */
+export const TURN_STUCK_LINES: readonly string[] = [
+  TURN_RETRY_NOTICE_LINE,
+  TURN_GAVE_UP_LINE,
+  TURN_GAVE_UP_AGAIN_LINE,
+  TURN_STUCK_LINE,
+  TURN_STUCK_AGAIN_LINE,
+  LEGACY_TURN_FALLBACK_LINE,
+];
+
+/**
+ * 보인 줄들이 끊김으로 끝났는지(D-149). 마지막 끊김 줄이 다시 시도 알림(TURN_RETRY_NOTICE_LINE)이고 그 뒤에 끊김 줄이 아닌 줄(같은 요청의
+ * 실제 답)이 이어 나갔으면 끊긴 것이 아니다. 끊김 줄이 없으면 false. 우리가 낸 고정 줄과 글자가 같은지만 본다
+ */
+export function endsStuck(bodies: readonly string[]): boolean {
+  const stuck = new Set(TURN_STUCK_LINES);
+  const texts = bodies.map((b) => b.trim());
+  let last = -1;
+  texts.forEach((b, i) => {
+    if (stuck.has(b)) last = i;
+  });
+  if (last < 0) return false;
+  if (texts[last] !== TURN_RETRY_NOTICE_LINE) return true;
+  return !texts.slice(last + 1).some((b) => b !== '' && !stuck.has(b));
+}
+
+/**
+ * 핵심 숫자 사실 줄의 출처 종류 이름(D-155). LMS 읽기 종류(lms_read kind)와 대화 창의 카드 종류. 모르는 종류는 LMS 자료
+ */
+export const NUMBER_SOURCE_LABELS: Readonly<Record<string, string>> = {
+  grade: '성적 항목',
+  submission_comment: '제출물 코멘트',
+  notice: '공지',
+  assignment: '과제 설명',
+  syllabus: '강의계획서',
+  page: '강의 페이지',
+  file_list: '파일 목록',
+  discussion: '게시판',
+  message: 'LMS 메시지',
+  quiz: '퀴즈',
+  task_result: '맡긴 일 결과',
+  deadlines: '마감 목록',
+  attendance: '출결',
+  notices: '공지',
+  lms: 'LMS 자료',
+};
+
+/**
+ * 핵심 숫자 사실 줄(D-155). 날짜 관문 등으로 문장이 빠졌는데 그 문장에 출처 있는 점수가 있었을 때, 남은 말 끝에 붙이는 한 줄이다.
+ * 출처 종류 이름 + 자료에 적힌 숫자 그대로. 끝 부호 규칙(D-136)을 지킨다
+ */
+export function numberFactLine(label: string, numbers: readonly string[]): string {
+  return `${label}: ${numbers.join(', ')}.`;
 }

@@ -4,6 +4,7 @@ import {
   NEXT_PREVIEW,
   deadlineFirstLine,
   deadlineListText,
+  staleTail,
   deadlinesText,
   escapeMarkdown,
   oneLine,
@@ -195,14 +196,15 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
     );
   });
 
-  it('새 조회가 실패해 동기화 데이터로 답하면 "N분 전 기준"을 적는다', () => {
+  it('새 조회가 실패해 동기화 데이터로 답하면 받아 둔 때만 적고 원인은 적지 않는다(D-135)', () => {
     const text = deadlinesText({
       label: '오늘',
       items: [row('과제', '2026-11-02T14:59:00Z', 'A')],
       now: NOW,
       staleMinutes: 32,
     });
-    expect(text.split('\n').at(-1)).toBe('지금은 LMS를 못 열어서 32분 전 기준이에요.');
+    expect(text.split('\n').at(-1)).toBe('32분 전에 받아 둔 목록이에요.');
+    expect(text).not.toMatch(/못 열어서|안 열려서|늦어서/);
   });
 
   it('모델이 쓰는 말이 아니라 템플릿이다: 마크다운 기호가 없다', () => {
@@ -222,11 +224,11 @@ describe('공지 답 템플릿', () => {
         { title: '장학 안내', url: 'https://example.com/n' },
         { title: '특강', url: null },
       ]),
-    ).toBe('찾은 공지예요\n- 장학 안내 https://example.com/n\n- 특강');
+    ).toBe('찾은 공지예요.\n- 장학 안내 https://example.com/n\n- 특강');
   });
 
   it('없으면 해요체로 쓴다', () => {
-    expect(noticesText([])).toBe('맞는 공지를 찾지 못했어요');
+    expect(noticesText([])).toBe('맞는 공지를 찾지 못했어요.');
   });
 });
 
@@ -674,13 +676,55 @@ describe('마감 목록 글 (D-101)', () => {
     expect(oneLine('가\n나\u200b다\u202e라\t마')).toBe('가 나 다 라 마');
   });
 
-  it('동기화 데이터로 답할 때 "N분 전 기준" 줄이 맨 끝에 붙는다', () => {
+  it('동기화 데이터로 답할 때 받아 둔 때 줄이 맨 끝에 붙고 원인은 없다(D-135: 늦음을 못 열어서라 하지 않음)', () => {
     const { text } = deadlineListText({
       view: 'by_course',
       items: [row('과제', '2026-11-13T23:59:00')],
       now,
       staleMinutes: 32,
     });
-    expect(lines(text).at(-1)).toBe('지금은 LMS를 못 열어서 32분 전 기준이에요.');
+    expect(lines(text).at(-1)).toBe('32분 전에 받아 둔 목록이에요.');
+    expect(lines(text).at(-1)).toBe(staleTail(32));
+    expect(text).not.toMatch(/못 열어서|안 열려서|늦어서/);
+  });
+});
+
+describe('끊김 줄(D-137, D-149)', () => {
+  it('옛 줄(D-137)은 옛 행 판단용으로 목록에 남는다', async () => {
+    const { TURN_STUCK_LINE, TURN_STUCK_AGAIN_LINE, LEGACY_TURN_FALLBACK_LINE, TURN_STUCK_LINES } =
+      await import('./answers');
+    for (const line of [TURN_STUCK_LINE, TURN_STUCK_AGAIN_LINE, LEGACY_TURN_FALLBACK_LINE])
+      expect(TURN_STUCK_LINES).toContain(line);
+  });
+
+  it('새 줄(D-149)은 학생에게 다시 보내 달라고 하지 않고 끝 부호로 끝나며 서로 다르다', async () => {
+    const { TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE, TURN_GAVE_UP_AGAIN_LINE, TURN_STUCK_LINES } =
+      await import('./answers');
+    expect(TURN_RETRY_NOTICE_LINE).toBe(
+      '죄송해요, 보내다가 막혔어요. 바로 다시 정리해서 보낼게요.',
+    );
+    const fresh = [TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE, TURN_GAVE_UP_AGAIN_LINE];
+    expect(new Set(fresh).size).toBe(3);
+    for (const line of fresh) {
+      expect(line).not.toMatch(/보내 주|말씀해 주|다시 물어|한 번만 더/);
+      for (const sentence of line.split(/(?<=[.?!])\s+/)) expect(sentence).toMatch(/[.?!]$/);
+      expect(line).not.toMatch(/[0-9]/);
+      expect(TURN_STUCK_LINES).toContain(line);
+    }
+    // 마지막 줄은 무엇을 못 했는지만 말한다(돌아오는 길이 없는 약속 없음)
+    for (const line of [TURN_GAVE_UP_LINE, TURN_GAVE_UP_AGAIN_LINE])
+      expect(line).not.toMatch(/[할볼릴줄]게요|드릴게|겠어요/);
+  });
+
+  it('endsStuck: 알림 뒤 실제 답이 이어 나갔으면 끊긴 것이 아니다', async () => {
+    const { endsStuck, TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE, TURN_STUCK_LINE } =
+      await import('./answers');
+    expect(endsStuck([])).toBe(false);
+    expect(endsStuck(['네.'])).toBe(false);
+    expect(endsStuck([TURN_RETRY_NOTICE_LINE])).toBe(true);
+    expect(endsStuck([TURN_RETRY_NOTICE_LINE, '평균은 61.3점이에요.'])).toBe(false);
+    expect(endsStuck([TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE])).toBe(true);
+    expect(endsStuck(['앞 말.', TURN_STUCK_LINE])).toBe(true);
+    expect(endsStuck([TURN_STUCK_LINE, '이어진 말.'])).toBe(true);
   });
 });

@@ -187,7 +187,7 @@ const STATUS_KO: Partial<Record<RoutineStatus, string>> = {
 export function routineListText(
   rows: { ref: string; view: RoutineView; next: Date | null }[],
 ): string {
-  const lines = [rows.length > 0 ? `만든 알림 ${rows.length}개예요` : '만든 알림은 없어요'];
+  const lines = [rows.length > 0 ? `만든 알림 ${rows.length}개예요.` : '만든 알림은 없어요.'];
   for (const r of rows) {
     const status = r.view.status ? STATUS_KO[r.view.status] : undefined;
     const next = r.next && r.view.status === 'active' ? ` (다음 ${shortWhen(r.next)})` : '';
@@ -204,7 +204,14 @@ export function routineChoiceText(views: RoutineView[]): string {
 
 export const ROUTINE_LIMIT_TEXT =
   '알림은 10개까지 만들 수 있어요. 안 쓰는 알림을 지우면 새로 만들 수 있어요.';
-export const ROUTINE_SAVE_FAILED = '알림을 저장하지 못했어요. 잠시 뒤에 다시 말해 주세요.';
+/**
+ * 알림 저장 실패(D-132 H1). 쉬운 이유 + 사과, 학생에게 다시 말하라고 넘기지 않고 다시 할지는 질문 한 번. 같은 대화에서 연달아
+ * 실패하면 routines/tools가 둘째 줄과 번갈아 쓴다(같은 줄 되풀이 금지)
+ */
+export const ROUTINE_SAVE_FAILED =
+  '죄송해요, 제 쪽 저장에 잠깐 문제가 생겨서 알림을 못 만들었어요. 지금 다시 해 볼까요?';
+export const ROUTINE_SAVE_FAILED_AGAIN =
+  '이번에도 제 쪽 저장이 안 돼서 알림이 안 만들어졌어요. 불편하게 해서 죄송해요. 한 번 더 해 볼까요?';
 export const ROUTINE_SECRET_REPLY = '비밀번호 같은 값은 알림에 넣지 않아요.';
 export const ROUTINE_NOT_FOUND = '그 알림을 찾지 못했어요.';
 export const ROUTINE_TIME_PASSED = '그 시각은 이미 지났어요. 다른 때를 말해 주세요.';

@@ -34,4 +34,4 @@
 //   it: 형식 부탁은 prefs_update로 저장되고 다음 마감 답에 적용된다
 //   it: 허용되지 않은 형식(고정 문구)은 invalid_input이고 저장하지 않는다
 //   it: 반말 부탁은 reply_tone을 저장하고 다음 턴 맥락이 반말이며 반말 말풍선을 고치지 않는다
-//   it: 형식 요청에 remember를 부르면 better_as_setting으로 돌린다
+//   it: 설정 slot으로 remember를 부르면 better_as_setting으로 돌린다(D-131: slot으로만 가름)

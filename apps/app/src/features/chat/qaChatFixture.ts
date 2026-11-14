@@ -410,10 +410,11 @@ export function readQaChatFixture(get: (key: string) => unknown): ChatSnapshot |
   return typeof name === 'string' ? (SNAPSHOTS[name] ?? null) : null;
 }
 
-// launch arg `-qaComposer focus|multi`: 입력칸을 포커스한 채로 연다(multi는 여러 줄 글을 미리 채움).
+// launch arg `-qaComposer focus|one|multi`: 입력칸을 포커스한 채로 연다(one은 한 줄, multi는 세 줄 글을 미리 채움).
 export function readQaComposer(get: (key: string) => unknown): { text: string } | null {
   const v = get('qaComposer');
   if (v === 'focus') return { text: '' };
+  if (v === 'one') return { text: '내일 퀴즈는 몇 시예요?' };
   if (v === 'multi')
     return {
       text: '내일 회로이론 퀴즈가 언제였죠?\n수강정정은 3/6까지 맞나요?\n그리고 MT 신청도 알려 주세요.',

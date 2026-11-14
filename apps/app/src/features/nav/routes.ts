@@ -58,7 +58,8 @@ export const ROUTES: readonly RouteEntry[] = [
   { path: '/sign-in', file: 'sign-in', kind: 'outside' },
 ];
 
-/** 탭 바 4칸의 순서와 겉모습. 아이콘은 SF Symbols, 선택하면 .fill(이번 주 달력은 .fill이 없는 모양이라 그대로). */
+/** 탭 바 4칸의 순서와 겉모습. 아이콘은 SF Symbols, 선택하면 .fill(이번 주 달력은 .fill이 없는 모양이라 그대로).
+ * 탭 바에는 글자 없이 아이콘만 보이고 label은 화면 낭독 이름이다(D-159). 아이콘 그림은 tabIcons.ts. */
 export const TABS = [
   {
     name: 'index',
@@ -89,8 +90,8 @@ export const TAB_TINT = { light: '#0B6A51', dark: '#3CCB9C' } as const;
 /** 스크롤하면 줄어든다. 동작 줄이기가 켜져 있으면 줄어드는 움직임을 끈다. */
 export const tabMinimizeBehavior = (reduceMotion: boolean): 'onScrollDown' | 'never' =>
   reduceMotion ? 'never' : 'onScrollDown';
-/** 탭 라벨: 12/600. */
-export const TAB_LABEL_STYLE = { fontSize: 12, fontWeight: '600' } as const;
+/** 탭 아이콘 크기(pt, SF Symbol pointSize). 시스템 기본(약 24pt)보다 약 15% 작게(D-159, 주인 11/14). */
+export const TAB_ICON_PT = 20;
 
 const segmentsOf = (href: string) =>
   href

@@ -84,7 +84,7 @@ export function requiredPush(i: {
 export function reloginLockedPush(): PushText {
   return {
     title: '[자동 동기화 멈춤] 학교 로그인',
-    body: '금고 비밀번호를 고칠 때까지 자동으로 다시 로그인하지 않아요',
+    body: '금고 비밀번호를 고칠 때까지 자동으로 다시 로그인하지 않아요.',
     action: '금고 열기 ›',
   };
 }

@@ -14,7 +14,6 @@ import { ChangeCard } from '../chat/cards/ChangeCard';
 import { CheckCard } from '../chat/cards/CheckCard';
 import { INITIAL, type ChatItem } from '../chat/ChatScreen';
 import { Composer } from '../chat/Composer';
-import { useKeyboardFrame } from '../chat/useKeyboardFrame';
 import { initialRecording, formatTimer, tick, togglePause } from '../recording/recordingModel';
 import {
   clockLabel,
@@ -299,7 +298,6 @@ function Main({ week }: { week: WeekView | null }) {
 }
 
 function ChatPanel() {
-  const keyboard = useKeyboardFrame();
   const { colors } = useTheme();
   const router = useRouter();
   const data = useData();
@@ -345,7 +343,7 @@ function ChatPanel() {
         contentContainerStyle={{ padding: 16 }}
         style={{ flex: 1 }}
       />
-      <Composer onSend={push} keyboard={keyboard} />
+      <Composer onSend={push} />
     </View>
   );
 }

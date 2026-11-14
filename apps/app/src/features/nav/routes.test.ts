@@ -11,7 +11,7 @@ import {
   selectedTab,
   SETTINGS_HREF,
   TAB_BAR_CLEARANCE,
-  TAB_LABEL_STYLE,
+  TAB_ICON_PT,
   TAB_TINT,
   TABS,
   tabMinimizeBehavior,
@@ -53,9 +53,39 @@ describe('탭 바', () => {
 });
 
 describe('탭 바 모양', () => {
-  it('선택 색 라이트 #0B6A51, 다크 #3CCB9C, 라벨 12/600', () => {
+  it('선택 색 라이트 #0B6A51, 다크 #3CCB9C', () => {
     expect(TAB_TINT).toEqual({ light: '#0B6A51', dark: '#3CCB9C' });
-    expect(TAB_LABEL_STYLE).toEqual({ fontSize: 12, fontWeight: '600' });
+  });
+  it('아이콘만(D-159): 칸마다 글자는 숨기고 화면 낭독 이름은 칸 이름 그대로', () => {
+    const tabs = readFileSync(join(APP_DIR, '(tabs)', '_layout.tsx'), 'utf8');
+    expect(tabs.match(/<NativeTabs\.Trigger\.Label hidden \/>/g)?.length).toBe(1);
+    expect(tabs).not.toMatch(/<NativeTabs\.Trigger\.Label>/);
+    expect(tabs.match(/accessibilityLabel=\{t\.label\}/g)?.length).toBe(1);
+    expect(tabs).toMatch(/TABS\.map\(/);
+  });
+  it('아이콘은 같은 SF Symbol을 시스템(약 24pt)보다 작은 TAB_ICON_PT로 그린 템플릿 PNG(@2x·@3x)', () => {
+    expect(TAB_ICON_PT).toBeGreaterThanOrEqual(19);
+    expect(TAB_ICON_PT).toBeLessThanOrEqual(21.6);
+    const dir = fileURLToPath(new URL('../../../assets/tabs/', import.meta.url));
+    const size = (f: string) => {
+      const b = readFileSync(join(dir, f));
+      return [b.readUInt32BE(16), b.readUInt32BE(20)];
+    };
+    const icons = fileURLToPath(new URL('./tabIcons.ts', import.meta.url));
+    const iconSrc = readFileSync(icons, 'utf8');
+    for (const t of TABS)
+      for (const sym of new Set([t.sf.default, t.sf.selected])) {
+        const base = sym.replace(/\./g, '-');
+        const [w2, h2] = size(`${base}@2x.png`);
+        const [w3, h3] = size(`${base}@3x.png`);
+        expect([w3! / 3, h3! / 3]).toEqual([w2! / 2, h2! / 2]);
+        // 캔버스 높이(pt)가 시스템 크기로 그린 그림(24pt medium: 26~31pt)보다 작다
+        expect(h3! / 3).toBeLessThanOrEqual(28);
+        expect(iconSrc).toContain(`assets/tabs/${base}.png`);
+      }
+    const tabs = readFileSync(join(APP_DIR, '(tabs)', '_layout.tsx'), 'utf8');
+    expect(tabs).toMatch(/renderingMode="template"/);
+    expect(tabs).not.toMatch(/ sf=\{/);
   });
   it('스크롤하면 줄어들고, 동작 줄이기에서는 줄어들지 않는다', () => {
     expect(tabMinimizeBehavior(false)).toBe('onScrollDown');
@@ -65,7 +95,6 @@ describe('탭 바 모양', () => {
     const tabs = readFileSync(join(APP_DIR, '(tabs)', '_layout.tsx'), 'utf8');
     expect(tabs).toMatch(/minimizeBehavior=\{tabMinimizeBehavior\(reduceMotion\)\}/);
     expect(tabs).toMatch(/tintColor=\{TAB_TINT\[scheme\]\}/);
-    expect(tabs).toMatch(/labelStyle=\{TAB_LABEL_STYLE\}/);
   });
 });
 

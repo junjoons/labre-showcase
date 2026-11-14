@@ -1,11 +1,13 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 32개
+// 남긴 것: 시험 이름 37개
 // describe: interaction adapter
 //   it: builds params with cached system (1h, D-104), tool schemas and alternating messages
 //   it: Sonnet 5.5 기본 설정: adaptive 사고, medium effort(API 기본 high라 명시), 사고가 들어갈 max_tokens(D-48)
 //   it: reply 도구는 말풍선 배열만 받고(길이·개수는 코드가 본다), item_update는 id가 아니라 번호를 받는다
 //   it: strict 도구 집합은 턴 종류와 상관없이 기억·루틴 둘로 고정, strict 도구는 모든 칸 required·추가 칸 없음·strict가 받지 않는 제약 없음(D-103, 대화 도구 전부 strict는 live 400 grammar too large)
 //   it: 요청 하나의 strict 도구 스키마 전체에 유니언 타입 칸이 16개 이하다(live 400 too many parameters with union types, D-103)
+//   it: schedule_routine은 event_item_ref를 빈 글 가능한 글(유니언 아님)로 받고, update·cancel ref는 자리 번호와 옛 순번을 받는다(D-126)
+//   it: 데이터 도구 셋은 show_list(불리언)를 늘 받는다(required, D-123). strict 집합은 넓히지 않는다(live 400 grammar too large)
 //   it: 입력이 있는 대화 도구는 모두 스키마를 싣는다(live G2, D-50)
 //   it: 이번 학생 메시지의 상황 메모는 학생 글과 다른 블록이고 캐시 표시는 학생 글 블록에 단다(D-103)
 //   it: 같은 턴 도구 루프의 assistant 블록(thinking 포함)은 바꾸지 않고 돌려준다
@@ -32,3 +34,6 @@
 //   it: 기본은 adaptive·medium, 알려진 값은 그대로, 모르는 값은 기본 + 사유 코드(값은 싣지 않음)
 //   it: 요청에 스위치 값이 실린다
 //   it: env에서 읽어 어댑터가 쓰고, 모르는 값은 사유 코드만 남긴다
+// describe: lms_read 입력 모양(D-154)
+//   it: kinds는 열린 일곱 종류(메뉴 LMS_READ_ACTIVE)와 같고 query는 낱말 배열, strict 아님
+//   test: labcde

@@ -6,3 +6,4 @@ export * from './events';
 export * from './memory';
 export * from './routine';
 export * from './usage';
+export * from './alerts';

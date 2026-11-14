@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { type FlatList, Pressable, Settings, View } from 'react-native';
+import { type FlatList, Pressable, Settings, StyleSheet, View } from 'react-native';
 import { Text, useReduceMotion, useTheme } from '../../theme';
 import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
 import { SecretBlockedError, SupabaseProvider, useData, useDemo } from '../../data';
@@ -58,6 +58,9 @@ import { GlassChip } from '../../components/glass';
 import { Logo } from '../../components/Logo';
 import { Screen } from '../../components/Screen';
 import { TopEdge } from '../../components/TopEdge';
+import { BottomEdge } from '../../components/BottomEdge';
+import { ScrollEdgeOff } from '../../../modules/labre-scroll-edge';
+import { CAPSULE_H } from './composerLogic';
 import { titleChipModel } from './titleChip';
 import { REST_LINE } from './restNotice';
 import { useRest } from './useRest';
@@ -75,7 +78,13 @@ const keyOf = (i: { id: string }) => i.id;
 const Separator = () => <View style={{ height: 8 }} />;
 /** 제목 칩 영역의 처음 높이 추정값(첫 측정 전). 실제 높이는 onLayout으로 잰다 */
 const HEADER_GUESS = 72;
-const FILL = { flex: 1 } as const;
+/** 입력창 묶음(투명, 목록 위에 뜸)의 처음 높이 추정값: 위 12 + 캡슐 + 아래 12 + 안전 영역(탭 바 포함). 실제 높이는 onLayout으로 잰다 */
+const bottomGuess = (safeBottom: number) => 12 + CAPSULE_H + 12 + safeBottom;
+/** 제목 칩 양옆 칸. 두 칸의 좌우 여백 합이 같아서(16+8) 칩이 화면 가로 가운데에 온다(D-159). */
+const SIDE_LEFT = { flex: 1, paddingLeft: 16, paddingRight: 8 } as const;
+const SIDE_RIGHT = { flex: 1, paddingLeft: 8, paddingRight: 16, alignItems: 'flex-end' } as const;
+/** 목록을 감싸는 뷰: 가장자리 효과를 끄는 네이티브 뷰, 없으면(옛 앱) 그냥 View */
+const EdgeWrap = ScrollEdgeOff ?? View;
 type RowItem = ChatItem | LiveItem;
 
 export type CardKind =
@@ -221,7 +230,15 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const [headerH, setHeaderH] = useState(HEADER_GUESS);
   const demo = useDemo();
   const chip = titleChipModel(subtitle, demo);
-  const listContent = useMemo(() => ({ padding: 16, paddingBottom: 16 + headerH }), [headerH]);
+  // 목록은 화면 끝까지 깔리고 입력창·탭 바가 그 위에 뜬다(D-159). 뒤집힌 목록이라 paddingTop이 화면 아래쪽 여백:
+  // 입력창 묶음 높이만큼 비워 마지막 말풍선이 캡슐 위 16pt에 선다.
+  // 가장자리 효과를 끄는 네이티브 뷰가 없는 옛 앱이면 목록을 탭 바 위에서 끊는다(겹치면 목록 전체가 흐려짐).
+  const listCut = ScrollEdgeOff ? 0 : insets.bottom;
+  const [bottomH, setBottomH] = useState(() => bottomGuess(insets.bottom));
+  const listContent = useMemo(
+    () => ({ padding: 16, paddingBottom: 16 + headerH, paddingTop: bottomH + 4 - listCut }),
+    [headerH, bottomH, listCut],
+  );
   const [error, setError] = useState<string | null>(null);
 
   // D-11: AI 데이터 공유 동의 전에는 보내지 않고 동의 화면을 연다. 동의하면 미뤄 둔 말을 이어서 보낸다.
@@ -327,6 +344,17 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const { task } = useLocalSearchParams<{ task?: string }>();
   const listRef = useRef<FlatList<RowItem>>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
+  // QA 빌드 전용: -qaScrollUp <pt> 면 연 뒤 목록을 그만큼 위로 올려 둔다(스크롤된 상태 정지 캡처용). 일반 번들에서는 상수 분기로 빠진다.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_QA !== '1') return;
+    const up = Number(Settings.get('qaScrollUp') ?? 0);
+    if (!up) return;
+    const t = setTimeout(
+      () => listRef.current?.scrollToOffset({ offset: up, animated: false }),
+      1500,
+    );
+    return () => clearTimeout(t);
+  }, []);
   const target = live && typeof task === 'string' ? focusTarget(liveItems, task) : null;
   useEffect(() => {
     if (!target) return;
@@ -483,66 +511,83 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
         <View style={{ flex: 1 }}>
           <View style={{ flex: 1, overflow: 'hidden' }}>
             <Animated.View style={[{ flex: 1 }, shellStyle]}>
-              <Animated.FlatList
-                ref={listRef}
-                onScrollToIndexFailed={(e) =>
-                  listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index })
-                }
-                accessibilityLabel="Labre와의 대화"
-                onScroll={(e) => {
-                  offset.current = e.nativeEvent.contentOffset.y;
-                  nearBottom.current = offset.current < 120;
-                }}
-                scrollEventThrottle={100}
-                inverted
-                data={listData}
-                extraData={highlight}
-                keyExtractor={keyOf}
-                renderItem={renderItem}
-                itemLayoutAnimation={reduce ? undefined : LIST_LAYOUT}
-                skipEnteringExitingAnimations
-                ItemSeparatorComponent={Separator}
-                contentContainerStyle={listContent}
-                style={FILL}
-              />
-              {error ? <SystemChip label={error} /> : null}
-              {docked ? (
-                // 입력창 바로 위. 트리에서 입력창보다 앞이라 VoiceOver가 먼저 읽는다.
-                <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
-                  <View
-                    style={{
-                      borderRadius: 30,
-                      borderWidth: 2,
-                      borderColor: highlight === docked.id ? colors.accent : 'transparent',
-                    }}
-                  >
-                    <ApprovalCard
-                      key={docked.id}
-                      what={docked.what}
-                      where={docked.where}
-                      aiUse={docked.aiUse}
-                      onApprove={(scope) => respond(docked.approvalId, 'approved', scope)}
-                      onDeny={() => respond(docked.approvalId, 'denied')}
-                    />
+              {/* 목록은 탭 바 뒤로 이어진다. 뒤집힌 목록에 iOS 26 가장자리 효과가 걸리면 목록 전체가 흐려져서 끈다(ScrollEdgeOff, D-159). */}
+              <EdgeWrap style={[StyleSheet.absoluteFill, { bottom: listCut }]}>
+                <Animated.FlatList
+                  ref={listRef}
+                  onScrollToIndexFailed={(e) =>
+                    listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index })
+                  }
+                  accessibilityLabel="Labre와의 대화"
+                  onScroll={(e) => {
+                    offset.current = e.nativeEvent.contentOffset.y;
+                    nearBottom.current = offset.current < 120;
+                  }}
+                  scrollEventThrottle={100}
+                  inverted
+                  data={listData}
+                  extraData={highlight}
+                  keyExtractor={keyOf}
+                  renderItem={renderItem}
+                  itemLayoutAnimation={reduce ? undefined : LIST_LAYOUT}
+                  skipEnteringExitingAnimations
+                  ItemSeparatorComponent={Separator}
+                  // 뒤집힌 목록의 머리 = 화면 아래쪽 끝. 오류·쉬는 중 줄은 마지막 말 아래에서 함께 스크롤된다(입력창 뒤 대화 위에 글자가 겹치지 않게).
+                  ListHeaderComponent={
+                    error || resting ? (
+                      <View style={{ paddingTop: 8, gap: 6 }}>
+                        {error ? <SystemChip label={error} /> : null}
+                        {resting ? (
+                          <Text
+                            variant="footnote"
+                            style={{ color: colors.fg2, paddingHorizontal: 4 }}
+                            accessibilityRole="text"
+                          >
+                            {REST_LINE}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : undefined
+                  }
+                  contentContainerStyle={listContent}
+                  style={StyleSheet.absoluteFill}
+                />
+              </EdgeWrap>
+              {/* 아래쪽(D-159, 피클 레퍼런스): 띠 없이 대화가 입력창·탭 바 유리 뒤로 화면 끝까지 이어지고 맨 아래만 옅게 흐려진다. */}
+              <BottomEdge overlayHeight={bottomH} />
+              <View
+                pointerEvents="box-none"
+                onLayout={(e) => setBottomH(Math.ceil(e.nativeEvent.layout.height))}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+              >
+                {docked ? (
+                  // 입력창 바로 위. 트리에서 입력창보다 앞이라 VoiceOver가 먼저 읽는다.
+                  <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
+                    <View
+                      style={{
+                        borderRadius: 30,
+                        borderWidth: 2,
+                        borderColor: highlight === docked.id ? colors.accent : 'transparent',
+                      }}
+                    >
+                      <ApprovalCard
+                        key={docked.id}
+                        what={docked.what}
+                        where={docked.where}
+                        aiUse={docked.aiUse}
+                        onApprove={(scope) => respond(docked.approvalId, 'approved', scope)}
+                        onDeny={() => respond(docked.approvalId, 'denied')}
+                      />
+                    </View>
                   </View>
-                </View>
-              ) : null}
-              {resting ? (
-                <Text
-                  variant="footnote"
-                  style={{ color: colors.fg2, paddingHorizontal: 20, paddingTop: 6 }}
-                  accessibilityRole="text"
-                >
-                  {REST_LINE}
-                </Text>
-              ) : null}
-              <Composer
-                onSend={push}
-                // 첨부는 실제 대화(Supabase)에서만 동작한다. 목 모드에서는 +를 숨기지 않고 비활성으로 둔다(Composer).
-                onAttach={live || qa ? () => void attach() : undefined}
-                attachment={pending?.name}
-                keyboard={keyboard}
-              />
+                ) : null}
+                <Composer
+                  onSend={push}
+                  // 첨부는 실제 대화(Supabase)에서만 동작한다. 목 모드에서는 +를 숨기지 않고 비활성으로 둔다(Composer).
+                  onAttach={live || qa ? () => void attach() : undefined}
+                  attachment={pending?.name}
+                />
+              </View>
             </Animated.View>
           </View>
           {/* 위쪽: 목록은 칩 뒤로 지나가고 가장자리는 바탕색 페이드(투명도 줄이기면 불투명 띠). 칩은 가운데 유리, 누르면 설정 탭. */}
@@ -560,7 +605,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={FILL} />
+              <View style={SIDE_LEFT} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={chip.label}
@@ -580,7 +625,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                   </View>
                 </GlassChip>
               </Pressable>
-              <View style={{ flex: 1, alignItems: 'flex-end', paddingRight: 16, paddingLeft: 8 }}>
+              <View style={SIDE_RIGHT}>
                 {runningTask ? (
                   <Pressable
                     accessibilityRole="button"

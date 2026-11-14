@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPeriod, resolvePeriod } from './range';
+import { RANGE_WORDS, findPeriod, resolvePeriod } from './range';
 
 // 2026-11-08 일요일 12:00 서울. 주는 월요일에 시작한다
 const SUN = new Date('2026-11-08T03:00:00Z');
@@ -97,5 +97,38 @@ describe('기간 뜻(D-55)', () => {
     expect(findPeriod('[실사용 대화 가림]', SUN)).toBeNull();
     expect(findPeriod('다음 주', SUN)).toMatchObject({ label: '다음 주' });
     expect(findPeriod('이번 주', SUN)).toMatchObject({ label: '이번 주' });
+  });
+});
+
+describe('이번 달·이번 학기(D-123)', () => {
+  it('"이번 달"은 오늘부터 그달 말일까지다', () => {
+    expect(findPeriod('이번 달', SUN)).toEqual({
+      label: '이번 달',
+      from: '2026-11-08',
+      to: '2026-11-30',
+    });
+    expect(findPeriod('이번달 마감', new Date('2027-02-10T03:00:00Z'))).toMatchObject({
+      to: '2027-02-28',
+    });
+  });
+
+  it('"이번 학기"는 오늘부터 학기 끝(2·6·8·12월 말일, 기억 until end_of_semester와 같은 경계)까지다', () => {
+    expect(findPeriod('이번 학기', SUN)).toEqual({
+      label: '이번 학기',
+      from: '2026-11-08',
+      to: '2026-12-31',
+    });
+    expect(findPeriod('이번학기 남은 과제', new Date('2026-04-01T03:00:00Z'))).toMatchObject({
+      to: '2026-06-30',
+    });
+  });
+
+  it('날짜·요일·오늘 같은 더 좁은 말이 같이 있으면 그 말이 먼저다', () => {
+    expect(findPeriod('이번 달 23일', SUN)).toMatchObject({ label: '11월 23일' });
+    expect(findPeriod('이번 학기 중 내일', SUN)).toMatchObject({ label: '내일' });
+  });
+
+  it('알아듣는 기간 말 목록(RANGE_WORDS)은 하나하나 findPeriod가 읽는다', () => {
+    for (const word of RANGE_WORDS) expect(findPeriod(word, SUN), word).not.toBeNull();
   });
 });

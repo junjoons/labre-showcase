@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 34개
+// 남긴 것: 시험 이름 35개
 // describe: remember(D-57)
 //   it: 근거 문구가 이번 턴 학생 글에 있으면 저장하고 JSON 결과만 준다. 대화방에 "기억했어요" 카드를 올리지 않는다(D-77)
 //   it: 근거 확인은 낱말이 아니라 인용이다: "기억해·앞으로·다음부터"가 없는 불만도 인용이 있으면 저장한다
@@ -22,7 +22,8 @@
 //   it: 도구 결과·LMS 글에서 온 문구(학생 글에 없음)와 사건 턴은 quote_not_found
 //   it: 직접 부탁(asked: true)의 민감·비밀·권한은 저장 없이 약속 없는 템플릿 한 문장, 값은 되풀이하지 않는다
 //   it: 말없는 저장(asked: false·없음)의 민감·비밀·권한은 템플릿 없이 ok:false·said_to_student:false만(D-103)
-//   it: 형식·말투 요청은 better_as_setting으로 돌린다
+//   it: 설정 slot(format·reply_tone)만 better_as_setting으로 돌린다(D-131: 본문·인용 낱말 식 없음)
+//   it: 불만 속 선호는 본문·인용에 마감·보여 같은 낱말이 있어도 저장한다(U07, D-131)
 //   it: 잊은 slot은 suppressed, 날짜가 든 본문과 모르는 키는 invalid_input, 한 턴 상한은 limit
 //   it: until은 서울 기준 오늘·이번 주·학기 끝
 // describe: forget·list_memories(D-57)

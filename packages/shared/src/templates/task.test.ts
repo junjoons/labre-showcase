@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEMO_TASK_REPLY,
+  TASK_PLACES,
+  type TaskStage,
   TASKS_OFF_REPLY,
   taskAcceptedText,
   taskCostCapText,
   taskDailyCapText,
+  taskStageSay,
   webTaskLine,
 } from './task';
 
@@ -52,5 +55,37 @@ describe('테스트 범위 스위치 템플릿 (D-115)', () => {
     const text = taskDailyCapText(2);
     expect(text).toContain('웹 작업 2건을 다 썼어요');
     expect(text).not.toMatch(/\n|습니다/);
+  });
+});
+
+// D-166 진행의 말: 맡긴 일이 어디까지 됐는지 사람 말 재료(stage_say). 내부 상태 말(대기 중, 시작 전, 단계)이 없고 주소가 없다
+describe('맡긴 일 진행의 말 (D-166)', () => {
+  const stages: TaskStage[] = [
+    { kind: 'queued' },
+    { kind: 'starting' },
+    { kind: 'waiting_approval' },
+    { kind: 'waiting_human' },
+    ...TASK_PLACES.flatMap((place) => [
+      { kind: 'entered' as const, place },
+      { kind: 'looking' as const, place },
+    ]),
+  ];
+
+  it('모든 문장이 해요체 한 문장이고 끝 부호로 끝나며 내부 상태 말이 없다', () => {
+    for (const s of stages) {
+      const text = taskStageSay(s);
+      expect(text).toMatch(/요[.!?]$/);
+      expect(text).not.toMatch(/대기|시작 전|단계|queued|running|\n|습니다|https?:|\//);
+    }
+  });
+
+  it('방금 맡긴 일은 이제 시작한다고, 들어간 곳·보는 곳은 페이지 종류 이름으로 말한다', () => {
+    expect(taskStageSay({ kind: 'queued' })).toBe('방금 맡겨서 이제 시작해요.');
+    expect(taskStageSay({ kind: 'entered', place: 'grades' })).toBe('성적 페이지까지 들어갔어요.');
+    expect(taskStageSay({ kind: 'looking', place: 'grades' })).toBe('성적 페이지를 보고 있어요.');
+    expect(taskStageSay({ kind: 'looking', place: 'discussions' })).toBe(
+      '토론 게시판을 보고 있어요.',
+    );
+    expect(taskStageSay({ kind: 'entered', place: 'site' })).toBe('학교 사이트까지 들어갔어요.');
   });
 });

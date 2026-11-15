@@ -78,3 +78,12 @@ const KIND_WORD: Record<AlertKind, string> = { grade: '성적', comment: '코멘
 export function alertKindWord(kind: AlertKind): string {
   return KIND_WORD[kind];
 }
+
+/**
+ * 깨움 푸시(D-165). 과목과 찾았는지만(점수·LMS 본문 없음). 과목을 모르면 과목 없이. 분류는 proactive(밤 차단은 notify-policy 한 곳)
+ */
+export function wakePush(course: string | null, found: boolean): PushText {
+  const what = found ? '찾던 내용이 나왔어요.' : '아직 못 찾았어요.';
+  const head = course ? alertCourse(course) : '';
+  return { title: 'Labre', body: head ? `${head} ${what}` : what, action: '' };
+}

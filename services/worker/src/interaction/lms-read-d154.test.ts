@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 25개
+// 남긴 것: 시험 이름 28개
 // describe: 1(나) 결과 사건 턴 침묵 재현 → 고침 (PR04·PR29·PR32 모양)
 //   it: ${id}: 시작 줄만 한 물음은 답 못 받은 물음이고, 사건 턴의 deadlines_list는 not_asked가 아니며 모델이 말한다
 //   it: 사건 턴에서 모델이 읽기 뒤 wait하면 사실 메모를 붙여 다시 부르고, 그래도 말이 없으면 템플릿 한 줄(mustSpeak)
@@ -15,6 +15,9 @@
 //   it: 그 자리 읽기가 없으면 도구 목록에 없다
 //   it: 판단 재료: hits(낱말 둘레 조각·점수·올린 날·과목 번호), searched, not_read, not_readable. 화면에는 아무것도 안 올린다
 //   it: 낱말이 없으면 최신순(성적·코멘트 포함), kinds를 비우면 notice·assignment·submission_comment, 한 줄 query는 낱말로 나눈다
+//   it: 게시판(D-160): Canvas 공지와 게시판 글이 한 결과로 오고 항목마다 출처·본인 글 여부·게시판 공지 표시, searched에 게시판 범위
+//   it: board를 직접 고르면 그대로, notice가 없으면 board를 더하지 않는다
+//   it: 도구 설명: 공지는 Canvas 공지와 과목 게시판 두 곳에 있을 수 있다는 한 줄, board 종류, <trust>는 그대로
 //   it: 낱말 거름은 띄어쓰기를 무시한 판도 본다(NFKC)
 //   it: open_ref는 직전 결과 한 건의 본문을 새 요청 없이 준다. 모르는 번호면 found false
 //   it: 물은 과목이 없으면 course_matched false와 쓸 수 있는 과목 번호·이름

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, alertLines, alertMoreLine, alertPush } from './alerts';
+import { alertLine, alertLines, alertMoreLine, alertPush, wakePush } from './alerts';
 
 describe('먼저 알리기 템플릿(D-158)', () => {
   it('종류별 한 줄은 해요체이고 끝 부호가 있다', () => {
@@ -42,5 +42,13 @@ describe('먼저 알리기 템플릿(D-158)', () => {
     const many = alertPush({ kind: 'notice', course: '회로이론' }, 3);
     expect(many.body).toBe('회로이론 새 공지가 올라왔어요. 다른 소식도 있어요.');
     expect(many.body).not.toMatch(/[0-9]/);
+  });
+
+  it('깨움 푸시(D-165)는 과목과 찾았는지만이고 숫자·본문이 없다', () => {
+    expect(wakePush('2026-2 현대도시문화론', true).body).toBe(
+      '현대도시문화론 찾던 내용이 나왔어요.',
+    );
+    expect(wakePush(null, false).body).toBe('아직 못 찾았어요.');
+    expect(wakePush('2026-2 응용과목F', false).body).not.toMatch(/[0-9]/);
   });
 });

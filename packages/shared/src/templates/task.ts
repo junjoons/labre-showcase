@@ -42,3 +42,71 @@ export function taskDailyCapText(limit: number): string {
   const n = Number.isSafeInteger(limit) && limit >= 0 ? limit : 0;
   return `오늘 맡길 수 있는 웹 작업 ${n}건을 다 썼어요. 밤 12시에 다시 열려요. 마감·출결 질문은 그대로 돼요.`;
 }
+
+// ── 진행의 말(D-166, 재설계 3.2 (d)) ─────────────────────────────────────────────
+// 맡긴 일이 어디까지 됐는지 task_status 결과에 싣는 사람 말 재료(stage_say). 모델이 "아직?"에 이 글로 답한다. 단계 기록의 동작 종류와 페이지 종류를
+// 코드가 고정 문장으로 바꾼 것이라 주소·웹 글·내부 상태 말(대기 중, 시작 전, 단계)이 없다
+
+/** 맡긴 일이 있는 페이지 종류. 주소에서 코드가 정한다(runner/task-wait.ts taskPlaceOf) */
+export const TASK_PLACES = [
+  'grades',
+  'assignments',
+  'submission',
+  'syllabus',
+  'notices',
+  'discussions',
+  'files',
+  'modules',
+  'quizzes',
+  'pages',
+  'inbox',
+  'course',
+  'site',
+] as const;
+export type TaskPlace = (typeof TASK_PLACES)[number];
+
+/** 페이지 종류의 이름과 그 뒤 목적격 조사 */
+const PLACE_WORD: Record<TaskPlace, [string, '을' | '를']> = {
+  grades: ['성적 페이지', '를'],
+  assignments: ['과제 페이지', '를'],
+  submission: ['제출물 페이지', '를'],
+  syllabus: ['강의계획서', '를'],
+  notices: ['공지', '를'],
+  discussions: ['토론 게시판', '을'],
+  files: ['강의 자료', '를'],
+  modules: ['주차별 학습 목록', '을'],
+  quizzes: ['퀴즈 페이지', '를'],
+  pages: ['강의 페이지', '를'],
+  inbox: ['받은 메시지', '를'],
+  course: ['과목 홈', '을'],
+  site: ['학교 사이트', '를'],
+};
+
+export type TaskStage =
+  | { kind: 'queued' }
+  | { kind: 'starting' }
+  | { kind: 'waiting_approval' }
+  | { kind: 'waiting_human' }
+  /** 마지막 단계가 그 페이지로 들어가기였다 */
+  | { kind: 'entered'; place: TaskPlace }
+  /** 마지막 단계가 그 페이지에서 읽기·찾기·누르기였다 */
+  | { kind: 'looking'; place: TaskPlace };
+
+export function taskStageSay(stage: TaskStage): string {
+  switch (stage.kind) {
+    case 'queued':
+      return '방금 맡겨서 이제 시작해요.';
+    case 'starting':
+      return '이제 막 찾기 시작했어요.';
+    case 'waiting_approval':
+      return '승인해 주시길 기다리고 있어요.';
+    case 'waiting_human':
+      return '화면에서 확인해 주시길 기다리고 있어요.';
+    case 'entered':
+      return `${PLACE_WORD[stage.place][0]}까지 들어갔어요.`;
+    case 'looking': {
+      const [word, josa] = PLACE_WORD[stage.place];
+      return `${word}${josa} 보고 있어요.`;
+    }
+  }
+}

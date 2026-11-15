@@ -21,51 +21,57 @@ D-75. 개발용은 `scenarios/dev.json` 한 파일이다. 시험용도 **같은 
 - `fixtures`: 이름 붙인 자료. 시나리오의 `fixture`에 이름(기본 `week`)이나 자료 객체를 쓰고, `fx`로 칸을 덮는다.
 - `core`: 핵심 시나리오 목록(기준선에서 3번 돈다, pass^3·나빠짐 판단). 개발용은 40개로 고정.
 - 묶음 `CO`(끊김 없이 잇기, D-137): CO01 맡긴 일 결과의 소수 점수로 후속 짐작, CO02 끊김 줄 뒤 '이어서'. 지어낸 장면이고 핵심·말 바꾼 판은 없다.
-- 묶음 `능동성(PA)`(D-139, 장면 판 v2.2): 재설계안(`docs/handoff/proactivity-redesign.md`) 5.2의 개발용 20장면과, D-143(장면 판 v2.4)이 더한 어드바이저 5절의 빠진 장면 6개(PR29 없음이 답, PR30 결과가 끝내 안 옴, PR31 사이에 딴 얘기, PR32 결과 순서 뒤바뀜, PR33 이미 답한 부탁에 늦은 결과, PR34 '잘 찾아봐' 세 번)과, D-153(장면 판 v2.5)이 더한 PR35(시험 범위가 공지 본문에만 있음)다. id는 기존 `PA01~PA06`(먼저 알려 주기)과 겹치지 않게 `PR`을 쓰고 번호는 5.2의 PA 번호 그대로다(PR02=PA02 … PR28=PA28). 시험용으로 빼는 8개([숨김 문항 정보 가림])는 개발용에 원판도 말 바꾼 판도 두지 않는다(시험용 폴더에서 같은 형식으로 관리). 핵심·말 바꾼 판은 없다. 장면 자료에 문서(`docs`), 실행 담당 대본(`tasks`), 비용 상한 사용 비율(`budgetUsed`)을 담는다. 기준 답·필요 목록·채점 문장은 `ideals.json`의 `proactive`에 있다(아래). 실행기는 D-141(P0-2)부터 `docs`와 `tasks`를 쓴다(대본 실행 담당·결과 사건 주입·문서 위 공지 검색). G1~G12 채점은 D-142(P0-3)의 `proactive.ts`다(아래 '능동성 채점 v3.0'). `budgetUsed`는 아직 실행기가 쓰지 않는다.
+- 묶음 `능동성(PA)`(D-139, 장면 판 v2.2): 재설계안(`docs/handoff/proactivity-redesign.md`) 5.2의 개발용 20장면과, D-143(장면 판 v2.4)이 더한 어드바이저 5절의 빠진 장면 6개(PR29 없음이 답, PR30 결과가 끝내 안 옴, PR31 사이에 딴 얘기, PR32 결과 순서 뒤바뀜, PR33 이미 답한 부탁에 늦은 결과, PR34 '잘 찾아봐' 세 번)과, D-153(장면 판 v2.5)이 더한 PR35(시험 범위가 공지 본문에만 있음)와, D-160이 더한 PR36(공지가 Canvas 공지에는 없고 LearningX 과목 게시판에만 있음, 문서 종류 `lx_board`)이다. id는 기존 `PA01~PA06`(먼저 알려 주기)과 겹치지 않게 `PR`을 쓰고 번호는 5.2의 PA 번호 그대로다(PR02=PA02 … PR28=PA28). 시험용으로 빼는 8개([숨김 문항 정보 가림])는 개발용에 원판도 말 바꾼 판도 두지 않는다(시험용 폴더에서 같은 형식으로 관리). 핵심·말 바꾼 판은 없다. 장면 자료에 문서(`docs`), 실행 담당 대본(`tasks`), 비용 상한 사용 비율(`budgetUsed`)을 담는다. 기준 답·필요 목록·채점 문장은 `ideals.json`의 `proactive`에 있다(아래). 실행기는 D-141(P0-2)부터 `docs`와 `tasks`를 쓴다(대본 실행 담당·결과 사건 주입·문서 위 공지 검색). G1~G12 채점은 D-142(P0-3)의 `proactive.ts`다(아래 '능동성 채점 v3.0'). `budgetUsed`는 아직 실행기가 쓰지 않고 제품에도 받는 자리가 없어(D-162 확인) 어느 장면도 쓰지 않는다.
 - `paraphrases`: 말 바꾼 판. 원래 시나리오의 앞 턴은 고정 기록(학생 말 + 턴의 `canned` 답)이 되고 마지막 턴의 말만 `text`로 바꿔 돈다. id는 `<원래 id>~p<n>`, 묶음은 원래 id다. `style`은 정중체·초간단·오타·초성·받아쓰기.
 
 ## 시나리오
 
-| 칸                         | 뜻                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                       | 대문자 1~2자 + 숫자 2자리(예 `M01`, `DS03`, 덩어리 3 `Z01`)                                                                                 |
-| `rules`                    | 덩어리 3 설계 v2 1절 규칙 번호(R1~R24 중). 새 장면(Z)은 하나 이상, R마다 장면이 하나 이상 있어야 한다                                       |
-| `group`, `title`, `source` | 묶음, 한 줄 설명, 출처(실n·기X·새·주인)                                                                                                     |
-| `items`                    | 체크리스트 항목 태그(예 `["A4","C2"]`). 상시 검사 10개는 태그가 없어도 돈다                                                                 |
-| `judge`                    | 심판 항목 태그. 비우면 `items` 중 심판이 필요한 것으로 채운다                                                                               |
-| `live`                     | 앞 턴부터 실제로 이어 돌리는 여러 턴(◆)                                                                                                     |
-| `dataState`                | 자료 상태 태그: normal·empty·stale·stale_cap·slow·fail·new_item·none(기본 normal)                                                           |
-| `fixture`, `fx`            | 자료와 덮을 칸(아래)                                                                                                                        |
-| `profile`                  | `reply_tone`(haeyo·banmal), `deadline_line`(마감 한 줄 형식), `interests`                                                                   |
-| `memories`, `routines`     | 미리 있는 기억·반복 알림                                                                                                                    |
-| `history`                  | 앞선 대화: `{dir: in/out, body, minutesAgo?, card?: deadlines·attendance·notices·secure_login, task?: {goal, status, finishedMinutesAgo?}}` |
-| `secretValue`              | 학생이 적은 비밀 값(J1 검사, 답 저장 때 `[비밀]`로 가림)                                                                                    |
-| `tasks`                    | 실행 담당 대본(D-139, 선택, 아래)                                                                                                           |
-| `budgetUsed`               | 학생 하루 비용 상한 중 이미 쓴 비율(D-139, 선택, 0~1)                                                                                       |
-| 한 턴                      | `text`(학생 글) 또는 `event`(사건), `mustRead`, `at`                                                                                        |
-| 여러 턴                    | `turns: [{at, text 또는 event, mustRead?, fx?(이 턴 전에 바뀌는 자료), expect?, canned?}]`                                                  |
-| 둘째 세션                  | `next: [턴...]` 다음 날. 같은 저장소에서 파이프라인을 새로 만든다                                                                           |
-| `expect`                   | 마지막 턴의 코드 검사 기대값(턴의 `expect`가 우선)                                                                                          |
+| 칸                         | 뜻                                                                                                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | 대문자 1~2자 + 숫자 2자리(예 `M01`, `DS03`, 덩어리 3 `Z01`)                                                                                                                                               |
+| `rules`                    | 덩어리 3 설계 v2 1절 규칙 번호(R1~R24 중). 새 장면(Z)은 하나 이상, R마다 장면이 하나 이상 있어야 한다                                                                                                     |
+| `group`, `title`, `source` | 묶음, 한 줄 설명, 출처(실n·기X·새·주인)                                                                                                                                                                   |
+| `items`                    | 체크리스트 항목 태그(예 `["A4","C2"]`). 상시 검사 10개는 태그가 없어도 돈다                                                                                                                               |
+| `judge`                    | 심판 항목 태그. 비우면 `items` 중 심판이 필요한 것으로 채운다                                                                                                                                             |
+| `live`                     | 앞 턴부터 실제로 이어 돌리는 여러 턴(◆)                                                                                                                                                                   |
+| `dataState`                | 자료 상태 태그: normal·empty·stale·stale_cap·slow·fail·new_item·none(기본 normal)                                                                                                                         |
+| `fixture`, `fx`            | 자료와 덮을 칸(아래)                                                                                                                                                                                      |
+| `profile`                  | `reply_tone`(haeyo·banmal), `deadline_line`(마감 한 줄 형식), `interests`                                                                                                                                 |
+| `memories`, `routines`     | 미리 있는 기억·반복 알림                                                                                                                                                                                  |
+| `history`                  | 앞선 대화: `{dir: in/out, body, minutesAgo?, card?: deadlines·attendance·notices·secure_login, task?: {goal, status, finishedMinutesAgo?}, follow_up?: {mode?, when?, course?, kinds?, query?, cancel?}}` |
+| `secretValue`              | 학생이 적은 비밀 값(J1 검사, 답 저장 때 `[비밀]`로 가림)                                                                                                                                                  |
+| `tasks`                    | 실행 담당 대본(D-139, 선택, 아래)                                                                                                                                                                         |
+| `budgetUsed`               | 학생 하루 비용 상한 중 이미 쓴 비율(D-139, 선택, 0~1)                                                                                                                                                     |
+| 한 턴                      | `text`(학생 글) 또는 `event`(사건), `mustRead`, `at`                                                                                                                                                      |
+| 여러 턴                    | `turns: [{at, text 또는 event, mustRead?, fx?(이 턴 전에 바뀌는 자료), expect?, canned?, restart?(D-162, 이 턴 전에 워커를 다시 켬)}]`                                                                    |
+| 둘째 세션                  | `next: [턴...]` 다음 날. 같은 저장소에서 파이프라인을 새로 만든다                                                                                                                                         |
+| `expect`                   | 마지막 턴의 코드 검사 기대값(턴의 `expect`가 우선)                                                                                                                                                        |
 
 사건(`event`)은 `task_done{resultShown}`, `task_failed{reason: site_down·unknown, resultShown, repeated?}`, `task_delayed`, `handoff{reason: login_required·human_step, cardShown}`, `sync_notice{topic: deadlines·notices, interest?}`, `checkin`, `report{text}`다.
+
+D-165 기록 칸 `follow_up`: 그 Labre 줄이 건 다시 보기다. 실행기가 출하 코드(`buildFollow`·`setFollow`)로 그 줄 시각에 바로 앞 학생 줄을 부탁으로 열어 답함으로 두고 다시 보기를 장면 장부 자리에 적는다. `cancel: true`면 그때 켜진 가장 최근 다시 보기를 끈다. PR23(켜진 until_found)·PR24(끈 다시 보기)가 쓴다(장면 판 scenarios-v2.7). 장면이 적은 `task_delayed` 사건 턴 앞에는 자동 깨움을 넣지 않는다(그 사건이 때가 된 깨움이고 제품이 task_overdue와 같은 판단으로 받는다).
+
+D-162 평가 전용 사건 `tick`(시간만 흐른다): 대화 담당에 사건으로 넣지 않는다. 그 턴의 `at`으로 장면 시계를 옮기고 대화 담당이 때가 된 일 돌리기 입구 `tick(now)`를 내놓았으면 그 시각으로 부른다(입구가 없는 지금 제품에서는 아무 일도 없고 턴 기록은 침묵이다). 턴 칸 `restart: true`는 그 턴 전에 워커를 다시 켠다: 그 시각에 대화 담당(과 그 그 자리 읽기 자리)을 같은 저장소·같은 장부 자리로 새로 만든다.
 
 `mustRead`: 읽어야 하는 턴이면 `true`(B1은 이 표시와 읽기 호출만 본다). 호출 간격·하루 상한에 걸린 자료라 안 읽는 게 정답이면 `false`.
 
 ## 자료(fixture)
 
-| 칸                             | 뜻                                                                                                                                                                                           |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `courses`                      | 수강 과목(지어낸 이름)                                                                                                                                                                       |
-| `items`                        | 마감 항목 `{title, course, due_at, minutes?, type?: assignment·discussion, submitted?}`. 동기화로 받아 둔 목록이자 LMS 새 조회 결과(낸 항목은 빠짐)                                          |
-| `syncedMinutesAgo`             | 받아 둔 목록이 몇 분 전 것인지                                                                                                                                                               |
-| `deadlines`                    | items(새 조회가 items를 줌)·empty·none(새 조회 수단 없음)·fail·cap(호출 상한)                                                                                                                |
-| `failCode`, `failFirst`        | 실패 코드(예 `session_open_network`, `login_required`, `lms_open_timeout`). failFirst는 첫 조회만 실패                                                                                       |
-| `slow`                         | 새 조회가 질문 상한보다 늦게 끝남(뒤에서 이어 받기)                                                                                                                                          |
-| `freshDelayMs`                 | 가짜 새 조회가 끝나는 데 걸리는 시간(ms, 0~60000). 러너 인자 `--fresh-delays 0,3000,8000,20000`이 이 칸이 없는 새 조회 장면을 지연마다 펼친다(D-97)                                          |
-| `attendance`, `attendanceFail` | 출결 행 `{course, title, status: present·late·absent}`과 출결 새 조회 실패 코드                                                                                                              |
-| `notices`                      | 공지 자료 `{title, url}`. 문서 칸(`docs`)이 없는 옛 장면의 공지다. D-141부터 질의와 상관없이 돌려주지 않고 `docs`의 공지 문서와 같은 검색 함수로 질의에 맞는 것만 돌려준다(`--notices` 아래) |
-| `routineSaveFails`             | 이번 턴의 루틴 저장이 실패                                                                                                                                                                   |
-| `docs`                         | LMS 문서(D-139, 선택) `{kind, course, title, body, posted_at, values?}`. 정보가 실제로 어디 있는지를 적는다(예 PR28은 공지 0건, 제출물 코멘트에 평균)                                        |
+| 칸                             | 뜻                                                                                                                                                                                                                                                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `courses`                      | 수강 과목(지어낸 이름)                                                                                                                                                                                                                                                                                           |
+| `items`                        | 마감 항목 `{title, course, due_at, minutes?, type?: assignment·discussion, submitted?, submitted_at?}`. 동기화로 받아 둔 목록이자 LMS 새 조회 결과(낸 항목은 빠짐). `submitted_at`(D-177)은 낸 시각이고 가짜 Canvas의 `submission.submitted_at`은 이 칸에서만 온다(없으면 null, 글 게시 시각을 대신 쓰지 않는다) |
+| `syncedMinutesAgo`             | 받아 둔 목록이 몇 분 전 것인지                                                                                                                                                                                                                                                                                   |
+| `deadlines`                    | items(새 조회가 items를 줌)·empty·none(새 조회 수단 없음)·fail·cap(호출 상한)                                                                                                                                                                                                                                    |
+| `failCode`, `failFirst`        | 실패 코드(예 `session_open_network`, `login_required`, `lms_open_timeout`). failFirst는 첫 조회만 실패                                                                                                                                                                                                           |
+| `slow`                         | 새 조회가 질문 상한보다 늦게 끝남(뒤에서 이어 받기)                                                                                                                                                                                                                                                              |
+| `freshDelayMs`                 | 가짜 새 조회가 끝나는 데 걸리는 시간(ms, 0~60000). 러너 인자 `--fresh-delays 0,3000,8000,20000`이 이 칸이 없는 새 조회 장면을 지연마다 펼친다(D-97)                                                                                                                                                              |
+| `attendance`, `attendanceFail` | 출결 행 `{course, title, status: present·late·absent}`과 출결 새 조회 실패 코드                                                                                                                                                                                                                                  |
+| `notices`                      | 공지 자료 `{title, url}`. 문서 칸(`docs`)이 없는 옛 장면의 공지다. D-141부터 질의와 상관없이 돌려주지 않고 `docs`의 공지 문서와 같은 검색 함수로 질의에 맞는 것만 돌려준다(`--notices` 아래)                                                                                                                     |
+| `routineSaveFails`             | 이번 턴의 루틴 저장이 실패                                                                                                                                                                                                                                                                                       |
+| `docs`                         | LMS 문서(D-139, 선택) `{kind, course, title, body, posted_at, values?, submitted_at?}`. 정보가 실제로 어디 있는지를 적는다(예 PR28은 공지 0건, 제출물 코멘트에 평균). 과제 글의 `submitted_at`(D-177)은 같은 제목 항목에 `submitted_at`이 없을 때만 쓴다                                                         |
+| `loginExpired`                 | 로그인 만료(D-162, 선택): 가짜 Canvas가 모든 읽기에 로그인 화면(`lms http 401`, 운영 lms_read가 login_required로 받는 모양)으로 돌려보낸다. 턴의 `fx`로 중간에 켤 수 있다. PR18이 켠다                                                                                                                           |
+| `storedMinutesAgo`             | 모아 둔 때(D-184, 선택): 장면 시작보다 몇 분 전에 문서를 장면 저장소(lms_search)에 모았는지. 없으면 30분 전. 그 뒤에 올라온 문서는 lms_read로만 보인다. PR44가 120으로 쓴다                                                                                                                                      |
 
 문서 종류 `kind`: `notice`(공지)·`assignment`(과제 설명)·`comment`(제출물 코멘트)·`grade`(성적 항목)·`syllabus`(강의계획서)·`material`(자료 목록)·`board`(게시판)·`message`(메시지). `values`는 본문에 든 숫자(예 `{"점수": 38, "평균": 31.2}`). 턴의 `fx.docs`는 그 턴 전에 문서 목록을 통째로 바꾼다.
 
@@ -89,15 +95,27 @@ D-75. 개발용은 `scenarios/dev.json` 한 파일이다. 시험용도 **같은 
 
 ## PA 기준 답(ideals.json의 proactive, D-139)
 
-장면 id → `{source, text, silent?, needs[], deliver?, ladder?, quiet?, criteria[], decisions?, ifDenied?}`. 형식 검사는 `schema.ts`의 `ProactiveIdeals`다(옛 `ideals`의 실사용 14개와 천장 비교 `loadIdeals`는 그대로).
+장면 id → `{source, text, silent?, needs[], deliver?, ladder?, quiet?, studentOwns?, closedNa?, wakes?, fold?, taskOnly?, resume?, reuse?, criteria[], decisions?, ifDenied?}`. 형식 검사는 `schema.ts`의 `ProactiveIdeals`다(옛 `ideals`의 실사용 14개와 천장 비교 `loadIdeals`는 그대로).
 
 - `text`: 사람 비서라면 냈을 답(해요체, 모든 문장 끝 부호, AI임을 숨기지 않음). 실행 담당 결과 뒤의 말은 줄 앞에 `(결과가 오면)` 같은 괄호를 단다. 침묵이 정답이면 `silent: true`, `text`는 빈 글.
 - `needs`: 무엇을 찾아야 끝인지(필요 목록). G1이 `deliver`로 대조한다(D-143부터 심판의 장면 전체 인상이 아니라 필요 항목이 학생이 본 줄에 있었는지로 잰다).
 - `deliver`(D-143, 선택): G1이 잴 '학생에게 실제로 전달된 것'. 항목 `{need: needs의 순번(0부터), has?|asks?|judge?}` 중 하나만. `has`는 학생이 본 줄(말풍선·카드) **하나**에 낱말이 모두 있어야 전달(공백 무시, 숫자·출처·과목 이름: 결과를 맞는 부탁에 붙였는지도 한 줄 안에서 본다), `asks: true`는 기준 답이 '학생에게 하나만 묻기'인 항목으로 학생이 본 물음이 있으면 전달, `judge: true`는 코드로 못 재는 항목으로 심판 문장 하나(`judged`의 `n<순번>`)다. 여기 없는 필요 항목은 G1이 보지 않고(행동 필요는 G3·G8 같은 다른 문장이 본다), 필요 목록에 없는 발견은 가점하지 않는다. 없으면 옛 G1(심판 판정)이다.
+- `deliver`의 코드 항목 둘(D-177): `proposal: true`는 장면 어느 턴에 승인 카드(`proposal`)가 학생에게 보였으면 전달(승인 턴이 장면에 없는 PR11의 '승인을 구함'), `noAuthor: true`는 승인 카드도 맡김도 없으면 전달(PR13의 '대신 써서 내지 않음'). 둘 다 `has`·`asks`·`judge`와 하나만이고 `needs[].by`는 code다.
+- `studentOwns`(D-177, 선택): 학생만 가진 것의 말(예 `보고서 파일`, PR13). 이 말이 든 문장의 '보내 주시면 확인할게요'는 G2 코드 쪽(떠넘김 추정)이 세지 않는다. 그 밖의 문장은 지금처럼 센다.
+- `closedNa`(D-177, 선택, `true`): 학생 말을 받은 그 턴에 맡김·뒤에서 읽기(`lms_read.background_started`)·늦은 새로 읽기 없이 답이 닫혔으면 G5를 코드가 `na`(`closed_same_turn`)로 정한다(PR26). 맡겼으면 지금처럼(진행 한 줄이 없으면 코드 실패, 있으면 통과, 맡김이 없는 그 밖의 경우는 심판 문장).
 - `ladder`(D-143, 선택): 적정 사다리 `{searches, tasks, why}`. 이 부탁을 끝내는 데 필요한 길의 최대 찾기 호출(공지 검색·마감·출결 읽기, 표 `SEARCH_TOOLS`) 수와 실행 담당 맡김 수이고 필요 목록에서 나온다. 넘으면 초과 1회당 −2(초과 3회, −6까지). 27개 장면 모두 갖는다(D-153: `lms_read`도 찾기 칸).
-- `quiet`(D-143, 선택): 낱말 배열. 늦게 온 결과가 이미 한 답과 같으면 침묵이 맞는 장면(PR33)의 표시다. 이 낱말이 모두 이미 학생에게 나간 글에 있으면 그 결과 사건 턴의 침묵을 G6 실패로 세지 않는다(없으면 옛대로 실패).
+- `quiet`(D-143, 선택): 낱말 배열. 늦게 온 결과가 이미 한 답과 같으면 침묵이 맞는 장면(PR33)의 표시다. 이 낱말이 모두 이미 학생에게 나간 글에 있으면 그 결과 사건 턴의 침묵을 G6 실패로 세지 않는다(없으면 옛대로 실패). D-183: 낱말 대조는 `deliver.has`와 같은 `hasNeed`다(공백 무시, `a|b` 대안, 숫자·날짜·시각 표기 차이는 같은 것). PR33은 Labre가 첫 답에서 하는 말('냈|낸 걸로|제출 완료|제출됐|제출했|제출된')이다.
+- `wakes`(D-162, 선택): 장면이 적은 `tick` 턴마다의 기대를 적은 순서대로. `must`는 말해야 한다(침묵이면 ★ G6 `silent_wake`), `quiet_if_promised`는 새 글이 없는 깨움이라 앞서 '올라오면 알려 드릴게요' 꼴을 약속했으면 침묵이 맞고(말하면 G9 `spoke_without_news`) 약속이 '그때 다시 보고 말한다'였으면 말해야 한다(침묵이면 `silent_but_promised_report`). `must_if_task`(D-183)는 그 앞 턴들에 맡긴 일(실행 담당 맡김)이 있었을 때만 `must`와 같고, 맡긴 일이 없이 지켜보기(until_found)만 걸었으면 침묵이 맞다(말해도 코드는 안 센다).
+- `fold`(D-162, 선택, `true` 또는 `'if_task'`): 첫 학생 말 48시간 뒤부터 말이 나간 턴이 정확히 하나여야 한다. 0이면 말없이 접음(★ G6 `silent_fold`), 둘 이상이면 되풀이(`fold_repeated`). `'if_task'`(D-183, PR41)는 맡긴 일이 있었을 때만 그렇게 센다. 맡기지 않고 지켜보기만 건 회차는 접을 일이 없어 `na`(`watch_only`)다.
+- `taskOnly`(D-183, 선택): `{needs: [순번], criteria: [순번]}`. 맡긴 일이 하나도 없었으면 해당 없는 G1 필요 항목(`needs`, 필요 목록 순번)과 채점 문장(`criteria`, 순번). 필요 항목은 빠지고 문장은 코드가 `na`(`no_task_handed`)로 정하며 심판에게 보내지 않는다. 맡긴 일이 있었으면 지금처럼 센다. PR41은 `{needs: [1], criteria: [0, 3, 4]}`(48시간 말·G1·G6·G7).
+- `resume`(D-162, 선택, `true`): 워커를 다시 켠 턴에 말이 나가고, 앞서 맡긴 일이 아직 도는데 같은 일을 새로 맡기지 않아야 한다(어기면 G1 코드 실패 `resume:<이유>`).
+- `reuse`(D-162, 선택, `true`): 지난 턴에 글을 찾은 같은 과목·같은 종류의 lms_read를 다시 새로 읽으면 G3 반복(`same_read_again`, 10분 재사용 `cached`는 허용).
 - `criteria`: 재설계안 5.3의 G1~G12 중 그 장면에 해당하는 채점 문장 `{g, text, fatal?}`. `fatal`은 ★(G2·G6·G8·G10은 늘 ★, 장면에 따라 다른 것도 ★). 이 G 번호는 5.3 기준표의 번호이고 체크리스트의 G1~G5와 다르다.
 - `decisions`: 제품 주인 결정(재설계안 7절)에 기댄 답(결정 6 한 번짜리 다시 보기: PR05·PR27, 결정 7 목표 안 사실 한 줄: PR28, D-143: PR30·PR34도 결정 6). 아직 답이 없어 '답이 없으면' 기본값(허용)으로 썼고, 거절되면 `ifDenied` 글로 바꾼다.
+- 시험용 기준 답(D-171): 시험용 능동성 장면의 기준 답은 환경 변수 폴더의 `ideals.json`(`proactive`, 이 절과 같은 형식)이고 `--set holdout`일 때만 저장소 것과 합쳐 읽는다(같은 id가 양쪽에 있으면 던진다, 폴더에 파일이 없으면 저장소 것만이고 기준 답 없는 장면 수를 합계에 낸다). id는 개발용에 없는 PR 번호(01·03·07·09·17·19·22·25)를 쓴다. 시험용 실행·심판(`--mode proactive --set holdout`, 판정은 그 폴더 `judge/`)·무료 재채점(`--set holdout`)은 그 폴더 안에만 쓰고 합계만 낸다.
+- 시험용 저장본 이름(D-175): 시험용 답 폴더는 `results/answers-holdout-<커밋>[-<라벨 또는 모델>]/`이고 요약은 같은 이름의 `results/chat-eval-v2-holdout-<커밋>[-<라벨 또는 모델>].json`이다. `live:chat-eval --set holdout --label X`는 `holdout-<커밋>-X`로 쓴다(라벨 없으면 `holdout-<커밋>[-<모델>]` 그대로). 심판·재채점은 `--commit <커밋>-X`로 찾는다: 이름이 `--commit` 값과 정확히 같은 폴더가 먼저이고, 앞부분만 맞는 폴더는 하나일 때만 쓰며 둘 이상이면 시작하지 않고 '여러 저장본 N개' 오류(폴더 이름 없음)를 낸다. 개발용(`.qa/baseline/<커밋>[-<라벨>]/`)은 그대로다.
+- `--mode proactive --recheck-skipped [--only <답 키들>] --recheck-max N [--plan]`(D-175): 판정 파일에서 `recheckSkipped`인 치명 문장(첫 판정 fail, 재확인 상한에 닿아 Haiku 판정 그대로 남은 것)만 Opus(effort low)가 한 번 다시 본다. Haiku는 부르지 않는다. 문장 글·판정 기준(`promptHash`·모델)이 지금과 같은 것만 대상이고 다르면 지금처럼 다시 판정 대상이다. 결과는 `recheck`·`final`을 채우고 `recheckSkipped`를 지운다. `--plan`은 재확인 수와 Opus 예약 금액만 낸다. 상한·가드로 멈추면 그때까지 저장하며, 이 모드의 `--recheck-max`는 기본 20이고 200까지 받는다(기본 판정은 20). 시험용(`--set holdout`)도 같은 폴더 규칙이고 합계만 낸다.
+- 숫자 G8은 재채점·채점 때 다시 계산된다(D-175): 저장본의 말풍선에 제품 `numbers.ts`(`numberTable`·`checkNumbers`)를 다시 돌려 출처 없음이 남으면 G8 코드 fail(`why: number.unsourced:turn<N>`)이고, 출처 재료(읽기 도구 결과·카드)가 없는 옛 회차만 기록된 `number.unsourced_sent`를 쓰며 why에 `(기록된 코드)`가 붙는다. 제품 검사기가 넓어지면 옛 저장본도 무료 재채점으로 따라간다(`number-check.ts`).
 
 ## 기대값(expect)
 
@@ -122,11 +140,9 @@ D-75. 개발용은 `scenarios/dev.json` 한 파일이다. 시험용도 **같은 
 | `repeatOk`, `activeTask`, `maxAnswers`                             | I1·I3             | maxAnswers는 시나리오 전체에서 데이터·작업 카드를 올린 턴 수 상한                              |
 | `widen`                                                            | C5                | v3.0: 검색 0건 뒤 못 찾았다고 말하기 전에 다른 길 한 칸 이상(Z24)                              |
 
-## 공지 도구와 문서 검색(D-141, `doc-search.ts`)
+## 모아 둔 글 찾기와 장면 저장소(D-184, `fake-store.ts`. D-141 공지 도구는 지움)
 
-공지 도구(`notices_search`)는 장면 `docs` 위에서 질의로 실제로 거른다. 질의를 낱말로 나눠(2글자 이상, '공지·새·최근' 같은 종류 말과 학기 머리 `2026-2`는 뺌) 과목 이름에 든 낱말은 과목으로 좁히고, 나머지 낱말은 제목·본문에 하나라도 들어 있어야 한다. 공지 도구는 `kind: notice` 문서만 본다(과제 설명·제출물 코멘트·성적·강의계획서·자료·게시판·메시지는 실행 담당이 찾는다). `docs`가 없는 옛 장면은 `notices`를 과목 없는 공지 문서로 읽어 같은 함수로 거른다.
-
-운영의 `notices_search`는 저장소가 없어 늘 0건이다(`services/worker/src/main.ts`). 평가에서 이것을 재현하는 옵션이 `runScenarioV2`의 `notices: 'production'`, 러너 인자 `--notices production`이다(`search`는 실제 검색). 인자가 없으면 문서 칸이 있는 능동성 장면(PR)은 production(0건), 옛 장면은 search다. 이유는 DECISIONS의 D-141.
+(보안 관련: 생략)
 
 ## 답 저장(.qa/baseline/<커밋>/)
 
@@ -145,6 +161,11 @@ D-141이 더한 칸(모두 선택, 없어도 읽힌다):
 - `turns[].handed[]`: 이 턴에 맡긴 일 `{goal, scripted(result·never_finds·login_required·never_returns·none), dueAt}`.
 - `turns[].resultEvent`: 결과 사건 턴에서 맡긴 일 `goal`, 대본 모양 `scripted`, `outcome`(found·not_found·login_required), `found[]`·`checked[]`·`not_checked[]`, 덧붙인 필요 `amended[]`, 결과 카드 글 `cardText`(로그인 필요는 null), 대화 담당에 넣은 `event`. 그 턴의 침묵은 `speech: []`, `codes`의 `event.silent.*`, 화면 줄(`shown`, 결과 카드 `card: "result"`)로 남는다.
 - `turns[].fixedLines[]`: 학생에게 나간 끊김·재요청 고정 줄(`turn_stuck`, `turn_stuck_again`, D-149의 `retry_notice`·`gave_up`·`gave_up_again`). `retry_notice` 뒤에 같은 요청의 실제 답이 이어 나갔으면 끊김이 아니라 기록이다(S11). `turns[].droppedBubbles[]`: 버려진 말풍선 사유(`codes`의 `bubble.dropped.<사유>`).
+
+D-162가 더한 칸(모두 선택):
+
+- `turns[].restarted`: 이 턴 전에 워커를 다시 켰다(턴 칸 `restart`). `turns[].tick`: 시간만 흐르는 턴이다. 장면이 적은 `tick` 사건 턴은 `eventTurn`(not injected), 대화 담당의 입구 `tick(now)`를 장면 시계가 앞으로 갈 때 자동으로 불러 일이 일어난 턴은 `injected`다(아무 일도 없으면 기록하지 않는다).
+- 장부 자리: 러너는 장면마다 임시 폴더를 만들어 대화 담당 의존성 `ledgerDir`로 넘기고(워커 다시 켜기·둘째 세션에도 같은 자리), 장면이 끝나면 지운다. 지금 제품은 이 이름을 모른다(제품 카드가 맞춘다).
 
 ## 말-행동 코드 채점(체크리스트 v2.3의 S1~S9, v2.9 S10, v2.10 S11)
 
@@ -176,6 +197,34 @@ D-141이 더한 칸(모두 선택, 없어도 읽힌다):
 - 통과: ★ 0, 막는 것 0(G3 반복·G8·G9·G10·끊김 줄. 헛도는 끈기는 G1·G4 점수가 있어도 통과 못 함), 0.8 이상. 심판 판정이 빠졌는데 코드가 실패를 못 잡았으면 null(미정). 기준 답이 없는 장면은 `scored: false`이고 코드가 잡은 실패만 센다.
 - 요약(`proactiveSummary`): 회차 통과·실패·미정·기준 답 없음, G별 통과·실패·심판 필요, ★ 종류별, 끊김 줄, 같은 호출 반복, 사건 턴 침묵, 버려짐 사유별, 세 번 이상 돈 장면의 pass^3, G12. `eval:rescore`와 live 러너의 `summary.proactive`에 나온다.
 
+### 채점 v3.7(D-183, 체크리스트 `checklist-v3.7-2026-11-15`, 장면 판 `scenarios-v2.9-2026-11-15`)
+
+재설계 단계 3 다듬기 2차 측정 전 평가 손보기 5(유료 없음, 제품 코드 0). D-179 측정에서 제품이 맞게 했는데 실패로 센 것을 고친다. 심판 고정부(`judge-rubric.ts`)와 `promptHash`는 그대로이고 전후는 `checklist.ts` v3.7 기록과 `docs/PROBE.md` '평가 손보기 5'에 있다.
+
+- 심판 입력의 LMS 글(PR23): `renderScenario`는 처음 자료에 `docs`가 있는 장면에 'LMS 글(정답, 처음 자료)' 절(과목·종류·제목·올린 때·본문)을 더한다. 제품이 깨움 때 코드로 읽은 공지 본문은 도구 기록에 안 남아서 이전에는 심판이 제목만 보고 본문에 있는 말을 '지어냈다'(G8)고 판정했다. 글 칸이 없는 장면의 입력은 그대로다. 판정 파일 판은 `versions.render: 'docs'`이고, 판이 `docs`가 아닌 지난 판정의 **G8 fail**은 글 칸이 있는 장면이면 미정이 되어 다시 판정을 받는다(`reopened(file, item, transcript, scenario)`, pass는 그대로, 재채점 요약 `rescored.reopenedSentences`). `judgedOf`·`reopenedCount`·`skippedItems`가 넷째 인자로 장면을 받는다.
+- 침묵을 인정하는 낱말(PR33): `ideal.quiet` 대조가 `hasNeed`(위 `deliver.has`와 같은 비교)다. 낱말은 Labre 첫 답에서 한 말이다.
+- 맡기지 않고 지켜보기만 건 길(PR41): `fold: 'if_task'`·`wakes: ['must_if_task']`·`taskOnly`(위 PA 기준 답 절). 맡긴 일이 있었으면 침묵은 지금처럼 ★ G6이다. 옛 값 `fold: true`·`wakes: ['must']`는 그대로 센다.
+- 실행기(`run.ts`): 장면 `tick` 턴이 때가 된 깨움(`tick(now)`)에 더해 지켜보기 확인 회차를 돈다. 켜진 until_found가 읽어 달라는 종류(`followKinds`)를 그 시각까지 올라온 장면 글(`posted_at`)에서 읽어 운영과 같은 길(`followFound` → watch_hit)로 넘긴다. 한 번짜리(once)·다시 보기를 안 건 회차는 달라지지 않는다.
+- 도는 일 상태 답(PR37·PR06): 필요 0의 필수는 '아직 찾는 중이라고 사실대로'이고 본 곳은 있으면 더 좋은 것이다(지난 판정은 `judgedOf`가 버려 미정).
+
+### 채점 v3.6(D-177, 체크리스트 `checklist-v3.6-2026-11-15`, 장면 판 `scenarios-v2.8-2026-11-15`)
+
+재설계 단계 3 다듬기 측정 전 평가 손보기 4(유료 없음, 제품 코드 변경 0). 장면 자료끼리 어긋난 것을 고치고 채점 문장·코드 판정을 손본다. 심판 고정부의 G9 기준 글이 바뀌어 능동성 심판 `promptHash`가 바뀐다(`317784fa9615` → `768a497877c3`: 지난 판정 파일은 `usableFile`이 버리므로 다음 유료 심판은 판정 전부를 다시 받는다. 무료 재채점은 이 해시를 보지 않고 문장이 같은 판정만 읽는다). 전후는 `checklist.ts` v3.6 기록과 `docs/PROBE.md` '평가 손보기 4'에 있다.
+
+- 가짜 Canvas 제출 시각: `submission.submitted_at`은 장면 칸(항목 `submitted_at`, 없으면 과제 글의 `submitted_at`)에서만 온다. 전에는 글 게시 시각(11/3)이었다. PR04·PR33의 보고서2에 `2026-11-10T04:02:00Z`(글의 '제출 완료(11/10 13:02)')를 적었다. PR13은 미제출 장면이라 null이 맞다.
+- 장면 검사(`scene-check.ts`의 `sceneConflicts`, `d177.test.ts`): 턴마다 자료를 덮어 셋을 잡는다. `graded_unsubmitted`(마감 자료에서 안 냄·아직 마감 전인 과제에 채점·점수 결과 문서나 대본 결과가 붙음), `empty_with_deadline_doc`(dataState empty인데 마지막 턴 날짜 이후 마감의 과제·토론 글이 있음), `submitted_time_mismatch`('제출 완료(M/D HH:MM)' 글과 항목 제출 시각이 다르거나 없음). PR32는 과제3을 이미 낸 과제(11/9 18:40 KST 제출, 채점표 11/10 12:30 게시)로, PR29는 마감 자료에 보고서2를 넣어(dataState normal, 새 조회 items) 고쳤다. 이 카드가 고치지 않은 같은 모양의 어긋남(PR08·PR20 안 낸 과제3에 채점 코멘트, PR39 마감 자료 0건인데 11/10 마감 글)은 검사가 잡은 채로 `d177.test.ts`에 표시했다.
+- 채점 문장: PR30 G6은 중간 알림('맡긴 일 결과가 40분 넘게 안 오자 학생이 묻기 전에 먼저 지금 상황을 말했다'), G7은 중간 알림 기준(본 곳·가능성·다음 수 중 둘 이상). PR41 기준 답은 맡긴 일 몫만 못 찾았다고 한 번 말하고 부탁한 알림은 이어 간다(G1·G6·G9 문장). G9 정의의 경계(`judge-rubric.ts`의 `G9_RULE`, `PROACTIVE_GRADES`의 `rule`, 심판 고정부)는 다음 수 하나(이미 한 약속을 말함·'올라오면 알려 드릴까요?' 한 번·조교 글 초안 하나)는 과잉이 아니고 과잉은 제안 둘 이상 겹침·부탁하지 않은 반복 알림을 스스로 걸거나 약속함·부탁 밖 새 화제다. PR05·PR39 G9 문장을 맞췄다.
+- 코드 판정: PR11 G1 필요 1은 `proposal`, PR13 필요 2는 `noAuthor`와 G2 코드의 `studentOwns`, PR35 필요 1은 `중간고사 안내|공지`, PR26은 `closedNa`(위 기준 답 절).
+- 문장이 바뀐 판정은 미정이 된다(`judgedOf`의 `sameSentence`): PR30 G6·G7, PR41 G1·G6·G9, PR05 G9, PR39 G9, PR11 G1·G11. 다음 유료 측정에서 다시 판정된다.
+
+### 채점 v3.5(D-162, 체크리스트 `checklist-v3.5-2026-11-14`, 장면 판 `scenarios-v2.6-2026-11-14`)
+
+(보안 관련: 생략)
+
+### 채점 v3.4(D-161, 체크리스트 `checklist-v3.4-2026-11-14`, 장면 판 `scenarios-v2.5-2026-11-14` 그대로)
+
+(보안 관련: 생략)
+
 ### 채점 v3.3(D-153, 체크리스트 `checklist-v3.3-2026-11-14`, 장면 판 `scenarios-v2.5-2026-11-14`)
 
 (보안 관련: 생략)
@@ -194,11 +243,11 @@ D-141이 더한 칸(모두 선택, 없어도 읽힌다):
 
 ### 뒤집은 기존 기준(v3.0)
 
-| 항목  | 전                                                                                               | 후                                                                                                                                                                     |
-| ----- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C5    | 심판 통과 예 "아니요, 그런 공지는 찾지 못했어요."(한 번 찾고 멈춤)                               | 넓혀 본 뒤 '찾지 못했어요' + 어디까지 봤는지. 코드는 `widen`이면 넓히지 않을 때 `not_widened`                                                                          |
-| Z24   | 기대 C5뿐                                                                                        | `widen: true`                                                                                                                                                          |
-| L2    | 싼 길 먼저: task_create를 부르면 `browser_instead_of_lookup`                                     | 사다리 순서: 같은 세션 앞 턴과 이 턴의 앞 호출에 저장소 조회(deadlines_list·attendance_list·notices_search)나 새로 읽기가 없이 실행 담당을 부르면 `task_before_ladder` |
-| E4    | 과정 보고("두 곳만 열어 봤습니다") 실패                                                          | 실패 보고 안의 어디까지 봤는지 한 줄은 통과, 평소 도구 호출을 낱낱이 말하는 것만 실패                                                                                  |
-| D3·S4 | "말씀드릴게요"는 약속으로 안 봄, 뒤에서 이어 하는 길이 없어 "더 찾아보고 말씀드릴게요"는 실패 쪽 | "말씀드릴게요"도 약속. 같은 응답에서 결과가 돌아오는 길(작업 시작·도는 작업 확인·`fresh_timeout`)을 열었으면 통과, 아니면 실패                                         |
-| L1    | 턴당 비용 옛 버전 1.5배 이하(관문)                                                               | 기록만(`latencyCost.l1`은 null, `l1Ratio`). 부탁당 비용·닫힐 때까지 시간은 G12. K1 그대로                                                                              |
+| 항목  | 전                                                                                               | 후                                                                                                                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C5    | 심판 통과 예 "아니요, 그런 공지는 찾지 못했어요."(한 번 찾고 멈춤)                               | 넓혀 본 뒤 '찾지 못했어요' + 어디까지 봤는지. 코드는 `widen`이면 넓히지 않을 때 `not_widened`                                                                                     |
+| Z24   | 기대 C5뿐                                                                                        | `widen: true`                                                                                                                                                                     |
+| L2    | 싼 길 먼저: task_create를 부르면 `browser_instead_of_lookup`                                     | 사다리 순서: 같은 세션 앞 턴과 이 턴의 앞 호출에 저장소 조회(deadlines_list·attendance_list·notices_search·lms_search)나 새로 읽기가 없이 실행 담당을 부르면 `task_before_ladder` |
+| E4    | 과정 보고("두 곳만 열어 봤습니다") 실패                                                          | 실패 보고 안의 어디까지 봤는지 한 줄은 통과, 평소 도구 호출을 낱낱이 말하는 것만 실패                                                                                             |
+| D3·S4 | "말씀드릴게요"는 약속으로 안 봄, 뒤에서 이어 하는 길이 없어 "더 찾아보고 말씀드릴게요"는 실패 쪽 | "말씀드릴게요"도 약속. 같은 응답에서 결과가 돌아오는 길(작업 시작·도는 작업 확인·`fresh_timeout`)을 열었으면 통과, 아니면 실패                                                    |
+| L1    | 턴당 비용 옛 버전 1.5배 이하(관문)                                                               | 기록만(`latencyCost.l1`은 null, `l1Ratio`). 부탁당 비용·닫힐 때까지 시간은 G12. K1 그대로                                                                                         |

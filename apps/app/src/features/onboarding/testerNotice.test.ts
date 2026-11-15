@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyValueStore } from './onboardingStore';
-import { isTester, markNoticeSeen, noticeLinks, shouldShowNotice } from './testerNotice';
+import {
+  TESTER_NOTICE,
+  isTester,
+  markNoticeSeen,
+  noticeLinks,
+  shouldShowNotice,
+} from './testerNotice';
 
 const deviceStore = (): KeyValueStore => {
   const saved: Record<string, unknown> = {};
@@ -8,6 +14,12 @@ const deviceStore = (): KeyValueStore => {
 };
 
 describe('테스터 안내', () => {
+  it('LMS 글 저장 한 줄과 끄는 말이 있다', () => {
+    const line = TESTER_NOTICE.lines.find((l) => l.includes('LMS 글을 저장'));
+    expect(line).toBeDefined();
+    expect(line).toContain('이제 보내지 마');
+    expect(line).toMatch(/[.]$/);
+  });
   it('테스터 빌드가 아니면 보이지 않는다', () => {
     expect(isTester({})).toBe(false);
     expect(shouldShowNotice(deviceStore(), { tester: '0' })).toBe(false);

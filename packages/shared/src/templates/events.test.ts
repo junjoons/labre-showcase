@@ -3,6 +3,9 @@ import {
   CHECKIN_FALLBACK,
   RESULT_FAILED_OPEN_LINE,
   RESULT_SILENT_OPEN_LINE,
+  WAKE_FOLD_LINES,
+  WAKE_FOUND_LINE,
+  WAKE_OVERDUE_LINES,
   handoffText,
   syncNoticeLines,
   taskFailedLines,
@@ -21,6 +24,9 @@ const all = [
   ...CHECKIN_FALLBACK,
   RESULT_SILENT_OPEN_LINE,
   RESULT_FAILED_OPEN_LINE,
+  WAKE_FOUND_LINE,
+  ...WAKE_OVERDUE_LINES,
+  ...WAKE_FOLD_LINES,
 ];
 
 describe('이벤트 템플릿(D-50)', () => {

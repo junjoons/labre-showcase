@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 서브에이전트 transcript의 message.usage를 슬라이스별로 합산한다. LLM을 쓰지 않는다.
-// 위치: ~/.claude/projects/<프로젝트>/<세션ID>/subagents/agent-*.jsonl (재귀 탐색)
+// 위치: ~/.claude/projects/<프로젝트>/<세션ID>/subagents/agent-*.jsonl (재귀 탐색, --projects <dir>로 바꿈). 컨트롤타워 본문은 <프로젝트>/<세션ID>.jsonl.
+// 선택지: --no-write는 metrics.jsonl에 쓰지 않는다(재계산·시험용). transcript 글은 분류에만 쓰고 출력·metrics에 옮기지 않는다.
 // 귀속: 첫 assistant 응답 전 사용자 메시지 어디서든(Workflow는 릴레이 메시지가 먼저 오고 계산된 과제가 둘째다) 줄머리의 SLICE:<id>. review:·관리자 등 마커 없는 것은 별도 집계. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -18,9 +19,12 @@ const since = arg('--since') ?? old.find((m) => m.round === round)?.since ?? pri
 const sid = arg('--session') ?? process.env.CLAUDE_CODE_SESSION_ID;
 if (!sid) { console.error('$CLAUDE_CODE_SESSION_ID가 없다. --session <id>로 지정한다.'); process.exit(2); }
 
-const projects = join(homedir(), '.claude/projects');
-const files = [];
+const projects = arg('--projects') ?? join(homedir(), '.claude/projects');
+const noWrite = process.argv.includes('--no-write');
+const files = [], bodies = [];
 for (const p of readdirSync(projects)) {
+  const body = join(projects, p, `${sid}.jsonl`);
+  if (existsSync(body)) bodies.push(body);
   const dir = join(projects, p, sid);
   if (existsSync(dir)) files.push(...readdirSync(dir, { recursive: true }).filter((f) => /agent-.*\.jsonl$/.test(f)).map((f) => join(dir, f)));
 }
@@ -35,6 +39,15 @@ const slices = {}, models = {}, big = {}, reviews = { count: 0, effective: 0 };
 const isVerify = (use) => use?.name === 'Bash' && /\bnode\s+(?:\S*\/)?harness\/verify\.mjs/.test(use.input?.command ?? '');
 let unattributed = 0;
 const others = {};
+const readLines = (f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+// 몫 집계: 같은 message.id는 마지막 줄만, since·until 밖 줄은 뺀다. 이름은 몫(slices·tower·review·manager·other)
+const whole = { slices: zero(), tower: zero(), review: zero(), manager: zero(), other: zero() };
+const wholeModels = {};
+const addWhole = (share, lines) => {
+  const msgs = new Map();
+  for (const l of lines) if (l.type === 'assistant' && l.message?.usage && l.timestamp >= since && !(until && l.timestamp > until)) msgs.set(l.message.id, l.message);
+  for (const msg of msgs.values()) { add(whole[share], msg.usage); add((wholeModels[msg.model] ??= zero()), msg.usage); }
+};
 
 function classify(use) {
   const cmd = use?.input?.command ?? '';
@@ -45,11 +58,11 @@ function classify(use) {
 }
 
 for (const f of files) {
-  const lines = readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+  const lines = readLines(f);
   const firstAsst = lines.findIndex((l) => l.type === 'assistant');
   const head = lines.slice(0, firstAsst < 0 ? lines.length : firstAsst).filter((l) => l.type === 'user').map((l) => textOf(l.message?.content)).join('\n');
   const m = head.match(/^\s*SLICE:(\S+)/m);
-  if (!m) { unattributed++; const kind = /^\s*review:/m.test(head) ? 'review' : /harness-manager/.test(head) ? 'manager' : '기타'; others[kind] = (others[kind] ?? 0) + 1; continue; }
+  if (!m) { unattributed++; const kind = /^\s*review:/m.test(head) ? 'review' : /harness-manager/.test(head) ? 'manager' : '기타'; others[kind] = (others[kind] ?? 0) + 1; addWhole(kind === 'review' ? 'review' : kind === 'manager' ? 'manager' : 'other', lines); continue; }
   const s = (slices[m[1]] ??= { ...zero(), verifyRuns: 0, verifyFails: 0, models: [] });
   const usage = new Map(), uses = new Map(), own = zero();
   for (const l of lines) {
@@ -73,6 +86,7 @@ for (const f of files) {
       }
     }
   }
+  addWhole('slices', lines);
   for (const msg of usage.values()) {
     add(s, msg.usage);
     add(own, msg.usage);
@@ -82,15 +96,18 @@ for (const f of files) {
   if (/security-reviewer/.test(head) && total(own)) { reviews.count++; reviews.effective += effective(own); }
 }
 
+for (const b of bodies) addWhole('tower', readLines(b));
 for (const id of Object.keys(slices)) if (!total(slices[id])) delete slices[id]; // since 이전 활동뿐인 슬라이스는 제외
 const sum = zero();
 for (const k of Object.keys(sum)) sum[k] = Object.values(slices).reduce((a, s) => a + s[k], 0);
 const hit = (o) => { const d = o.input + o.cacheRead + o.cacheCreate; return d ? o.cacheRead / d : 0; };
 const retries = Object.values(slices).reduce((a, s) => a + s.verifyFails, 0); // verify 횟수가 아니라 실제 FAIL 수
 const n = Object.keys(slices).length;
-const entry = { round, since, until: until ?? new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, reviews, sliceCount: n, slices, models, big };
+const entry = { round, since, until: until ?? new Date().toISOString(), transcripts: files.length, unattributed, total: total(sum), effective: effective(sum), cacheHit: +hit(sum).toFixed(3), retries, reviews, sliceCount: n, slices, models, big,
+  // 새 칸: 슬라이스 밖 몫까지 센 전체(기존 칸은 하네스 슬라이스만이라 뜻이 그대로다)
+  whole: { shares: Object.fromEntries(Object.entries(whole).map(([k, o]) => [k, { total: total(o), effective: effective(o) }])), total: Object.values(whole).reduce((a, o) => a + total(o), 0), effective: Object.values(whole).reduce((a, o) => a + effective(o), 0), models: Object.fromEntries(Object.entries(wholeModels).map(([m, o]) => [m, { total: total(o), effective: effective(o) }])) } };
 // 다른 라운드의 usage.mjs와 동시에 돌아도 줄을 잃지 않게 lock 안에서 다시 읽고 원자적으로 쓴다
-withLock('metrics', () => {
+if (!noWrite) withLock('metrics', () => {
   const now = existsSync(metricsPath) ? readFileSync(metricsPath, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
   writeAtomic(fileURLToPath(metricsPath), [...now.filter((m) => m.round !== round), entry].map((m) => JSON.stringify(m) + '\n').join(''));
 });
@@ -103,6 +120,10 @@ if (prior) {
   const per = (m) => (m.sliceCount ? m.effective / m.sliceCount : 0);
   out.push(`직전 대비: 실효 ${k(entry.effective - prior.effective)}, 슬라이스당 실효 ${k(per(prior))}→${k(per(entry))}, 적중 ${(prior.cacheHit * 100).toFixed(1)}%→${(entry.cacheHit * 100).toFixed(1)}%, 재시도 ${prior.retries}→${retries}`);
 }
+const W = entry.whole, pct = (x) => (W.effective ? ((x / W.effective) * 100).toFixed(1) : '0.0');
+const label = { slices: '하네스 슬라이스', tower: '컨트롤타워', review: '리뷰 서브', manager: '관리자 서브', other: '그 밖 서브' };
+out.push(`몫(실효 ${k(W.effective)}): ` + Object.entries(W.shares).map(([n2, v]) => `${label[n2]} ${k(v.effective)} ${pct(v.effective)}%`).join(' · '));
+out.push('전체 모델별: ' + Object.entries(W.models).map(([m, v]) => `${m} ${k(v.effective)} ${pct(v.effective)}%`).join(' · '));
 out.push('모델별:', ...Object.entries(models).map(([m, o]) => `  ${m}: 총 ${k(total(o))}, 실효 ${k(effective(o))}, 적중 ${(hit(o) * 100).toFixed(1)}%`));
 out.push('낭비 상위 5(실효 기준):', ...rows.slice(0, 5).map(([id, s]) => `  ${id}: 실효 ${k(effective(s))}, verify ${s.verifyRuns}회(실패 ${s.verifyFails})`));
 out.push('큰 도구 결과 패턴:', ...Object.entries(big).sort((a, b) => b[1].chars - a[1].chars).slice(0, 5).map(([p, b]) => `  ${p}: ${b.count}건, 약 ${k(b.chars / 4)} 토큰 (예: ${b.sample})`));

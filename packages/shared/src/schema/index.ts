@@ -41,6 +41,8 @@ export const userItemSchema = z.object({
   item_type: lmsItemTypeSchema.nullable().optional(),
   opens_at: ts.nullable().optional(),
   submitted: z.boolean().optional(),
+  /** 낸 시각(028, D-203). 안 냈거나 모르면 null */
+  submitted_at: ts.nullable().optional(),
   lms_url: z.string().url().startsWith('https://').nullable().optional(),
   duration_sec: z.number().int().min(0).nullable().optional(),
 });

@@ -1,8 +1,17 @@
 import { Fragment, type ReactNode } from 'react';
-import { Linking, Text as RNText, View } from 'react-native';
+import { Text as RNText, useWindowDimensions, View } from 'react-native';
 import { Text, useTheme, type TextVariant } from '../../theme';
-import { listItemBodyStyle } from './bubbleSize';
-import { headingVariant, parseMarkdown, safeHref, type Block, type Inline } from './markdown';
+import {
+  BULLET_GAP,
+  blockGapBefore,
+  bulletColumnWidth,
+  listItemBodyStyle,
+  markdownSpacing,
+  type MarkdownSpacing,
+} from './bubbleSize';
+import { headingVariant, paragraphLines, type Block, type Inline } from './markdown';
+import { openLink } from './openLink';
+import { SectionChip } from './SectionChip';
 
 const MONO = 'Menlo';
 
@@ -38,11 +47,7 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
               <RNText
                 key={i}
                 accessibilityRole="link"
-                onPress={() => {
-                  // 만들 때 한 번 걸렀지만 열기 직전에 다시 확인한다.
-                  const href = safeHref(n.href);
-                  if (href) void Linking.openURL(href);
-                }}
+                onPress={() => openLink(n.href)}
                 style={{ color: colors.accentText, textDecorationLine: 'underline' }}
               >
                 <Inlines nodes={n.children} />
@@ -58,21 +63,37 @@ function Blocks({
   blocks,
   color,
   variant,
+  space,
+  inItem,
 }: {
   blocks: Block[];
   color: string;
   variant: TextVariant;
+  space: MarkdownSpacing;
+  /** 목록 항목 안: 항목 안 줄은 본문 행간 그대로(줄 사이를 더 띄우지 않는다) */
+  inItem?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, fontScale } = useBlockTheme();
   return (
-    <View style={{ gap: 6 }}>
+    <View>
       {blocks.map((b, i) => {
+        const marginTop = blockGapBefore(blocks[i - 1], b, space);
         switch (b.type) {
           case 'paragraph':
+            if (inItem)
+              return (
+                <Text key={i} variant={variant} style={{ color, marginTop }}>
+                  <Inlines nodes={b.children} />
+                </Text>
+              );
             return (
-              <Text key={i} variant={variant} style={{ color }}>
-                <Inlines nodes={b.children} />
-              </Text>
+              <View key={i} style={{ marginTop, gap: space.line }}>
+                {paragraphLines(b.children).map((line, k) => (
+                  <Text key={k} variant={variant} style={{ color }}>
+                    <Inlines nodes={line} />
+                  </Text>
+                ))}
+              </View>
             );
           case 'heading':
             return (
@@ -80,14 +101,23 @@ function Blocks({
                 key={i}
                 variant={headingVariant(b.level)}
                 accessibilityRole="header"
-                style={{ color, fontWeight: '700' }}
+                style={{ color, fontWeight: '700', marginTop }}
               >
                 <Inlines nodes={b.children} />
               </Text>
             );
+          case 'chip':
+            return (
+              <View key={i} style={{ marginTop }}>
+                <SectionChip chipKey={b.key} label={b.label} count={b.count} />
+              </View>
+            );
           case 'code':
             return (
-              <View key={i} style={{ borderRadius: 10, padding: 10, backgroundColor: colors.fill }}>
+              <View
+                key={i}
+                style={{ marginTop, borderRadius: 10, padding: 10, backgroundColor: colors.fill }}
+              >
                 <Text variant="footnote" selectable style={{ fontFamily: MONO, color }}>
                   {b.text}
                 </Text>
@@ -95,18 +125,28 @@ function Blocks({
             );
           case 'list':
             return (
-              <View key={i} style={{ gap: 4 }}>
+              <View key={i} style={{ marginTop, gap: space.item }}>
                 {b.items.map((item, k) => (
-                  <View key={k} style={{ flexDirection: 'row', gap: 6 }}>
+                  <View key={k} style={{ flexDirection: 'row', gap: BULLET_GAP }}>
+                    {/* 글머리 칸은 고정 폭이라 긴 항목의 둘째 줄이 글머리 뒤 글 시작에 맞는다. VoiceOver는 글머리를 읽지 않는다. */}
                     <Text
                       variant={variant}
-                      tabular
-                      style={{ color, minWidth: b.ordered ? 24 : 12 }}
+                      tabular={b.ordered}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      style={{
+                        color: colors.fg3,
+                        width: bulletColumnWidth(b.ordered, fontScale),
+                        textAlign: b.ordered ? 'right' : 'left',
+                      }}
                     >
                       {b.ordered ? `${b.start + k}.` : '•'}
                     </Text>
                     <View style={listItemBodyStyle}>
-                      <Blocks blocks={item} color={color} variant={variant} />
+                      <Blocks blocks={item} color={color} variant={variant} space={space} inItem />
                     </View>
                   </View>
                 ))}
@@ -118,16 +158,26 @@ function Blocks({
   );
 }
 
+function useBlockTheme() {
+  const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  return { colors, fontScale };
+}
+
 /** 어시스턴트 말풍선 본문. Markdown을 RN 요소로 그린다(원시 HTML은 글자 그대로). */
 export function MarkdownText({
-  text,
+  blocks,
   color,
   variant = 'body',
 }: {
-  text: string;
+  /** parseMarkdown 결과(말풍선이 폭을 정하려고 먼저 읽는다) */
+  blocks: Block[];
   color: string;
   /** 본문(19). 상태 안내 말풍선은 statusLine(17/24) */
   variant?: TextVariant;
 }) {
-  return <Blocks blocks={parseMarkdown(text)} color={color} variant={variant} />;
+  const { fontScale } = useWindowDimensions();
+  return (
+    <Blocks blocks={blocks} color={color} variant={variant} space={markdownSpacing(fontScale)} />
+  );
 }

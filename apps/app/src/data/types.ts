@@ -2,6 +2,7 @@ import type { Clock } from '../../../../packages/shared/src/ports/index';
 import type { MemoryKind, ReplyTone } from '../../../../packages/shared/src/schema/memory';
 import type { RoutineStatus } from '../../../../packages/shared/src/schema/routine';
 import type { RoutineView } from '../../../../packages/shared/src/templates/routine';
+import type { RecordingApi } from './recordings';
 
 export type { Clock };
 
@@ -124,7 +125,7 @@ export type RoutineItem = Omit<RoutineView, 'status'> & {
 export type RoutineSet = 'active' | 'paused' | 'cancelled';
 
 /** 화면이 쓰는 조회와 응답 전부. Supabase 제공자도 같은 인터페이스를 구현한다. */
-export interface DataProvider {
+export interface DataProvider extends RecordingApi {
   /** 화면이 쓰는 현재 시각. 목 모드는 데이터 기준일에 고정, Supabase는 실제 시각. */
   now(): Date;
   getProfile(): Promise<Profile>;

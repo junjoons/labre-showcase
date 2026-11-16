@@ -38,6 +38,8 @@
     "live:hy-canvas-probe": "node scripts/live/run.mjs live:hy-canvas-probe",
     "live:hy-learningx-probe": "node scripts/live/run.mjs live:hy-learningx-probe",
     "live:extract": "node scripts/live/run.mjs live:extract",
+    "live:stt": "node scripts/live/run.mjs live:stt",
+    "live:lecture-notes": "node scripts/live/run.mjs live:lecture-notes",
     "live:chat-eval": "node scripts/live/run.mjs live:chat-eval",
     "live:e2e": "node scripts/live/run.mjs live:e2e",
     "qa:e2e:dry": "node --env-file=.env.local --experimental-transform-types scripts/qa/e2e/index.mjs --dry",

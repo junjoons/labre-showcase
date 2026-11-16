@@ -33,6 +33,9 @@ export const TRAILER =
   'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>' +
   (/^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(sessionUrl) ? `\nClaude-Session: ${sessionUrl}` : '');
 
+// 다른 설계가 흡수해 접은 카드. 제목 앞머리 '[대체됨'이 표시다(state에는 pass|blocked만 있어 거기에 쓸 수 없다). next·round·round-summary가 이 한 곳을 본다.
+export const superseded = (s) => /^\[대체됨/.test(s?.title ?? '');
+
 export const pathSpecs = (s) => s.paths.map((p) => (p.includes('*') ? `:(glob)${p}` : p));
 // 처리량 모드 하위 레인: 같은 레인의 다른 하위 레인이 지금 잡고 있는 패키지는 이 슬라이스의 verify·커밋 범위에서 뺀다.
 // normal 모드에는 잡힌 하위 레인이 없으므로 범위가 예전과 같다.

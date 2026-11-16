@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { headingVariant, parseInline, parseMarkdown, safeHref } from './markdown';
+import { chipLine } from '../../../../../packages/shared/src/templates/chips';
+import {
+  headingVariant,
+  isRich,
+  paragraphLines,
+  parseHeading,
+  parseInline,
+  parseMarkdown,
+  safeHref,
+} from './markdown';
 
-const t = (text: string) => ({ type: 'text', text });
+const t = (text: string) => ({ type: 'text' as const, text });
 
 describe('safeHref(링크 판정)', () => {
   it('http와 https만 연다', () => {
@@ -212,5 +221,132 @@ describe('parseMarkdown', () => {
   });
   it('CRLF를 줄바꿈으로 읽는다', () => {
     expect(parseMarkdown('a\r\n\r\nb')).toHaveLength(2);
+  });
+});
+
+describe('칩 줄(D-194)', () => {
+  it("옛 앱은 '### 📝 과제 · 3개'를 굵은 제목 줄로 그린다(지금 제목 경로, 표기 고정)", () => {
+    expect(parseHeading(chipLine('assignment', { count: 3 }))).toEqual({
+      level: 3,
+      children: [t('📝 과제 · 3개')],
+    });
+    expect(headingVariant(3)).toBe('bodyStrong');
+    // 과목 이름의 표기 문자는 이스케이프되어 옛 앱에서도 링크·강조가 되지 않는다.
+    expect(parseHeading(chipLine('course', { label: '[x](https://e.com)' }))).toEqual({
+      level: 3,
+      children: [t('📘 [x](https://e.com)')],
+    });
+  });
+  it('칩 줄은 chip 블록, 아니면 지금처럼 제목', () => {
+    expect(parseMarkdown('### 📝 과제 · 3개\n### 📘 회로이론')).toEqual([
+      { type: 'chip', key: 'assignment', label: '과제', count: 3 },
+      { type: 'chip', key: 'course', label: '회로이론', count: null },
+    ]);
+    expect(parseMarkdown('### 📝 숙제')).toEqual([
+      { type: 'heading', level: 3, children: [t('📝 숙제')] },
+    ]);
+    expect(parseMarkdown('### 📝 과제 · 0개')[0]!.type).toBe('heading');
+  });
+  it('문단 첫 줄이 옛 머리면 칩 + 이어지는 줄은 비순서 목록 항목', () => {
+    const blocks = parseMarkdown(
+      '이번 주 마감 2건이에요.\n\n[오늘]\n[퀴즈 2](https://e.com/q) · 11/15(일) 23:59 · D-day\n\n[회로이론\\(1\\)]\n과제 3 · D-3\n과제 4 · D-4',
+    );
+    expect(blocks).toEqual([
+      { type: 'paragraph', children: [t('이번 주 마감 2건이에요.')] },
+      { type: 'chip', key: 'today', label: '오늘', count: null },
+      {
+        type: 'list',
+        ordered: false,
+        start: 1,
+        items: [
+          [
+            {
+              type: 'paragraph',
+              children: [
+                { type: 'link', href: 'https://e.com/q', children: [t('퀴즈 2')] },
+                t(' · 11/15(일) 23:59 · D-day'),
+              ],
+            },
+          ],
+        ],
+      },
+      { type: 'chip', key: 'course', label: '회로이론(1)', count: null },
+      {
+        type: 'list',
+        ordered: false,
+        start: 1,
+        items: [
+          [{ type: 'paragraph', children: [t('과제 3 · D-3')] }],
+          [{ type: 'paragraph', children: [t('과제 4 · D-4')] }],
+        ],
+      },
+    ]);
+  });
+  it('문단 가운데의 [머리]·링크 줄·이스케이프는 머리가 아니다', () => {
+    expect(parseMarkdown('앞 줄\n[오늘]')[0]!.type).toBe('paragraph');
+    expect(parseMarkdown('[공지](https://e.com)\n다음')[0]!.type).toBe('paragraph');
+    expect(parseMarkdown('\\[오늘]')).toEqual([{ type: 'paragraph', children: [t('[오늘]')] }]);
+  });
+  it('혼자 있는 옛 머리는 칩만', () => {
+    expect(parseMarkdown('[다음 마감]')).toEqual([
+      { type: 'chip', key: 'next', label: '다음 마감', count: null },
+    ]);
+  });
+});
+
+describe('글머리 •(D-194)', () => {
+  it("'• '도 비순서 글머리, 다른 글머리와 한 목록", () => {
+    const [l] = parseMarkdown('• 가\n- 나');
+    expect(l).toMatchObject({ type: 'list', ordered: false });
+    expect((l as { items: unknown[] }).items).toHaveLength(2);
+  });
+  it("'•'에 빈칸이 없으면 글자", () => {
+    expect(parseMarkdown('•가')[0]!.type).toBe('paragraph');
+  });
+});
+
+describe('paragraphLines(문단 안 줄 배열)', () => {
+  it('줄바꿈마다 나누고 서식은 줄마다 이어 감싼다', () => {
+    const [p] = parseMarkdown('첫 줄\n**굵게\n이어서** 끝\n셋째');
+    expect(p!.type).toBe('paragraph');
+    const lines = paragraphLines(p!.type === 'paragraph' ? p!.children : []);
+    expect(lines).toEqual([
+      [t('첫 줄')],
+      [{ type: 'strong', children: [t('굵게')] }],
+      [{ type: 'strong', children: [t('이어서')] }, t(' 끝')],
+      [t('셋째')],
+    ]);
+  });
+  it('한 줄이면 그대로 한 줄', () => {
+    expect(paragraphLines([t('하나')])).toEqual([[t('하나')]]);
+  });
+  it('링크 라벨 안 줄바꿈도 같은 주소로 나눈다', () => {
+    expect(
+      paragraphLines([{ type: 'link', href: 'https://e.com', children: [t('a\nb')] }]),
+    ).toEqual([
+      [{ type: 'link', href: 'https://e.com', children: [t('a')] }],
+      [{ type: 'link', href: 'https://e.com', children: [t('b')] }],
+    ]);
+  });
+});
+
+describe('isRich(넓은 말풍선 판정)', () => {
+  it('목록·칩·제목·코드 블록이 있으면 true', () => {
+    expect(isRich(parseMarkdown('- 가'))).toBe(true);
+    expect(isRich(parseMarkdown('### 📝 과제'))).toBe(true);
+    expect(isRich(parseMarkdown('## 제목'))).toBe(true);
+    expect(isRich(parseMarkdown('```\nx\n```'))).toBe(true);
+    expect(isRich(parseMarkdown('[오늘]'))).toBe(true);
+  });
+  it('세 줄 이상 문단이나 블록 3개 이상이면 true', () => {
+    expect(isRich(parseMarkdown('가\n나\n다'))).toBe(true);
+    expect(isRich(parseMarkdown('가\n\n나\n\n다'))).toBe(true);
+  });
+  it('짧은 말은 false', () => {
+    expect(isRich(parseMarkdown('언제든 물어보세요.'))).toBe(false);
+    expect(isRich(parseMarkdown('가\n나'))).toBe(false);
+    expect(isRich(parseMarkdown('가\n\n나'))).toBe(false);
+    expect(isRich(parseMarkdown('**굵게** [링크](https://e.com)'))).toBe(false);
+    expect(isRich([])).toBe(false);
   });
 });

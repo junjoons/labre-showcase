@@ -2,6 +2,8 @@
 // 날짜·과목명·출결 값은 DB 필드에서 넣는다. 모델 글에 맡기지 않는다(규칙 6). 마감 표는 쓰지 않는다(deadlines_list 몫).
 import { formatDay, seoulYmd } from '../date/seoul';
 import type { AttendanceState } from '../schema/enums';
+import { escapeMarkdown } from './answers';
+import { chipLine } from './chips';
 
 /** LMS 과목명 앞의 학기·학수번호 접두(예: 202600XX00000_). 보이는 글에서만 뗀다 */
 const COURSE_CODE = /^[0-9A-Z]{6,}_/;
@@ -37,8 +39,6 @@ const LABEL: Record<AttendanceState, string> = {
   pending: '미결',
   unknown: '확인 필요',
 };
-/** 요약 줄에 늘 쓰는 순서. unknown은 있을 때만 붙인다 */
-const SHOWN: AttendanceState[] = ['present', 'excused', 'late', 'absent', 'pending'];
 const OFFSET_MS = 9 * 3600_000;
 
 function hm(d: Date): string {
@@ -67,10 +67,12 @@ export function summarizeAttendance(items: AttendanceItem[]): AttendanceSummary[
   return [...by.values()].sort((a, b) => a.course.localeCompare(b.course));
 }
 
+/** 요약 줄(D-196): "출석 N · 지각 N · 결석 N (학습요소 N개)". 공결·미결·확인 필요는 있을 때만 결석 뒤에 붙는다 */
 function summaryLine(s: AttendanceSummary): string {
-  const parts = SHOWN.map((k) => `${LABEL[k]} ${s[k]}`);
-  if (s.unknown > 0) parts.push(`${LABEL.unknown} ${s.unknown}`);
-  return `총 학습요소 ${s.total}개 중 ${parts.join(', ')}`;
+  const parts = (['present', 'late', 'absent'] as const).map((k) => `${LABEL[k]} ${s[k]}`);
+  for (const k of ['excused', 'pending', 'unknown'] as const)
+    if (s[k] > 0) parts.push(`${LABEL[k]} ${s[k]}`);
+  return `${parts.join(' · ')} (학습요소 ${s.total}개)`;
 }
 
 /** 제목의 날짜 표기("03/05(목)", "3/5") */
@@ -113,13 +115,13 @@ export function shortAttendanceTitle(title: string): string {
 
 /**
  * 출결 항목 한 줄(D-52): "<M/D(요일)> <수업|영상> <결석|지각|공결>", 영상이면 짧은 표시를 붙인다.
- * 날짜·종류·상태는 DB 필드에서 넣고, 출석부 제목은 쓰지 않아 사람 이름이 보일 수 없다(규칙 6)
+ * 날짜·종류·상태는 DB 필드에서 넣고, 출석부 제목은 쓰지 않아 사람 이름이 보일 수 없다(규칙 6). 짧은 표시는 escapeMarkdown(D-196)
  */
 export function attendanceItemLine(item: AttendanceItem, now: Date): string {
   const klass = isClassTitle(item.title);
   const day = item.due_at ? `${formatDay(seoulYmd(new Date(item.due_at)), now, 'short')} ` : '';
   const short = klass ? '' : shortAttendanceTitle(item.title);
-  return `${day}${klass ? '수업' : '영상'} ${LABEL[item.status]}${short ? ` ${short}` : ''}`;
+  return `${day}${klass ? '수업' : '영상'} ${LABEL[item.status]}${short ? ` ${escapeMarkdown(short)}` : ''}`;
 }
 
 /** 목록에 보이는 결석·지각 항목 수. 나머지는 "외 N건"이다 */
@@ -151,28 +153,41 @@ export function attendanceText(input: {
 }): string {
   const { course, items, syncedAt, now, fresh = false } = input;
   const at = `${formatDay(seoulYmd(syncedAt), now, 'short')} ${hm(syncedAt)}`;
-  const label = course === null ? '전체 과목' : courseLabel(course);
+  const label = course === null ? '전체 과목' : escapeMarkdown(courseLabel(course));
   const minutes = Math.max(0, Math.floor((now.getTime() - syncedAt.getTime()) / 60_000));
   const head = fresh
     ? [`${label} 출결 · 방금 LMS에서 확인 (${at})`]
     : [`${label} 출결 · ${minutes}분 전에 확인한 기록 (${at})`, STALE_NOTE];
+  // 과목마다 과목 칩 + 요약 줄 + 결석·지각 글머리(D-196). 칩 앞은 빈 줄
+  const courseBlock = (
+    name: string,
+    s: AttendanceSummary,
+    rows: AttendanceItem[],
+    none: boolean,
+  ) => [
+    '',
+    chipLine('course', { label: courseLabel(name) }),
+    summaryLine(s),
+    ...(() => {
+      const lines = problemLines(rows, now);
+      return lines.length > 0 || !none ? lines : ['결석·지각 없음'];
+    })(),
+  ];
   if (course !== null) {
     const [summary] = summarizeAttendance(items);
     if (!summary) return [...head, 'LMS에 이 과목의 출결 항목이 없어요.'].join('\n');
-    const lines = problemLines(items, now);
-    return [...head, summaryLine(summary), ...(lines.length > 0 ? lines : ['결석·지각 없음'])].join(
-      '\n',
-    );
+    return [...head, ...courseBlock(course, summary, items, true)].join('\n');
   }
   return [
     ...head,
-    ...summarizeAttendance(items).flatMap((s) => [
-      `${courseLabel(s.course)}: ${summaryLine(s)}`,
-      ...problemLines(
+    ...summarizeAttendance(items).flatMap((s) =>
+      courseBlock(
+        s.course,
+        s,
         items.filter((r) => r.course === s.course),
-        now,
+        false,
       ),
-    ]),
+    ),
   ].join('\n');
 }
 

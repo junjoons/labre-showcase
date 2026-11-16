@@ -1,6 +1,8 @@
 // 대화 담당이 조회 도구로 바로 보여 주는 답(D-48). 날짜·제목·링크는 DB 값에서 넣는다(규칙 6). 모델 말풍선은 숫자·날짜를 못 쓴다.
 import { dDay, formatDay, seoulYmd } from '../date/seoul';
 import { isDeadlineLine } from '../schema/memory';
+import { chipLine, type ChipKey } from './chips';
+import { lmsLink } from './links';
 import { courseLabel } from './lms';
 
 const MAX_LINES = 10;
@@ -19,8 +21,10 @@ export interface DeadlineRow {
   type?: 'assignment' | 'discussion' | null;
   /** 열리는 날(D-73, user_items.opens_at). 미래일 때만 "시작 ~ 마감" 꼴 */
   opens_at?: string | null;
-  /** LMS 항목 주소(D-73, user_items.lms_url). 과제·토론 줄에만 붙인다 */
+  /** LMS 항목 주소(D-73, user_items.lms_url). LMS 모양이면 제목을 링크로(D-196, lmsLink로 다시 만든 것만) */
   url?: string | null;
+  /** 시각 미정(D-219, user_items.due_time_unknown). due_at은 그날 23:59지만 날짜만 말한다 */
+  due_time_unknown?: boolean | null;
 }
 
 const OFFSET_MS = 9 * 3600_000;
@@ -56,10 +60,16 @@ const minutesOf = (i: DeadlineRow) => (!i.type && i.minutes && i.minutes > 0 ? i
 const titleOf = (i: DeadlineRow) => (i.type === 'discussion' ? `토론: ${i.title}` : i.title);
 const TYPE_WORD = { assignment: '과제', discussion: '토론' } as const;
 
+/** 마감 날짜와 시각. 시각 미정(D-219)이면 날짜만 */
+function dueAt(i: DeadlineRow, now: Date): string {
+  const due = new Date(i.due_at);
+  const day = formatDay(seoulYmd(due), now, 'short');
+  return i.due_time_unknown ? day : `${day} ${hm(due)}`;
+}
+
 /** 마감 일시. 열리는 날이 미래인 과제·토론은 "M/D(요일) 시작 ~ M/D(요일) HH:MM 마감" */
 function dueText(i: DeadlineRow, now: Date): string {
-  const due = new Date(i.due_at);
-  const at = `${formatDay(seoulYmd(due), now, 'short')} ${hm(due)}`;
+  const at = dueAt(i, now);
   const opens = i.type && i.opens_at ? new Date(i.opens_at) : null;
   if (!opens || !(opens.getTime() > now.getTime())) return at;
   return `${formatDay(seoulYmd(opens), now, 'short')} 시작 ~ ${at} 마감`;
@@ -105,32 +115,22 @@ function formatLine(
 }
 
 /**
- * 이미 정렬한 항목을 "[과목]" 묶음 줄로. 항목 줄은 "제목 · M/D(요일) HH:MM · 영상 N분 · 지났어요". 학생 형식(line)이
+ * 이미 정렬한 항목을 과목 칩 묶음으로(D-196, 루틴·브리핑 본문). 항목 줄은 목록과 같은 줄 함수(itemBlock)다. 학생 형식(line)이
  * 있으면 항목 줄을 그 형식으로 쓰고, 형식에 {course}가 있으면 묶음 머리를 빼고 빈 줄도 넣지 않는다
  */
 function groupLines(items: DeadlineRow[], now: Date, line?: string | null): string[] {
   const custom = line && isDeadlineLine(line) ? line : null;
   if (custom?.includes('{course}')) return items.map((item) => formatLine(custom, item, now));
   const out: string[] = [];
-  let current: string | null = null;
-  for (const item of items) {
-    const key = courseKey(item);
-    if (key !== current) {
-      if (current !== null) out.push('');
-      if (key) out.push(`[${key}]`);
-      current = key;
-    }
-    if (custom) {
-      out.push(formatLine(custom, item, now));
-      continue;
-    }
-    const due = new Date(item.due_at);
-    const parts = [titleOf(item), dueText(item, now)];
-    const minutes = minutesOf(item);
-    if (minutes) parts.push(`영상 ${minutes}분`);
-    if (due.getTime() < now.getTime()) parts.push('지났어요');
-    if (item.type && item.url) parts.push(item.url);
-    out.push(parts.join(' · '));
+  for (const group of runsBy(items, courseKey)) {
+    const key = courseKey(group[0] as DeadlineRow);
+    if (out.length > 0) out.push('');
+    out.push(
+      ...itemBlock(key ? { key: 'course', label: key } : null, group, now, {
+        course: false,
+        custom,
+      }).lines,
+    );
   }
   return out;
 }
@@ -207,37 +207,134 @@ export const oneLine = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export type DeadlineView = 'by_due' | 'by_course';
+export type DeadlineView = 'by_due' | 'by_course' | 'by_type';
 
 /** 코드 첫 줄: 모델이 첫 줄을 쓰지 않았을 때 목록 앞에 붙는다("내일까지 마감 2건이에요.") */
 export function deadlineFirstLine(label: string, count: number): string {
   return count === 0 ? `${label} 마감은 없어요.` : `${label} 마감 ${count}건이에요.`;
 }
 
-const LINK_URL = /^https:\/\/[^\s()<>\\]+$/;
+type ItemKind = 'assignment' | 'discussion' | 'video' | 'other';
+/** 종류: 과제·토론은 user_items.item_type, 길이가 있는 영상은 출결 영상, 그 밖(퀴즈 등)은 그 밖의 마감 */
+const kindOf = (i: DeadlineRow): ItemKind => i.type ?? (minutesOf(i) ? 'video' : 'other');
+const KIND_ORDER: ItemKind[] = ['assignment', 'discussion', 'video', 'other'];
+/** 같은 과목·출결 영상·같은 마감 시각이 이만큼 이상이면 한 줄로 묶는다 */
+export const BUNDLE_MIN = 3;
 
-/** 항목 줄 하나: 링크 제목 · (과목) · 마감 · D-n 또는 지났어요 · 영상 길이. 학생 형식(custom)이 있으면 그 형식 */
-function listLine(
+/** 이어 있는 같은 키끼리 묶음(순서 그대로) */
+function runsBy<T>(rows: readonly T[], key: (row: T) => string): T[][] {
+  const out: T[][] = [];
+  for (const row of rows) {
+    const last = out.at(-1);
+    if (last && key(last[0] as T) === key(row)) last.push(row);
+    else out.push([row]);
+  }
+  return out;
+}
+
+/** 링크 제목: escapeMarkdown한 제목, LMS 모양 주소면 [제목](다시 만든 주소) */
+function linkTitle(text: string, url: string | null | undefined): string {
+  const title = escapeMarkdown(text);
+  const link = lmsLink(url);
+  return link ? `[${title}](${link})` : title;
+}
+
+/** 마감 꼬리 앞부분: 열리는 날이 미래면 "M/D(요일) 열림 ~ M/D(요일) HH:MM", 아니면 "~M/D(요일) HH:MM" */
+function dueTail(i: DeadlineRow, now: Date) {
+  const due = new Date(i.due_at);
+  const at = dueAt(i, now);
+  const opens = i.opens_at ? seoulYmd(new Date(i.opens_at)) : null;
+  const today = seoulYmd(now);
+  const past = due.getTime() < now.getTime();
+  const days = dDay(seoulYmd(due), now);
+  const future = opens !== null && opens > today;
+  return {
+    future,
+    opensToday: opens === today,
+    text: future ? `${formatDay(opens, now, 'short')} 열림 ~ ${at}` : `~${at}`,
+    past,
+    // 열리는 날이 미래면 "열림 ~ 마감"이 남은 때를 말한다(D-n 없음)
+    dday: past || future ? null : days <= 0 ? 'D-day' : `D-${days}`,
+  };
+}
+
+/**
+ * 항목 줄 하나(D-196): "- 제목(링크) (꼬리)". 꼬리는 (과목 ·) ~마감 · D-n에 있는 것만 영상 N분 · 오늘 열림 · 지났어요 · 새로.
+ * 열리는 날이 미래면 "(예정) " 앞머리와 "M/D(요일) 열림 ~ 마감"(D-n 없음). 학생 형식(custom)이 있으면 그 형식 그대로(글머리 없음)
+ */
+function itemLine(
   item: DeadlineRow,
   now: Date,
-  opts: { course: boolean; custom: string | null },
+  opts: { course: boolean; custom: string | null; isNew?: boolean },
 ): string {
   if (opts.custom) return formatLine(opts.custom, item, now, escapeMarkdown);
-  const title = escapeMarkdown(titleOf(item));
-  const link = item.type && item.url && LINK_URL.test(item.url) ? `[${title}](${item.url})` : title;
-  const due = new Date(item.due_at);
-  const parts = [link];
+  const d = dueTail(item, now);
+  const parts: string[] = [];
   if (opts.course && item.course) parts.push(escapeMarkdown(courseKey(item)));
-  parts.push(dueText(item, now));
-  if (due.getTime() < now.getTime()) parts.push('지났어요');
-  else {
-    const days = dDay(seoulYmd(due), now);
-    parts.push(days <= 0 ? 'D-day' : `D-${days}`);
-  }
+  parts.push(d.text);
+  if (d.dday) parts.push(d.dday);
   const minutes = minutesOf(item);
   if (minutes) parts.push(`영상 ${minutes}분`);
-  return parts.join(' · ');
+  if (d.opensToday) parts.push('오늘 열림');
+  if (d.past) parts.push('지났어요');
+  if (opts.isNew) parts.push('새로');
+  return `- ${d.future ? '(예정) ' : ''}${linkTitle(titleOf(item), item.url)} (${parts.join(' · ')})`;
 }
+
+/** 한 줄로 묶는 영상 키(같은 과목·같은 마감 시각). 영상이 아니면 null */
+const bundleKey = (i: DeadlineRow) =>
+  kindOf(i) === 'video' ? `${courseKey(i)}\u0000${i.due_at}` : null;
+
+/**
+ * 묶음 하나: 칩 머리(있으면, 개수 = 항목 수) + 항목 줄. 같은 과목·출결 영상·같은 마감 시각이 BUNDLE_MIN개 이상이면 첫 자리에 한 줄
+ * "- <과목> 출결 영상 N개 (~마감 · D-n): [제목](주소) · …"(course가 false면 과목을 뺀다). 학생 형식이면 묶지 않는다.
+ * order는 화면 순서(묶인 줄 안은 왼쪽부터)다
+ */
+function itemBlock<T extends DeadlineRow>(
+  head: { key: ChipKey; label?: string } | null,
+  rows: readonly T[],
+  now: Date,
+  opts: { course: boolean; custom: string | null; isNew?: (row: T) => boolean },
+): { lines: string[]; order: T[] } {
+  const lines: string[] = head
+    ? [chipLine(head.key, { ...(head.label ? { label: head.label } : {}), count: rows.length })]
+    : [];
+  const order: T[] = [];
+  const counts = new Map<string, number>();
+  if (!opts.custom)
+    for (const r of rows) {
+      const k = bundleKey(r);
+      if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+  const done = new Set<string>();
+  for (const row of rows) {
+    const k = bundleKey(row);
+    if (k && (counts.get(k) ?? 0) >= BUNDLE_MIN) {
+      if (done.has(k)) continue;
+      done.add(k);
+      const group = rows.filter((r) => bundleKey(r) === k);
+      const d = dueTail(row, now);
+      const name = opts.course && row.course ? `${escapeMarkdown(courseKey(row))} ` : '';
+      const tail = [d.text, d.past ? '지났어요' : d.dday].filter(Boolean).join(' · ');
+      const links = group.map((r) => linkTitle(r.title, r.url)).join(' · ');
+      lines.push(`- ${name}출결 영상 ${group.length}개 (${tail}): ${links}`);
+      order.push(...group);
+      continue;
+    }
+    lines.push(
+      itemLine(row, now, {
+        course: opts.course,
+        custom: opts.custom,
+        isNew: opts.isNew?.(row) === true,
+      }),
+    );
+    order.push(row);
+  }
+  return { lines, order };
+}
+
+/** 같은 목록 비교(D-61)용: '새로' 꼬리를 뗀 글. 이스케이프된 제목 안의 '\)'는 건드리지 않는다 */
+export const withoutNewTag = (text: string): string => text.replace(/ · 새로\)/g, ')');
 
 /** 실제로 0건인 수강 과목 각주: "도시문화는 이번 주 남은 게 없어요." */
 function emptyCoursesNote(names: string[], label: string): string {
@@ -247,9 +344,11 @@ function emptyCoursesNote(names: string[], label: string): string {
 }
 
 /**
- * 마감 목록 글(첫 줄 없음). by_course는 과목 머리 + 항목 줄(열리는 날은 미래일 때만), by_due는 지난 마감·오늘·내일·그 뒤 묶음.
+ * 마감 목록 글(첫 줄 없음, D-196 모양). 묶음 머리는 칩 줄: by_due는 지난 마감·오늘·내일·그 뒤(·다음 마감) time 칩, by_course는
+ * 과목 칩, by_type은 과제·토론·출결 영상·그 밖의 마감 kind 칩. 항목은 "- 제목(링크) (꼬리)"이고 by_due·by_type 꼬리는 과목부터.
  * 상한은 LIST_CAP건이되 지난 마감·오늘·내일 항목은 다 보이고(그만큼 나머지 자리가 줄어든다) 넘친 수는 "외 N건"이다. all이면 전부.
- * 기간 안이 비면 다음 마감 NEXT_PREVIEW건. 보인 항목은 화면 순서(위부터)로 shown에 돌려준다(item_update 번호의 기준)
+ * 기간 안이 비면 다음 마감 NEXT_PREVIEW건. 보인 항목은 화면 순서(위부터, 묶인 줄 안은 왼쪽부터)로 shown에 돌려준다(item_update
+ * 번호의 기준). isNew는 직전에 보인 같은 목록과 견주어 새로 생긴 항목이다(견줄 목록이 없으면 넘기지 않는다)
  */
 export function deadlineListText<T extends DeadlineRow>(input: {
   view: DeadlineView;
@@ -264,25 +363,32 @@ export function deadlineListText<T extends DeadlineRow>(input: {
   line?: string | null;
   /** 상한 없이 전부 */
   all?: boolean;
-  /** 기간 안에 실제로 0건인 수강 과목(DB 과목명). by_course 각주 */
+  /** 기간 안에 실제로 0건인 수강 과목(DB 과목명). by_course·by_type 각주 */
   emptyCourses?: string[];
   /** 기간 말(각주 문장에 쓴다) */
   label?: string;
   /** 동기화 데이터로 답할 때 그 데이터가 몇 분 전 것인지 */
   staleMinutes?: number | null;
+  /** 직전에 보인 같은 목록에 없던 항목인지(꼬리 '새로') */
+  isNew?: (row: T) => boolean;
 }): { text: string; shown: T[]; hidden: number } {
-  const { view, items, next, overdue, now, line, all, emptyCourses, label, staleMinutes } = input;
+  const { view, items, next, overdue, now, line, all, emptyCourses, label, staleMinutes, isNew } =
+    input;
   const custom = line && isDeadlineLine(line) ? line : null;
   const flat = !!custom?.includes('{course}');
   const dayOf = (i: T) => dDay(seoulYmd(new Date(i.due_at)), now);
   const byTime = (a: T, b: T) => a.due_at.localeCompare(b.due_at);
-  const block = (header: string | null, rows: T[], course: boolean) =>
-    [
-      ...(header && !flat ? [`[${escapeMarkdown(header)}]`] : []),
-      ...rows.map((r) => listLine(r, now, { course: course && !custom, custom })),
-    ].join('\n');
   const blocks: string[] = [];
   const shown: T[] = [];
+  const block = (head: { key: ChipKey; label?: string } | null, rows: T[], course: boolean) => {
+    const out = itemBlock(flat ? null : head, rows, now, {
+      course: course && !custom,
+      custom,
+      ...(isNew ? { isNew } : {}),
+    });
+    blocks.push(out.lines.join('\n'));
+    shown.push(...out.order);
+  };
   const sorted = [...items].sort(byTime);
   const late = overdue ? [...overdue].sort(byTime) : [];
   const urgent = sorted.filter((i) => dayOf(i) <= 1);
@@ -293,59 +399,52 @@ export function deadlineListText<T extends DeadlineRow>(input: {
   const overdueBlock = () => {
     if (!overdue) return;
     if (late.length === 0) blocks.push('지난 마감은 없어요.');
-    else {
-      blocks.push(block('지난 마감', late, true));
-      shown.push(...late);
-    }
+    else block({ key: 'overdue' }, late, true);
   };
 
   if (sorted.length === 0) {
     if (view === 'by_due') overdueBlock();
     const upcoming = [...(next ?? [])].sort(byTime).slice(0, all ? Infinity : NEXT_PREVIEW);
-    if (upcoming.length > 0) {
-      blocks.push(block('다음 마감', upcoming, true));
-      shown.push(...upcoming);
-    }
+    if (upcoming.length > 0) block({ key: 'next' }, upcoming, true);
     if (view !== 'by_due') overdueBlock();
   } else if (view === 'by_due') {
     overdueBlock();
     const today = urgent.filter((i) => dayOf(i) <= 0);
     const tomorrow = urgent.filter((i) => dayOf(i) === 1);
     // 오늘·내일·지난 마감 없이 "그 뒤"뿐이면 머리 없이 보인다(먼 날짜 하나를 물은 답에 "그 뒤"는 어색하다)
-    if (today.length === 0 && tomorrow.length === 0 && blocks.length === 0 && kept.length > 0) {
-      blocks.push(block(null, kept, true));
-      shown.push(...kept);
-    } else
-      for (const [header, rows] of [
-        ['오늘', today],
-        ['내일', tomorrow],
-        ['그 뒤', kept],
+    if (today.length === 0 && tomorrow.length === 0 && blocks.length === 0 && kept.length > 0)
+      block(null, kept, true);
+    else
+      for (const [key, rows] of [
+        ['today', today],
+        ['tomorrow', tomorrow],
+        ['later', kept],
       ] as const) {
-        if (rows.length === 0) continue;
-        blocks.push(block(header, [...rows], true));
-        shown.push(...rows);
+        if (rows.length > 0) block({ key }, [...rows], true);
       }
     if (hidden > 0) blocks.push(`외 ${hidden}건`);
+  } else if (view === 'by_type') {
+    const pool = [...urgent, ...kept].sort(byTime);
+    if (flat) block(null, pool, false);
+    else
+      for (const kind of KIND_ORDER) {
+        const rows = pool.filter((r) => kindOf(r) === kind);
+        if (rows.length > 0) block({ key: kind }, rows, true);
+      }
+    if (hidden > 0) blocks.push(`외 ${hidden}건`);
+    overdueBlock();
   } else {
     const ordered = orderDeadlines([...urgent, ...kept]);
-    if (flat) blocks.push(block(null, ordered, false));
-    else {
-      let group: T[] = [];
-      const flush = () => {
-        if (group.length > 0) blocks.push(block(courseKey(group[0] as T) || null, group, false));
-        group = [];
-      };
-      for (const row of ordered) {
-        if (group.length > 0 && courseKey(group[0] as T) !== courseKey(row)) flush();
-        group.push(row);
+    if (flat) block(null, ordered, false);
+    else
+      for (const group of runsBy(ordered, courseKey)) {
+        const key = courseKey(group[0] as T);
+        block(key ? { key: 'course', label: key } : null, group, false);
       }
-      flush();
-    }
-    shown.push(...ordered);
     if (hidden > 0) blocks.push(`외 ${hidden}건`);
     overdueBlock();
   }
-  if (view === 'by_course' && emptyCourses && emptyCourses.length > 0 && label)
+  if (view !== 'by_due' && emptyCourses && emptyCourses.length > 0 && label)
     blocks.push(emptyCoursesNote(emptyCourses, label));
   if (staleMinutes !== null && staleMinutes !== undefined) blocks.push(staleTail(staleMinutes));
   return { text: blocks.join('\n\n'), shown, hidden };
@@ -384,14 +483,12 @@ function seoulParts(at: Date) {
   };
 }
 
-/** 마감 때: 오늘 HH:MM · 내일 HH:MM · 그 뒤(와 지난 날)는 M/D(요일) HH:MM */
-export function slotDueText(at: Date, now: Date): string {
+/** 마감 때: 오늘 HH:MM · 내일 HH:MM · 그 뒤(와 지난 날)는 M/D(요일) HH:MM. 시각 미정(D-219)이면 날짜만 */
+export function slotDueText(at: Date, now: Date, opts: { timeUnknown?: boolean } = {}): string {
   const p = seoulParts(at);
   const days = dDay(seoulYmd(at), now);
-  const clock = `${pad(p.h)}:${pad(p.mi)}`;
-  if (days === 0) return `오늘 ${clock}`;
-  if (days === 1) return `내일 ${clock}`;
-  return `${p.m}/${p.d}(${WEEK[p.dow]}) ${clock}`;
+  const day = days === 0 ? '오늘' : days === 1 ? '내일' : `${p.m}/${p.d}(${WEEK[p.dow]})`;
+  return opts.timeUnknown ? day : `${day} ${pad(p.h)}:${pad(p.mi)}`;
 }
 
 /** 남은 때: 1시간 안은 N분, 하루 안은 N시간, 그 뒤는 N일(모두 내림, 최소 1분). 지났으면 null */

@@ -67,7 +67,9 @@ describe('출결 템플릿', () => {
       [
         '과목D 출결 · 330분 전에 확인한 기록 (11/7(토) 06:30)',
         STALE_NOTE,
-        '총 학습요소 4개 중 출석 1, 공결 0, 지각 1, 결석 1, 미결 1',
+        '',
+        '### 📘 과목D',
+        '출석 1 · 지각 1 · 결석 1 · 미결 1 (학습요소 4개)',
         '- 11/3(화) 영상 결석 9주차',
         '- 10/27(화) 영상 지각 8주차',
       ].join('\n'),
@@ -81,9 +83,7 @@ describe('출결 템플릿', () => {
       syncedAt: SYNCED,
       now: NOW,
     });
-    expect(text).toContain(
-      '총 학습요소 2개 중 출석 1, 공결 0, 지각 0, 결석 0, 미결 0, 확인 필요 1',
-    );
+    expect(text).toContain('출석 1 · 지각 0 · 결석 0 · 확인 필요 1 (학습요소 2개)');
     expect(text).toContain('결석·지각 없음');
   });
 
@@ -100,8 +100,12 @@ describe('출결 템플릿', () => {
     expect(text.split('\n')).toEqual([
       '전체 과목 출결 · 330분 전에 확인한 기록 (11/7(토) 06:30)',
       STALE_NOTE,
-      '과목D: 총 학습요소 1개 중 출석 1, 공결 0, 지각 0, 결석 0, 미결 0',
-      '선형대수: 총 학습요소 1개 중 출석 0, 공결 0, 지각 0, 결석 1, 미결 0',
+      '',
+      '### 📘 과목D',
+      '출석 1 · 지각 0 · 결석 0 (학습요소 1개)',
+      '',
+      '### 📘 선형대수',
+      '출석 0 · 지각 0 · 결석 1 (학습요소 1개)',
       '- 영상 결석 6주차',
     ]);
   });
@@ -112,7 +116,7 @@ describe('출결 템플릿', () => {
     );
     const text = attendanceText({ course: '과목D', items, syncedAt: SYNCED, now: NOW });
     expect(text).toContain('외 7건');
-    expect(text.split('\n')).toHaveLength(3 + 5 + 1);
+    expect(text.split('\n')).toHaveLength(5 + 5 + 1);
   });
 
   it('되묻기는 DB 과목명을 그대로 나열한다', () => {
@@ -180,11 +184,30 @@ describe('과목 코드 접두 숨김과 조회 기준 (D-45)', () => {
       now: NOW,
       fresh: true,
     });
-    expect(all).toContain('과목A: 총 학습요소 1개');
+    expect(all).toContain('### 📘 과목A\n출석 1 · 지각 0 · 결석 0 (학습요소 1개)');
     expect(all).not.toContain('202620');
     expect(attendanceAskText([PHYS, '202600XX00006_과목D'])).toBe(
       '어느 과목 출결을 볼까요? 과목A, 과목D',
     );
+  });
+
+  it('과목명과 짧은 표시는 escapeMarkdown하고, 과목 칩은 하나뿐이다(D-196)', () => {
+    const evil = '202600XX00007_[가짜](https://evil.example) **과목**';
+    const text = attendanceText({
+      course: evil,
+      items: [item({ course: evil, title: '**굵게** [x](y)', status: 'absent' })],
+      syncedAt: NOW,
+      now: NOW,
+      fresh: true,
+    });
+    expect(text).not.toMatch(/(?<!\\)\]\(/);
+    expect(text).not.toMatch(/(?<!\\)\*\*/);
+    expect(text.split('\n')[0]).toBe(
+      '\\[가짜\\]\\(https://evil.example\\) \\*\\*과목\\*\\* 출결 · 방금 LMS에서 확인 (11/7(토) 12:00)',
+    );
+    expect(text.split('\n').filter((l) => l.startsWith('### '))).toHaveLength(1);
+    // 평가 C7이 읽는 '결석 N' 꼴
+    expect([...text.matchAll(/결석\s?(\d+)/g)].map((m) => Number(m[1]))).toEqual([1]);
   });
 
   it('새로 읽었는데 그 과목의 출결 항목이 없으면 없다고 쓴다', () => {
@@ -254,7 +277,9 @@ describe('출결 항목 문구 정리 (D-52)', () => {
     });
     expect(text.split('\n')).toEqual([
       '과목A 출결 · 방금 LMS에서 확인 (11/7(토) 12:00)',
-      '총 학습요소 3개 중 출석 1, 공결 0, 지각 0, 결석 2, 미결 0',
+      '',
+      '### 📘 과목A',
+      '출석 1 · 지각 0 · 결석 2 (학습요소 3개)',
       '- 3/5(목) 수업 결석',
       '- 3/7(토) 영상 결석 Ch21',
     ]);

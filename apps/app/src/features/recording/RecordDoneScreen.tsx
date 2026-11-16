@@ -1,26 +1,72 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { ConfidenceMeter } from '../../components/input';
-import { StatusTag, TOUCH_MIN } from '../../components/display';
-import { Text, useTheme } from '../../theme';
-import { decideNotice, noticeResultText, undoNotice, type NoticeDecision } from './recordingModel';
+import { Button, TOUCH_MIN } from '../../components/display';
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
+import { useData } from '../../data';
+import { Text, useTheme } from '../../theme';
+import { clockOf, formatLength, totalMs } from './recordingModel';
+import { statusLine } from './recordingStatus';
+import { useRecording } from './RecordingContext';
+import { useRecordingRows } from './useRecordingRows';
 
+/** 기기 원본·서버 처리 안내(첫 녹음 책임 문구 v2-rec와 같은 사실). */
+export const REC_DATA_NOTE =
+  '받아쓴 글은 내 계정에만 남아요. 서버에 올린 녹음은 받아쓴 뒤 지우고, 폰의 원본은 남아요. 설정 › 내 데이터 모두 삭제로 지울 수 있어요.';
+
+// S-10 녹음 끝: 과목 고르기, 메타, 올리기 진행(기기 업로드 작업 기준), 처리 상태 한 줄(서버 recordings, 화면이 떠 있을 때만 10초마다).
+// 요약·공지 카드는 뒤 앱 카드다. 지금은 자리만 둔다.
 export function RecordDoneScreen() {
   const { colors } = useTheme();
-  const [decision, setDecision] = useState<NoticeDecision>('pending');
-  const [showNonNotice, setShowNonNotice] = useState(false);
-  const result = noticeResultText(decision);
+  const data = useData();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const rec = useRecording();
+  const id = params.id ?? rec.lastSaved?.id ?? null;
+  const m = id ? rec.manifest(id) : null;
+  const { rows, refresh } = useRecordingRows(id ? [id] : [], rec.resumeUpload);
+  const row = id ? (rows.get(id) ?? null) : null;
+  const [courses, setCourses] = useState<string[]>([]);
 
-  const actionBtn = {
-    flex: 1,
-    minHeight: TOUCH_MIN,
-    borderRadius: 22,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  };
+  useEffect(() => {
+    let alive = true;
+    data.getCourses().then(
+      (c) => alive && setCourses(c),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [data]);
+
+  const course = m?.upload?.course ?? null;
+  const choices = course && !courses.includes(course) ? [course, ...courses] : courses;
+  const status = statusLine(m?.upload, row);
+  const prog = id ? rec.progress(id) : null;
+  const uploading = !row || row.status === 'uploading';
+
+  const chip = (label: string, on: boolean, onPress: () => void) => (
+    <Pressable
+      key={label}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={{
+        minHeight: TOUCH_MIN,
+        paddingHorizontal: 14,
+        borderRadius: 22,
+        justifyContent: 'center',
+        backgroundColor: on ? colors.accent : colors.bg,
+      }}
+    >
+      <Text
+        variant="subhead"
+        style={{ color: on ? colors.accentFg : colors.fg, fontWeight: '600' }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
 
   return (
     <Screen tone="grouped">
@@ -33,100 +79,61 @@ export function RecordDoneScreen() {
         }
       />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-        <Text variant="subhead" style={{ color: colors.fg2 }}>
-          회로이론 · 10:30–11:45 · 1시간 15분
-        </Text>
-        <Text variant="title1" style={{ fontWeight: '700', marginTop: 6 }}>
-          공지 1건을 찾았어요
-        </Text>
+        {m && id ? (
+          <>
+            <Text variant="headline" style={{ fontWeight: '600' }}>
+              어느 수업이었어요?
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingVertical: 10 }}
+            >
+              {choices.map((c) => chip(c, course === c, () => rec.setCourse(id, c)))}
+              {chip('과목 없음', course === null, () => rec.setCourse(id, null))}
+            </ScrollView>
 
-        <View
-          style={{
-            marginTop: 16,
-            borderRadius: 20,
-            backgroundColor: colors.bg,
-            padding: 16,
-            gap: 10,
-          }}
-        >
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <StatusTag tone="changed">변경</StatusTag>
-            <StatusTag tone="fill">구두 공지</StatusTag>
-          </View>
-          <Text variant="headline" style={{ fontWeight: '600' }}>
-            구두 공지 1건: 회로이론 퀴즈 3/25(수)로 변경. 등록할까요?
-          </Text>
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            기존 3/20(금) · 11:02에 들음
-          </Text>
-          <Text variant="subhead">들은 문장: “퀴즈는 20일 말고 25일에 보겠습니다.”</Text>
-          <ConfidenceMeter score={0.91} precise />
-
-          {decision === 'pending' ? (
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setDecision(decideNotice(decision, 'registered'))}
-                style={{ ...actionBtn, backgroundColor: colors.accent }}
-              >
-                <Text variant="headline" style={{ color: colors.accentFg, fontWeight: '600' }}>
-                  등록
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setDecision(decideNotice(decision, 'ignored'))}
-                style={{ ...actionBtn, backgroundColor: colors.fill }}
-              >
-                <Text variant="headline" style={{ fontWeight: '600' }}>
-                  무시
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={{ gap: 8, marginTop: 4 }}>
-              <Text variant="body" style={{ color: colors.accentText }}>
-                {result}
+            <Text variant="subhead" style={{ color: colors.fg2, marginTop: 8 }}>
+              {[
+                course ?? '과목 없음',
+                `${clockOf(m.started_at)}–${clockOf(m.ended_at ?? m.health_at)}`,
+                formatLength(totalMs(m)),
+              ].join(' · ')}
+            </Text>
+            <Text variant="title1" style={{ fontWeight: '700', marginTop: 6 }}>
+              {status.text}
+            </Text>
+            {uploading && prog && prog.total > 0 ? (
+              <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
+                {`조각 ${prog.sent}/${prog.total} 올림`}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setDecision(undoNotice())}
-                style={{
-                  ...actionBtn,
-                  flex: 0,
-                  alignSelf: 'flex-start',
-                  paddingHorizontal: 16,
-                  backgroundColor: colors.fill,
-                }}
-              >
-                <Text variant="bodyStrong" style={{ fontWeight: '600' }}>
-                  되돌리기
-                </Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
+            ) : null}
+            {status.canRetry ? (
+              <View style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+                <Button
+                  variant="secondary"
+                  title="다시 올리기"
+                  onPress={() => void rec.retryUpload(id, row).then(refresh)}
+                />
+              </View>
+            ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setShowNonNotice((v) => !v)}
-          style={{ marginTop: 14, minHeight: TOUCH_MIN, justifyContent: 'center' }}
-        >
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            공지 아닌 것으로 본 문장 1건 · 교재 페이지 안내
+            <View
+              style={{ marginTop: 20, borderRadius: 20, backgroundColor: colors.bg, padding: 16 }}
+            >
+              <Text variant="body" style={{ color: colors.fg2 }}>
+                정리가 끝나면 대화방에서 알려 드릴게요
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Text variant="body" style={{ color: colors.fg2 }}>
+            녹음을 찾지 못했어요.
           </Text>
-        </Pressable>
-        {showNonNotice ? (
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            10:47 · 마감이나 날짜가 없는 안내라 일정에 넣지 않았어요. 공지라면 알려주세요.
-          </Text>
-        ) : null}
+        )}
 
         <Text variant="subhead" style={{ color: colors.fg3, marginTop: 20 }}>
-          녹음 파일은 방금 지웠어요
-        </Text>
-        <Text variant="subhead" style={{ color: colors.fg3 }}>
-          공지로 찾은 문장만 남겨요. 수업 내용 전체는 저장하지 않아요.
+          {REC_DATA_NOTE}
         </Text>
 
         <Pressable

@@ -3,8 +3,10 @@
 // ANTHROPIC_API_KEY는 내보내지 않는다(CLAUDE.md). 필수 이름이 없으면 이름만 알리고 시작하지 않는다(값은 출력하지 않는다).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { installLogTime } from '../../services/worker/src/runtime/log-time.ts';
 import { loadWorkerEnv } from '../../services/worker/src/runtime/worker-env.ts';
 
+installLogTime(process.stderr); // D-201: '[worker] ' 줄 앞에 시각
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let text;
 try {

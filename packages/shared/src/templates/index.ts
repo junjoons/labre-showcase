@@ -7,3 +7,6 @@ export * from './memory';
 export * from './routine';
 export * from './usage';
 export * from './alerts';
+export * from './chips';
+export * from './links';
+export * from './recording';

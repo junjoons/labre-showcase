@@ -9,6 +9,7 @@ import {
   uncertainPush,
   weeklyPush,
 } from './push';
+import { alertPush, wakePush } from './alerts';
 
 const now = new Date('2026-03-04T09:00:00Z'); // 서울 3/4 18:00
 const at = (s: string) => new Date(`${s}+09:00`);
@@ -95,5 +96,41 @@ describe('push templates', () => {
   });
   it('시험 푸시는 시계 값만 담는다', () => {
     expect(pushLines(testPush({ now }))).toBe('[시험] Labre 알림\n3/4 18:00 발송 확인');
+  });
+});
+
+// D-196 (라): 대화 카드가 칩 줄·글머리·링크로 바뀌어도 푸시 글은 따로 만든 고정 문구라 잠금 화면에 마크다운 꼴이 나오지 않는다
+describe('푸시 글에는 칩 줄·글머리·링크·강조 꼴이 없다(D-196)', () => {
+  /** 마크다운 글자가 든 제목·과목(꼴을 만들 만한 글자: # [ ] ( ) * _ ` -) */
+  const TITLE = '#3 [Ch4] 보고서_최종 (A*) `코드` - 초안';
+  const COURSE = '202600XX00001_[가상] 회로이론 #2';
+  const FORMS = ['### ', '- [', '](', '**'];
+  const texts = [
+    d1Push({ course: COURSE, item: TITLE, due: at('2026-03-05T23:59'), now }),
+    weeklyPush({ items: [{ label: TITLE, due: at('2026-03-06T23:59') }] }),
+    changedPush({
+      course: COURSE,
+      item: TITLE,
+      newDue: at('2026-03-07T23:59'),
+      oldDue: at('2026-03-06T23:59'),
+      source: TITLE,
+      noticedAt: now,
+      now,
+    }),
+    uncertainPush({ title: TITLE, reason: TITLE, due: at('2026-03-06T23:59'), now }),
+    requiredPush({ title: TITLE, due: at('2026-03-06T23:59'), audience: COURSE, now }),
+    reloginLockedPush(),
+    testPush({ now }),
+    alertPush({ kind: 'notice', course: COURSE }, 2),
+    alertPush({ kind: 'grade', course: COURSE }, 1),
+    wakePush(COURSE, true),
+  ];
+
+  it.each(texts.map((t, i) => [i, t] as const))('%i번 푸시', (_i, t) => {
+    const all = pushLines(t);
+    for (const form of FORMS) expect(all).not.toContain(form);
+    expect(all.split('\n').some((l) => l.startsWith('- ') || l.startsWith('### '))).toBe(false);
+    // 꼴을 만드는 이스케이프(\[ 등)를 붙이지 않는다: 잠금 화면에 기호가 그대로 보인다
+    expect(all).not.toContain('\\');
   });
 });

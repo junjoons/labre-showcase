@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 19개
+// 남긴 것: 시험 이름 22개
 // describe: upsert(메모리 어댑터)
 //   it: 첫 회차는 넣고, 같은 내용을 다시 읽으면 내용 쓰기 0·synced_at만
 //   it: 본문이 바뀐 행만 update하고 first_seen_at·notified_at은 그대로, 점수 지문이 생기거나 바뀌면 notified_at을 비운다
@@ -19,3 +19,6 @@
 //   it: since가 ISO 모양이 아니면 거르지 않는다(질의에 모델 글을 싣지 않음)
 //   it: Supabase 훑기: user_id·kind·course_name 거르기, since는 올린 때 없는 행 포함, 최신순, 오류는 코드만
 //   it: Supabase 한 건: 저장 동의 전 행은 글을 비워 돌려준다
+// describe: D-199 기간 훑기의 끝(until)
+//   it: 메모리: until 전에 올린 글만(그때는 빠짐), 올린 때 없는 행은 남고, ISO 모양이 아니면 거르지 않는다
+//   it: Supabase: since·until이 함께면 and(gte,lt)와 올린 때 없는 행, until만이면 lt와 올린 때 없는 행

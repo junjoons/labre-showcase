@@ -74,6 +74,11 @@ const useQaChat: (get: (key: string) => unknown) => import('./qaChatFixture').Qa
     ? (require('./qaChatFixture') as typeof import('./qaChatFixture')).useQaChat
     : () => null;
 
+const QaLastLink: () => ReactNode =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('./QaLastLink') as typeof import('./QaLastLink')).QaLastLink
+    : () => null;
+
 const keyOf = (i: { id: string }) => i.id;
 const Separator = () => <View style={{ height: 8 }} />;
 /** 제목 칩 영역의 처음 높이 추정값(첫 측정 전). 실제 높이는 onLayout으로 잰다 */
@@ -555,6 +560,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
               </EdgeWrap>
               {/* 아래쪽(D-159, 피클 레퍼런스): 띠 없이 대화가 입력창·탭 바 유리 뒤로 화면 끝까지 이어지고 맨 아래만 옅게 흐려진다. */}
               <BottomEdge overlayHeight={bottomH} />
+              <QaLastLink />
               <View
                 pointerEvents="box-none"
                 onLayout={(e) => setBottomH(Math.ceil(e.nativeEvent.layout.height))}

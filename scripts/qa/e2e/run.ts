@@ -17,7 +17,7 @@ import { admin, backendOf, createStudent, deleteStudent, rows, type Student } fr
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const QA = join(ROOT, '.qa');
-const UDID = process.env.QA_UDID ?? '<가림:uuid-2>';
+const UDID = process.env.QA_UDID ?? '<가림:uuid-4>';
 const BUNDLE = 'app.labre.app';
 const PROJECT = join(ROOT, 'apps/app/qa-uitests/QAUITests.xcodeproj');
 /** 예약 Anthropic [금액 가림] 안에서 멈추도록 모델 응답마다 본다 */

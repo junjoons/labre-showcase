@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, alertLines, alertMoreLine, alertPush, wakePush } from './alerts';
+import {
+  ALERT_LIST_HEAD,
+  alertLine,
+  alertLines,
+  alertMoreLine,
+  alertPush,
+  wakePush,
+} from './alerts';
 
 describe('먼저 알리기 템플릿(D-158)', () => {
   it('종류별 한 줄은 해요체이고 끝 부호가 있다', () => {
@@ -23,13 +30,39 @@ describe('먼저 알리기 템플릿(D-158)', () => {
     );
   });
 
-  it('말풍선은 최대 3개, 넘치면 그 밖에 N개 줄', () => {
+  it('하나면 한 줄, 둘 이상이면 한 말풍선에 첫 문장 + 글머리 3개까지, 넘치면 그 밖에 N개 줄(D-196)', () => {
     const item = { kind: 'notice' as const, course: '회로이론', title: '공지' };
-    expect(alertLines([item, item])).toHaveLength(2);
+    expect(alertLines([])).toEqual([]);
+    expect(alertLines([item])).toEqual(["회로이론에 '공지' 공지가 새로 올라왔어요."]);
+    const two = alertLines([item, { ...item, kind: 'comment' as const, title: '보고서1' }]);
+    expect(two).toEqual([
+      [
+        ALERT_LIST_HEAD,
+        "- 회로이론에 '공지' 공지가 새로 올라왔어요.",
+        '- 회로이론 보고서1에 새 코멘트가 달렸어요.',
+      ].join('\n'),
+    ]);
     const five = alertLines([item, item, item, item, item]);
-    expect(five).toHaveLength(4);
-    expect(five[3]).toBe(alertMoreLine(2));
-    expect(five[3]).toBe('그 밖에 2개 더 올라왔어요.');
+    expect(five).toHaveLength(1);
+    const lines = five[0]!.split('\n');
+    expect(lines.filter((l) => l.startsWith('- '))).toHaveLength(3);
+    expect(lines.at(-1)).toBe(alertMoreLine(2));
+    expect(lines.at(-1)).toBe('그 밖에 2개 더 올라왔어요.');
+  });
+
+  it('LMS 과목·제목은 escapeMarkdown되어 링크·강조·칩을 만들지 못한다(D-196)', () => {
+    const evil = {
+      kind: 'notice' as const,
+      course: '### 가짜',
+      title: '[클릭](https://evil.example) **급함**',
+    };
+    const [one] = alertLines([evil, evil]);
+    expect(one).not.toMatch(/(?<!\\)\]\(/);
+    expect(one).not.toMatch(/(?<!\\)\*\*/);
+    expect(one!.split('\n').some((l) => l.startsWith('#'))).toBe(false);
+    expect(alertLine(evil)).toBe(
+      "\\#\\#\\# 가짜에 '\\[클릭\\]\\(https://evil.example\\) \\*\\*급함\\*\\*' 공지가 새로 올라왔어요.",
+    );
   });
 
   it('푸시 글은 종류와 과목만이고 숫자가 없다(점수·코멘트·본문 없음)', () => {

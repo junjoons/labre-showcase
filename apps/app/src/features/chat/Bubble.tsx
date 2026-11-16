@@ -1,8 +1,9 @@
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { Animated, useWindowDimensions, View } from 'react-native';
 import ReAnimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text, useReduceMotion, useTheme } from '../../theme';
-import { bubbleCorners, bubbleMaxWidth } from './bubbleSize';
+import { bubbleCorners, bubbleWidthStyle } from './bubbleSize';
+import { isRich, parseMarkdown } from './markdown';
 import { MarkdownText } from './MarkdownText';
 import { ReduceMotionContext, useSettled } from './motion';
 
@@ -30,6 +31,10 @@ export function Bubble({
   const reduce = useContext(ReduceMotionContext);
   const settled = useSettled();
   const variant = status ? 'statusLine' : 'body';
+  const markdown = !mine && !plain;
+  const blocks = useMemo(() => (markdown ? parseMarkdown(text) : []), [markdown, text]);
+  // 목록·칩이 든 Labre 말풍선은 대화 줄 폭 전부, 짧은 말은 글 길이만큼(D-194)
+  const widthStyle = bubbleWidthStyle({ mine, plain, rich: isRich(blocks), windowWidth: width });
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}>
@@ -48,7 +53,7 @@ export function Bubble({
         <View
           style={{
             flexShrink: 1,
-            maxWidth: bubbleMaxWidth(mine, width),
+            ...widthStyle,
             ...bubbleCorners(mine),
             paddingVertical: 11,
             paddingHorizontal: 15,
@@ -56,12 +61,12 @@ export function Bubble({
           }}
         >
           {/* 내 말풍선과 템플릿 문구는 평문 그대로, Labre 답변만 Markdown으로 그린다. */}
-          {mine || plain ? (
+          {!markdown ? (
             <Text variant={variant} style={{ color: mine ? colors.bubbleOutFg : colors.fg }}>
               {text}
             </Text>
           ) : (
-            <MarkdownText text={text} color={colors.fg} variant={variant} />
+            <MarkdownText blocks={blocks} color={colors.fg} variant={variant} />
           )}
         </View>
       </View>

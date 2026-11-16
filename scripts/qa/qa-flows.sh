@@ -1,6 +1,7 @@
 #!/bin/bash
 # 사용: qa-flows.sh [-only F3_Cards ...]   (QA 빌드가 시뮬레이터에 한 번 설치된 뒤. 빌드는 하지 않는다)
 # 앱을 지우고 다시 설치(온보딩 초기 상태) -> Face ID 등록·매치 루프 -> xcodebuild test(XCUITest, 외부 패키지 없음)
+# 흐름 목록은 apps/app/qa-uitests/QAUITests/*.swift의 클래스(F2d_AnswerA11y = D-195 답변 말풍선 링크·칩·글머리 접근성).
 # 출력: 흐름별 "PASS|FAIL|SKIP 이름 실패단계" (20줄 이내) + 실패 캡처 경로(.qa/view/, 402폭 JPEG). 전체는 .qa/flows.log
 . "$(dirname "$0")/lib.sh"
 PROJ="$APP/qa-uitests/QAUITests.xcodeproj"

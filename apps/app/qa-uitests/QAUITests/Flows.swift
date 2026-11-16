@@ -128,6 +128,44 @@ final class F2_Chat: QABase {
     }
 }
 
+// D-195: 답변 말풍선 접근성. 링크 제목이 link 요소로 잡히고 누르면 열며, 칩은 header('과제, 2개'), 글머리 •는 요소가 아니다.
+final class F2d_AnswerA11y: QABase {
+    /// 화면 읽기 특성 중 header(1<<16). XCUITest 공개 API에는 특성이 없어 마지막 스냅샷의 traits를 읽는다.
+    private func isHeader(_ e: XCUIElement) -> Bool {
+        _ = try? e.snapshot()
+        guard let snap = (e as NSObject).value(forKey: "lastSnapshot") as? NSObject,
+              let traits = snap.value(forKey: "traits") as? UInt64 else { return false }
+        return traits & (1 << 16) != 0
+    }
+
+    func testBubble() {
+        launch("/", extra: ["-qaChatFixture", "ui2"])
+        see(chatInput(), "대화 화면 도착")
+        // 칩: header 요소, 읽는 말은 '과제, 2개'(아이콘·기호 없음)
+        for name in ["과제, 2개", "출결 영상, 3개"] {
+            let chip = any(name, exact: true)
+            see(chip, "칩 \(name) 요소")
+            check(isHeader(chip), "칩 \(name)이 header 특성")
+        }
+        // 글머리 •는 화면 읽기 요소가 아니다
+        check(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "•")).count == 0, "글머리 •가 요소로 잡힘")
+        // 링크: 제목마다 link 요소
+        let titles = ["회로이론 과제 3: 테브난 등가회로", "전자기학 보고서 2", "1차시", "2차시", "3차시", "퀴즈 4 범위 공지"]
+        for t in titles {
+            see(app.links.matching(NSPredicate(format: "label == %@", t)).firstMatch, "링크 \(t)가 link 요소")
+        }
+        // 누르면 연다(QA 빌드는 마지막으로 연 주소를 접근성 값으로 남긴다)
+        let last = any("마지막으로 연 링크", exact: true)
+        see(last, "시험 훅 요소")
+        check((last.value as? String) == "없음", "처음에는 연 링크 없음")
+        let link = app.links.matching(NSPredicate(format: "label == %@", "전자기학 보고서 2")).firstMatch
+        reveal(link, "링크 보이기", older: true)
+        link.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        check((any("마지막으로 연 링크", exact: true).value as? String) == "https://lms.example.com/a/4", "링크를 누르면 그 주소를 연다(값=\(String(describing: last.value)))")
+    }
+}
+
 // 3. 변경·확인 카드: 인라인 응답, 결과 문구, 되돌리기
 final class F3_Cards: QABase {
     func testFlow() {
@@ -600,6 +638,11 @@ final class F7d_Tabs: QABase {
         check(tab("녹음").isSelected, "녹음 칸 선택")
         gone(button("수업 끝"), "대기에는 수업 끝 없음")
         tap(button("녹음 시작"), "녹음 시작")
+        // D-214: 처음 녹음이면 책임 문구 시트 한 번(동의는 기기에 남아 다음 실행에는 안 나온다)
+        if button("동의하고 녹음").waitForExistence(timeout: 3) {
+            see(any("수업 녹음 허락"), "책임 문구: 허락은 학생 몫")
+            tap(button("동의하고 녹음"), "동의하고 녹음")
+        }
         see(button("수업 끝"), "녹음 중 화면")
         see(button("일시정지"), "일시정지 버튼")
         see(button("방금 표시"), "방금 표시 버튼")
@@ -610,7 +653,8 @@ final class F7d_Tabs: QABase {
         see(button("수업 끝"), "녹음 상태 유지")
         gone(button("녹음 시작"), "다시 대기로 돌아가지 않음")
         tap(button("수업 끝"), "수업 끝")
-        see(any("공지 1건을 찾았어요"), "수업 녹음 끝 화면")
+        see(any("어느 수업이었어요?"), "수업 녹음 끝 화면: 과목 고르기(D-216)")
+        see(any("정리가 끝나면 대화방에서 알려 드릴게요"), "정리 카드 자리(D-216)")
         tap(button("대화로 돌아가기"), "대화로 돌아가기")
         see(chatInput(), "대화 화면 도착")
         tap(tab("녹음"), "녹음 탭")

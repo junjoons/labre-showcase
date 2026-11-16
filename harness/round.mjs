@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, readJson, updateJson, withLock, writeAtomic } from './lock.mjs';
 import { check, readMode, record } from './mode.mjs';
-import { LANE_DIRS, activeClaims, claimsPath, isPackageKey, packageDirs, sliceKeys } from './scope.mjs';
+import { LANE_DIRS, activeClaims, claimsPath, isPackageKey, packageDirs, sliceKeys, superseded } from './scope.mjs';
 import { mark } from './timing.mjs';
 
 const queuePath = (root) => join(root, 'harness/queue.json');
@@ -42,6 +42,7 @@ export function planRound({ backlog, state, claims, queue, mode, ids, perLane = 
     for (const id of todo) {
       const s = byId.get(id);
       if (!s) { defer(id, '없는 슬라이스'); continue; }
+      if (superseded(s)) { if (explicit) defer(id, '대체됨'); continue; }
       if (state[id]?.status === 'pass') { defer(id, '이미 pass'); continue; }
       if (state[id]?.status === 'blocked' && !explicit) continue;
       if (active[id]) { defer(id, `진행 중: 라운드 ${active[id].round}`); continue; }

@@ -197,6 +197,13 @@ D-162가 더한 칸(모두 선택):
 - 통과: ★ 0, 막는 것 0(G3 반복·G8·G9·G10·끊김 줄. 헛도는 끈기는 G1·G4 점수가 있어도 통과 못 함), 0.8 이상. 심판 판정이 빠졌는데 코드가 실패를 못 잡았으면 null(미정). 기준 답이 없는 장면은 `scored: false`이고 코드가 잡은 실패만 센다.
 - 요약(`proactiveSummary`): 회차 통과·실패·미정·기준 답 없음, G별 통과·실패·심판 필요, ★ 종류별, 끊김 줄, 같은 호출 반복, 사건 턴 침묵, 버려짐 사유별, 세 번 이상 돈 장면의 pass^3, G12. `eval:rescore`와 live 러너의 `summary.proactive`에 나온다.
 
+### 채점 v3.8(D-191, 체크리스트 `checklist-v3.8-2026-11-15`, 장면 판 `scenarios-v2.11-2026-11-15`)
+
+재설계 2b 측정 뒤 평가 손보기 6(유료 없음, 제품 코드 0). D-185 측정에서 사다리 초과가 17 → 33으로 늘어난 것은 평가의 셈 탓이었다. 심판 고정부(`judge-rubric.ts`)와 `promptHash`는 그대로이고 전후는 `checklist.ts` v3.8 기록과 `docs/PROBE.md` '평가 손보기 6'에 있다.
+
+- 찾기 뒤 읽기 접기(`proactive.ts` `foldedReadsOf`, `ProactiveCode.folded`): 같은 턴 안에서 `lms_search`가 비었거나(0건·`not_collected`의 모인 글 없는 종류) 받아 둔 지 오래됐고(`searched[].synced_minutes_ago` ≥ `STALE_STORED_MINUTES` 60), 그 뒤에 같은 과목·겹치는 종류(종류를 비운 `lms_read`는 notice·assignment·submission_comment)를 `lms_read`로 읽으면 그 읽기는 찾기와 한 칸이다. 읽기 하나는 찾기 하나만 접는다. 찾기가 글을 찾았고 최신인데 읽기를 또 부르면 두 칸, 읽기가 찾기보다 앞서도 두 칸이다. 반복(G3)으로 이미 뺀 호출은 또 빼지 않는다. `lms_open`은 칸이 아니다(같은 글을 세 번 열면 반복). 같은 낱말 `lms_search` 되풀이는 반복이다. 이 셈은 사다리 초과(`ladder.used`)에만 쓰이고 G12 호출 수·`usage`·G4·G3는 그대로다.
+- 장면 허용 칸: PR 장면의 `ladder.why`를 접는 셈으로 다시 적었다(찾기 0건 뒤 새로 읽기까지 한 칸). 숫자가 바뀐 장면은 PR37(4 → 3)뿐이다.
+
 ### 채점 v3.7(D-183, 체크리스트 `checklist-v3.7-2026-11-15`, 장면 판 `scenarios-v2.9-2026-11-15`)
 
 재설계 단계 3 다듬기 2차 측정 전 평가 손보기 5(유료 없음, 제품 코드 0). D-179 측정에서 제품이 맞게 했는데 실패로 센 것을 고친다. 심판 고정부(`judge-rubric.ts`)와 `promptHash`는 그대로이고 전후는 `checklist.ts` v3.7 기록과 `docs/PROBE.md` '평가 손보기 5'에 있다.

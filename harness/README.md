@@ -8,7 +8,7 @@
 | `node harness/card.mjs <id>` | 슬라이스 카드 + 참조 문서 구간 발췌 |
 | `node harness/verify.mjs <id>` | 카드의 verify 패키지와 바뀐 레인 패키지를 typecheck·test. 실패만 40줄 이내 |
 | `node harness/done.mjs <id> pass\|blocked "메모" [--unverified "내용"]` | 상태·진행 갱신, pass면 카드 paths와 레인 패키지 안의 바뀐 파일만 커밋 |
-| `node harness/usage.mjs [--since ISO] [--round n] [--session id]` | transcript 토큰 집계, `metrics.jsonl`에 라운드당 한 줄 |
+| `node harness/usage.mjs [--since ISO] [--until ISO] [--round n] [--session id] [--projects dir] [--no-write]` | transcript 토큰 집계(하네스 슬라이스·컨트롤타워 본문·마커 없는 서브 몫, 새 칸 `whole`), `metrics.jsonl`에 라운드당 한 줄. `--no-write`는 쓰지 않고 다시 세기만 한다 |
 | `node harness/round-summary.mjs` | `{mode, cases[], reviewDue[]}` 출력. 관리자 모드 결정, reviewDue는 리뷰 표시 없는 risk high pass(호출자가 리뷰를 돌린다) |
 | `node harness/new-card.mjs '<JSON>' [--no-commit] [--dry-run]` | 카드 등록 한 번에: 스키마 검사, 다음 빈 id(milestone 접두어), backlog lock 안에서 한 줄 형식 쓰기, 그 파일만 커밋 |
 | `node harness/round.mjs compile --round N [--ids A,B \| --from-queue]` | Workflow args JSON(`{round, mode, wip, slices}`). 모드 자동 복귀 판정, 진행 중 표(claims.json) 기록 |

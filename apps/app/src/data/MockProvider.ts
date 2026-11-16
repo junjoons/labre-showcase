@@ -16,6 +16,14 @@ import type {
   ReportReason,
   WeekView,
 } from './types';
+import {
+  HttpError,
+  type RecordingCreate,
+  type RecordingRow,
+  type RecordingStatus,
+  type SignedPart,
+  type StoredPart,
+} from './recordings';
 
 const SEED: DeadlineItem[] = [
   {
@@ -121,7 +129,22 @@ export interface MockData {
   routines?: RoutineItem[];
   /** 서비스 상태. 없으면 켜져 있고 일시정지 아님. */
   status?: ServiceStatus;
+  /** 가짜 녹음 처리의 실제 경과 시계(ms). 없으면 Date.now. 화면 기준일(clock)과 따로다. */
+  wall?: () => number;
 }
+
+/**
+ * 가짜 녹음 처리 시간표(ms, 만든 뒤 경과): 올리는 중 → 확인 중 → 받아쓰는 중 n% → 정리 중 → 정리 끝.
+ * 2분보다 짧은 녹음은 확인 뒤 short.
+ */
+export const MOCK_REC_STEPS = {
+  upload: 4_000,
+  verify: 8_000,
+  transcribe: 30_000,
+  summarize: 36_000,
+};
+
+type MockRecording = { row: RecordingCreate; createdAt: number };
 
 const NO_SETTINGS: MemorySettings = { deadlineLine: null, replyTone: 'haeyo' };
 const UNDO_WINDOW_MS = 24 * 3600_000;
@@ -134,6 +157,7 @@ export class MockProvider implements DataProvider {
   private deleted: { item: MemoryItem; at: number }[] = [];
   private routines: RoutineItem[];
   private cancelled: { item: RoutineItem; at: number }[] = [];
+  private recordings = new Map<string, MockRecording>();
 
   constructor(
     private readonly clock: Clock,
@@ -271,6 +295,85 @@ export class MockProvider implements DataProvider {
     } else {
       this.routines = this.routines.map((r) => (r === row ? { ...r, status } : r));
     }
+  }
+
+  // --- 수업 녹음(가짜 올리기: 시간이 지나며 상태가 넘어간다) ---
+
+  private wall(): number {
+    return (this.data.wall ?? Date.now)();
+  }
+
+  async getCourses(): Promise<string[]> {
+    const names = [...this.deadlines.map((d) => d.course), ...this.oral.map((o) => o.course)];
+    return [...new Set(names.filter((n): n is string => !!n))].sort((a, b) =>
+      a.localeCompare(b, 'ko'),
+    );
+  }
+
+  async createRecording(r: RecordingCreate): Promise<void> {
+    if (this.recordings.has(r.id)) throw new HttpError(409, 'recording exists');
+    this.recordings.set(r.id, { row: { ...r }, createdAt: this.wall() });
+  }
+
+  async signRecordingUploads(
+    id: string,
+    parts: { take: number; seq: number }[],
+  ): Promise<SignedPart[]> {
+    if (!this.recordings.has(id)) throw new HttpError(403, 'no recording');
+    return parts.map((p) => ({
+      ...p,
+      url: `mock://recordings/${id}/${p.take}-${p.seq}.aac?token=mock`,
+      headers: {},
+    }));
+  }
+
+  /** 만든 지 MOCK_REC_STEPS.upload가 지나면 조각이 모두 올라간 것으로 본다. */
+  async listRecordingParts(id: string): Promise<StoredPart[]> {
+    const r = this.recordings.get(id);
+    if (!r || this.wall() - r.createdAt < MOCK_REC_STEPS.upload) return [];
+    return r.row.parts.map((p) => ({ name: `${p.take}-${p.seq}.aac`, size: p.bytes }));
+  }
+
+  private mockRow(id: string, r: MockRecording): RecordingRow {
+    const t = this.wall() - r.createdAt;
+    const S = MOCK_REC_STEPS;
+    const short = r.row.takes.reduce((a, k) => a + k.approx_ms, 0) < 120_000;
+    let status: RecordingStatus = 'uploading';
+    let progress = 0;
+    if (t >= S.summarize) status = short ? 'short' : 'ready';
+    else if (t >= S.transcribe) status = short ? 'short' : 'summarizing';
+    else if (t >= S.verify) {
+      status = short ? 'short' : 'transcribing';
+      progress = short ? 0 : Math.round(((t - S.verify) / (S.transcribe - S.verify)) * 100);
+    } else if (t >= S.upload) status = 'verifying';
+    if (status === 'ready' || status === 'summarizing' || status === 'short') progress = 100;
+    return {
+      id,
+      courseName: r.row.courseName,
+      startedAt: r.row.startedAt,
+      endedAt: r.row.endedAt,
+      status,
+      progress,
+      errorCode: null,
+    };
+  }
+
+  async getRecordings(q: { ids?: string[]; limit?: number }): Promise<RecordingRow[]> {
+    const all = [...this.recordings].map(([id, r]) => this.mockRow(id, r));
+    if (q.ids) return all.filter((r) => q.ids!.includes(r.id));
+    return all.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).slice(0, q.limit ?? 3);
+  }
+
+  /** 목에는 upload_* 실패가 없다. */
+  async restartRecordingUpload(_id: string): Promise<boolean> {
+    return false;
+  }
+
+  async setRecordingCourse(id: string, course: string | null): Promise<boolean> {
+    const r = this.recordings.get(id);
+    if (!r) return false;
+    r.row = { ...r.row, courseName: course };
+    return true;
   }
 
   private mustFind(id: string): DeadlineItem {

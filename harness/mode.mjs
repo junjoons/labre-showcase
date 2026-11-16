@@ -4,6 +4,8 @@
 // 사용:
 //   node harness/mode.mjs status
 //   node harness/mode.mjs on --confirm-user-request --by "<누가>" --reason "<왜>" [--wip 3] [--force]
+//   (on에 --no-live-budget-trigger를 더하면 live 예산 자동 꺼짐 트리거 없이 켠다)
+//   node harness/mode.mjs live-trigger off|on --confirm-user-request --by "<누가>" --reason "<왜>"   # 모드는 그대로, 트리거만
 //   node harness/mode.mjs off [--by "<누가>"] [--reason "<왜>"]
 //   node harness/mode.mjs check                      # 자동 복귀 판정(라운드 사이마다)
 //   node harness/mode.mjs record integration-verify pass|fail [--round N]
@@ -39,11 +41,15 @@ const files = (root) => ({
 
 const NORMAL = { version: 1, mode: 'normal', since: null, by: 'default', reason: '', wip: 1, expiresAt: null, cooldownUntil: null };
 
+const isOff = (v) => v === false || v === 'off';
+
 export function readMode(root = ROOT) {
   const m = { ...NORMAL, ...readJson(files(root).mode, {}) };
   if (m.mode !== 'throughput') m.mode = 'normal';
   m.fallback = { ...DEFAULT_FALLBACK, ...(m.fallback ?? {}) };
+  const liveOff = isOff(m.fallback.liveBudgetPct);
   for (const [k, cap] of Object.entries(CAPS)) m.fallback[k] = Math.min(Number(m.fallback[k]) || DEFAULT_FALLBACK[k], cap);
+  if (liveOff) m.fallback.liveBudgetPct = false;
   m.wip = m.mode === 'throughput' ? Math.min(Math.max(1, Math.floor(m.wip) || DEFAULT_WIP), MAX_WIP) : 1;
   return m;
 }
@@ -63,7 +69,7 @@ export function evaluate({ mode, events = [], usage, history = [], budget, now =
   const notes = [];
   let weekly = false;
 
-  if (budget?.caps && budget?.spent) {
+  if (!isOff(A.liveBudgetPct) && budget?.caps && budget?.spent) {
     const pct = Math.max(...Object.keys(budget.caps).map((k) => (budget.caps[k] ? (budget.spent[k] ?? 0) / budget.caps[k] : 0))) * 100;
     if (pct >= A.liveBudgetPct) reasons.push(`live 예산 ${Math.round(pct)}%`);
   }
@@ -125,7 +131,7 @@ function write(root, next, prev) {
   return updateJson('mode', files(root).mode, () => ({ ...next, last }), { root });
 }
 
-export function turnOn(root = ROOT, { confirm, by, reason, wip = DEFAULT_WIP, force = false, now = new Date() } = {}) {
+export function turnOn(root = ROOT, { confirm, by, reason, wip = DEFAULT_WIP, force = false, liveBudgetTrigger = true, now = new Date() } = {}) {
   if (!confirm) throw new Error('처리량 모드는 사용자가 요청했을 때만 켠다: --confirm-user-request가 필요하다');
   if (!by || !String(by).trim()) throw new Error('--by "<누가 요청했나>"가 필요하다');
   if (!reason || !String(reason).trim()) throw new Error('--reason "<왜>"가 필요하다');
@@ -145,8 +151,18 @@ export function turnOn(root = ROOT, { confirm, by, reason, wip = DEFAULT_WIP, fo
     wip: Math.min(Math.max(1, Math.floor(Number(wip)) || DEFAULT_WIP), MAX_WIP),
     expiresAt: fresh ? inputs.usage.fiveHour?.resetsAt ?? null : null,
     cooldownUntil: null,
-    fallback: prev.fallback,
+    fallback: liveBudgetTrigger ? prev.fallback : { ...prev.fallback, liveBudgetPct: false },
   }, prev);
+}
+
+/** 모드는 그대로 두고 live 예산 자동 꺼짐 트리거만 끄거나(false) 기본값으로 되켠다. 누가·왜를 mode-events에 남긴다 */
+export function setLiveBudgetTrigger(root = ROOT, { confirm, enabled, by, reason, now = new Date() } = {}) {
+  if (!confirm) throw new Error('사용자가 요청했을 때만 바꾼다: --confirm-user-request가 필요하다');
+  if (!by || !String(by).trim()) throw new Error('--by "<누가 요청했나>"가 필요하다');
+  if (!reason || !String(reason).trim()) throw new Error('--reason "<왜>"가 필요하다');
+  const next = updateJson('mode', files(root).mode, (cur) => ({ ...cur, fallback: { ...(cur.fallback ?? {}), liveBudgetPct: enabled ? DEFAULT_FALLBACK.liveBudgetPct : false } }), { root });
+  record(root, { kind: 'live_budget_trigger', enabled: !!enabled, by: String(by).trim(), reason: String(reason).trim() }, { now });
+  return next;
 }
 
 export function turnOff(root = ROOT, { by = 'control-tower', reason = '', cooldownUntil = null, now = new Date() } = {}) {
@@ -175,8 +191,9 @@ export function statusLine(root = ROOT, now = new Date()) {
   const head = m.mode === 'throughput'
     ? `mode throughput · wip ${m.wip} · ${m.since} · by ${m.by} · ${m.reason}${m.expiresAt ? ` · 만료 ${m.expiresAt}` : ''}`
     : `mode normal${m.by === 'auto' ? ` · 자동 복귀: ${m.reason}` : ''}${m.cooldownUntil ? ` · cooldown ${m.cooldownUntil}까지` : ''}`;
+  const liveNote = isOff(m.fallback.liveBudgetPct) ? ' · live 예산 트리거 꺼짐' : '';
   const trig = m.mode === 'throughput' ? ` · 트리거: ${res.reasons.join(', ') || '없음'}` : '';
-  return `${head} · ${u}${trig}${res.notes.length ? `\n참고: ${res.notes.join(' / ')}` : ''}`;
+  return `${head} · ${u}${liveNote}${trig}${res.notes.length ? `\n참고: ${res.notes.join(' / ')}` : ''}`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -187,8 +204,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if (cmd === 'status' || !cmd) console.log(statusLine(root));
     else if (cmd === 'on') {
-      const m = turnOn(root, { confirm: argv.includes('--confirm-user-request'), by: arg('--by'), reason: arg('--reason'), wip: arg('--wip') ?? DEFAULT_WIP, force: argv.includes('--force') });
+      const m = turnOn(root, { confirm: argv.includes('--confirm-user-request'), by: arg('--by'), reason: arg('--reason'), wip: arg('--wip') ?? DEFAULT_WIP, force: argv.includes('--force'), liveBudgetTrigger: !argv.includes('--no-live-budget-trigger') });
       console.log(`처리량 모드 켬: wip ${m.wip}, by ${m.by}. 다음 라운드(round.mjs compile)부터 적용. 게이트는 normal과 같다.`);
+    } else if (cmd === 'live-trigger' && ['on', 'off'].includes(argv[1])) {
+      setLiveBudgetTrigger(root, { confirm: argv.includes('--confirm-user-request'), enabled: argv[1] === 'on', by: arg('--by'), reason: arg('--reason') });
+      console.log(`live 예산 트리거 ${argv[1] === 'on' ? '켬(70%)' : '끔'}. 모드(throughput·wip·since)는 그대로.`);
     } else if (cmd === 'off') {
       turnOff(root, { by: arg('--by') ?? 'control-tower', reason: arg('--reason') ?? '' });
       console.log('normal 모드. 다음 라운드부터 적용. 진행 중 슬라이스는 그대로 마친다.');
@@ -204,7 +224,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       else if (kind === 'security-block' && x && round) record(root, { kind: 'security_block', id: x, round });
       else { console.error('사용법: record integration-verify pass|fail | merge <id> | rebase-fix <id> | security-block <id> --round N'); process.exit(2); }
       console.log('기록함');
-    } else { console.error('사용법: mode.mjs status|on|off|check|record'); process.exit(2); }
+    } else { console.error('사용법: mode.mjs status|on|off|check|record|live-trigger on|off'); process.exit(2); }
   } catch (e) {
     console.error(`거부: ${e.message}`);
     process.exit(1);

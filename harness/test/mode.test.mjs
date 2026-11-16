@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { check, evaluate, readMode, record, turnOff, turnOn } from '../mode.mjs';
+import { check, evaluate, readMode, record, setLiveBudgetTrigger, statusLine, turnOff, turnOn } from '../mode.mjs';
 
 const MODE = fileURLToPath(new URL('../mode.mjs', import.meta.url));
 const NOW = new Date('2026-11-09T05:00:00Z');
@@ -111,4 +111,49 @@ test('CLI: on은 플래그 없이 거부, status는 한 줄', () => {
   assert.match(run('status').stdout, /normal/);
   assert.equal(run('record', 'integration-verify', 'fail', '--round', '3').status, 0);
   assert.equal(run('record', 'bogus').status, 2);
+});
+
+test('live 예산 트리거를 끄면(false·off) 사유를 내지 않고 켜기도 거부하지 않는다. 다른 트리거와 숫자 CAPS는 그대로', () => {
+  for (const off of [false, 'off']) {
+    const mode = { ...throughput, fallback: { liveBudgetPct: off } };
+    const res = evaluate({ mode, events: [], usage: null, history: [], budget: budget(5, 1), now: NOW });
+    assert.equal(res.reasons.length, 0);
+    assert.equal(readMode(mkRoot(mode)).fallback.liveBudgetPct, false);
+  }
+  const r = root();
+  put(r, 'live-budget.json', budget(3.6, 0));
+  put(r, 'mode.json', { fallback: { liveBudgetPct: false } });
+  assert.equal(turnOn(r, { confirm: true, by: 'u', reason: 'x', now: NOW }).mode, 'throughput');
+  put(r, '.usage-window.json', usage(82, 10));
+  assert.throws(() => turnOn(r, { confirm: true, by: 'u', reason: 'x', now: NOW, force: true }), /5시간 82%/);
+  assert.equal(readMode(mkRoot({ fallback: { liveBudgetPct: 95 } })).fallback.liveBudgetPct, 80);
+  assert.match(evaluate({ mode: readMode(mkRoot({ ...throughput, fallback: { liveBudgetPct: 95 } })), events: [], usage: null, history: [], budget: budget(4.1, 0), now: NOW }).reasons.join(), /live 예산 82%/);
+});
+
+function mkRoot(mode) {
+  const r = root();
+  put(r, 'mode.json', mode);
+  return r;
+}
+
+test('turnOn --no-live-budget-trigger와 setLiveBudgetTrigger: 모드·since·wip는 그대로, 기록이 남는다', () => {
+  const r = root();
+  const on = turnOn(r, { confirm: true, by: 'u', reason: 'x', wip: 2, now: NOW, liveBudgetTrigger: false });
+  assert.equal(on.fallback.liveBudgetPct, false);
+  put(r, 'live-budget.json', budget(5, 1));
+  assert.equal(check(r, { now: NOW }).changed, false);
+  const r2 = root();
+  const before = turnOn(r2, { confirm: true, by: 'u', reason: 'x', wip: 2, now: NOW });
+  assert.throws(() => setLiveBudgetTrigger(r2, { enabled: false, by: 'u', reason: 'x', now: NOW }), /confirm-user-request/);
+  assert.throws(() => setLiveBudgetTrigger(r2, { confirm: true, enabled: false, by: 'u', now: NOW }), /--reason/);
+  setLiveBudgetTrigger(r2, { confirm: true, enabled: false, by: '사용자', reason: '지시', now: NOW });
+  const after = readMode(r2);
+  for (const k of ['mode', 'since', 'wip', 'by', 'reason']) assert.equal(after[k], before[k]);
+  assert.equal(after.fallback.liveBudgetPct, false);
+  assert.match(statusLine(r2, NOW), /live 예산 트리거 꺼짐/);
+  const ev = readFileSync(join(r2, 'harness/mode-events.jsonl'), 'utf8');
+  assert.match(ev, /live_budget_trigger/);
+  assert.match(ev, /사용자/);
+  setLiveBudgetTrigger(r2, { confirm: true, enabled: true, by: 'u', reason: 'back', now: NOW });
+  assert.equal(readMode(r2).fallback.liveBudgetPct, 70);
 });

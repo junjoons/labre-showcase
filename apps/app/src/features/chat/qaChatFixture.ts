@@ -405,6 +405,92 @@ SNAPSHOTS.approved = {
   steps: agentSteps(4),
 };
 
+// D-194 답변 가독성 장면. 지어낸 과목·제목(실제 학생 데이터 없음).
+// ui2: 새 표기 마감 카드(### 칩 줄) + 짧은 말. ui2old: 지금 서버 표기('[머리]' 줄). ui2model: 모델 말(굵게·번호 목록).
+const UI2_NEW_CARD = [
+  '이번 주 마감 6건이에요.',
+  '',
+  '### 📝 과제 · 2개',
+  '- [회로이론 과제 3: 테브난 등가회로](https://lms.example.com/a/3) (~11/18(수) 23:59 · D-3)',
+  '- [전자기학 보고서 2](https://lms.example.com/a/4) (~11/20(금) 23:59 · D-5)',
+  '',
+  '### 🎬 출결 영상 · 3개',
+  '- 신호와시스템 10주차 [1차시](https://lms.example.com/v/1) · [2차시](https://lms.example.com/v/2) · [3차시](https://lms.example.com/v/3) (~11/23(월) 23:59 · D-8)',
+  '',
+  '### 📘 디지털논리설계\\(1\\)',
+  '- [퀴즈 4 범위 공지](https://lms.example.com/n/9) (~11/19(목) 10:00 · D-4)',
+].join('\n');
+const UI2_OLD_DUE = [
+  '이번 주 마감 3건이에요.',
+  '',
+  '[오늘]',
+  '[회로이론 퀴즈 2](https://lms.example.com/q/2) · 회로이론 · 11/15(일) 23:59 · D-day',
+  '',
+  '[그 뒤]',
+  '[전자기학 과제 1](https://lms.example.com/a/1) · 전자기학 · 11/20(금) 23:59 · D-5',
+  '[신호와시스템 10주차 영상](https://lms.example.com/v/10) · 신호와시스템 · 11/23(월) 23:59 · D-8 · 영상 42분',
+].join('\n');
+const UI2_OLD_COURSE = [
+  '과목별 마감이에요.',
+  '',
+  '[회로이론]',
+  '[회로이론 과제 3](https://lms.example.com/a/3) · 11/18(수) 23:59 · D-3',
+  '[회로이론 퀴즈 2](https://lms.example.com/q/2) · 11/19(목) 10:00 · D-4',
+  '',
+  '[디지털논리설계\\(1\\)]',
+  '[실습 보고서 5](https://lms.example.com/a/5) · 11/21(토) 23:59 · D-6',
+].join('\n');
+const UI2_MODEL = [
+  '**이번 주는 화요일이 제일 바빠요.** 순서대로 하면 이래요.',
+  '',
+  '1. 회로이론 과제 3을 먼저 끝내세요. 테브난 등가회로 문제가 길어서 하루는 잡는 게 좋아요.',
+  '2. 수요일 저녁에 전자기학 보고서 초안을 쓰고',
+  '3. 주말에 신호와시스템 영상 세 개를 몰아서 보면 돼요.',
+  '',
+  '퀴즈 범위는 [공지](https://lms.example.com/n/9)에 있어요.',
+].join('\n');
+const ui2Msg = (id: string, direction: 'in' | 'out', body: string, minute: number): MessageRow => ({
+  id,
+  direction,
+  body,
+  ...base,
+  created_at: `2026-11-15T01:${String(minute).padStart(2, '0')}:00Z`,
+  read_at: direction === 'in' ? `2026-11-15T01:${String(minute).padStart(2, '0')}:02Z` : null,
+});
+SNAPSHOTS.ui2 = {
+  messages: [
+    ui2Msg('u1', 'in', '이번 주 마감 알려줘', 10),
+    ui2Msg('u2', 'out', UI2_NEW_CARD, 10),
+    ui2Msg('u3', 'in', '고마워', 11),
+    ui2Msg('u4', 'out', '언제든 물어보세요.', 11),
+  ],
+  tasks: [],
+  approvals: [],
+  steps: [],
+};
+SNAPSHOTS.ui2old = {
+  messages: [
+    ui2Msg('o1', 'in', '이번 주 마감', 10),
+    ui2Msg('o2', 'out', UI2_OLD_DUE, 10),
+    ui2Msg('o3', 'in', '과목별로', 11),
+    ui2Msg('o4', 'out', UI2_OLD_COURSE, 11),
+  ],
+  tasks: [],
+  approvals: [],
+  steps: [],
+};
+SNAPSHOTS.ui2model = {
+  messages: [
+    ui2Msg('d1', 'in', '이번 주 어떻게 하면 좋을까', 10),
+    ui2Msg('d2', 'out', UI2_MODEL, 10),
+    ui2Msg('d3', 'in', '마감 목록도', 12),
+    ui2Msg('d4', 'out', DEADLINES_REPLY, 12),
+  ],
+  tasks: [],
+  approvals: [],
+  steps: [],
+};
+
 export function readQaChatFixture(get: (key: string) => unknown): ChatSnapshot | null {
   const name = get('qaChatFixture');
   return typeof name === 'string' ? (SNAPSHOTS[name] ?? null) : null;

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CHIPS, type ChipKey } from '../../../../packages/shared/src/templates/chips';
+import { sectionChipColors } from '../features/chat/sectionChipModel';
 import { APP_COLORS, APP_COLORS_HC, APP_DARK, APP_LIGHT, type AppTheme } from './appColors';
 
 // WCAG 대비 계산. 글자 색을 시험으로 묶어 두는 데 쓴다(D-32, D-88 v3 토큰).
@@ -140,6 +142,18 @@ describe('글자 색 대비 4.5:1 이상(라이트·다크·명암 높이기 모
       if (!dark) expect(contrast('#FFFFFF', t.urgent)).toBeGreaterThanOrEqual(6.4);
     });
   }
+});
+
+describe('말풍선 안 구분 칩 글자 대비 4.5:1 이상(D-194, 밝은·어두운·명암 높이기)', () => {
+  for (const [name, t] of Object.entries(SETS))
+    it(`${name}: 칩 바탕은 Labre 말풍선 위에 올려 계산한다`, () => {
+      for (const key of Object.keys(CHIPS) as ChipKey[]) {
+        const { bg, fg } = sectionChipColors(key, t);
+        const back = over(parseColor(bg), parseColor(t.bubbleIn));
+        const backHex = `rgba(${Math.round(back.r)},${Math.round(back.g)},${Math.round(back.b)},1)`;
+        expect(contrast(fg, backHex), `${key}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
 });
 
 describe('명암 높이기 한 벌', () => {

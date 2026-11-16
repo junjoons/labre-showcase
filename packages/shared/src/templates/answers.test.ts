@@ -16,11 +16,13 @@ import {
   slotLeftText,
   slotOnceText,
   slotShortText,
+  withoutNewTag,
 } from './answers';
+import { parseChipLine } from './chips';
 
 const NOW = new Date('2026-11-02T03:00:00Z'); // 11/2(월) 12:00 서울
 
-describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
+describe('마감 답 템플릿: 과제·토론 (D-73, D-196 줄 모양)', () => {
   const URL_A = 'https://learning.hanyang.ac.kr/courses/90101/assignments/5001';
   const typed = (over: Record<string, unknown>) => ({
     title: '[가상] 에세이',
@@ -30,7 +32,7 @@ describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
     ...over,
   });
 
-  it('과제는 영상과 같은 묶음에 같은 꼴이고, 주소가 있으면 줄 끝에 붙는다', () => {
+  it('과제는 영상과 같은 과목 칩 묶음이고, 주소는 글자 대신 링크 제목이다', () => {
     const text = deadlinesText({
       label: '이번 주',
       items: [
@@ -48,11 +50,12 @@ describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
       [
         '이번 주 마감 2건이에요.',
         '',
-        '[[가상]과목A]',
-        '[가상] 9주차 강의 · 11/4(수) 23:59 · 영상 30분',
-        `[가상] 에세이 · 11/5(목) 23:59 · ${URL_A}`,
+        '### 📘 \\[가상\\]과목A · 2개',
+        '- \\[가상\\] 9주차 강의 (~11/4(수) 23:59 · D-2 · 영상 30분)',
+        `- [\\[가상\\] 에세이](${URL_A}) (~11/5(목) 23:59 · D-3)`,
       ].join('\n'),
     );
+    expect(text).not.toContain(` ${URL_A}`);
   });
 
   it('토론은 "토론:"을 붙이고 제목은 그대로, 영상 길이는 영상만 보인다', () => {
@@ -61,22 +64,32 @@ describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
       items: [typed({ type: 'discussion', title: '[가상] 3주차 토론', minutes: 12 })],
       now: NOW,
     });
-    expect(text.split('\n').at(-1)).toBe('토론: [가상] 3주차 토론 · 11/5(목) 23:59');
+    expect(text.split('\n').at(-1)).toBe('- 토론: \\[가상\\] 3주차 토론 (~11/5(목) 23:59 · D-3)');
   });
 
-  it('열리는 날이 미래면 "M/D(요일) 시작 ~ M/D(요일) HH:MM 마감", 지났으면 마감만', () => {
+  it('열리는 날이 미래면 "(예정)"과 "M/D(요일) 열림 ~ M/D(요일) HH:MM", 오늘이면 오늘 열림, 지났으면 마감만', () => {
     const future = deadlinesText({
       label: '다음 달',
       items: [typed({ opens_at: '2026-11-15T15:00:00Z', due_at: '2026-12-17T14:59:00Z' })],
       now: NOW,
     });
-    expect(future.split('\n').at(-1)).toBe('[가상] 에세이 · 11/16(월) 시작 ~ 12/17(목) 23:59 마감');
-    const past = deadlinesText({
+    expect(future.split('\n').at(-1)).toBe(
+      '- (예정) \\[가상\\] 에세이 (11/16(월) 열림 ~ 12/17(목) 23:59)',
+    );
+    const today = deadlinesText({
       label: '이번 주',
-      items: [typed({ opens_at: '2026-11-01T15:00:00Z' })],
+      items: [typed({ opens_at: '2026-11-02T06:00:00Z' })],
       now: NOW,
     });
-    expect(past.split('\n').at(-1)).toBe('[가상] 에세이 · 11/5(목) 23:59');
+    expect(today.split('\n').at(-1)).toBe(
+      '- \\[가상\\] 에세이 (~11/5(목) 23:59 · D-3 · 오늘 열림)',
+    );
+    const past = deadlinesText({
+      label: '이번 주',
+      items: [typed({ opens_at: '2026-10-31T15:00:00Z' })],
+      now: NOW,
+    });
+    expect(past.split('\n').at(-1)).toBe('- \\[가상\\] 에세이 (~11/5(목) 23:59 · D-3)');
   });
 
   it('지난 마감 묶음은 물을 때만(overdue) 따로 보인다', () => {
@@ -88,13 +101,13 @@ describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
       [
         '이번 주 마감 1건이에요.',
         '',
-        '[[가상]과목A]',
-        '[가상] 에세이 · 11/5(목) 23:59',
+        '### 📘 \\[가상\\]과목A · 1개',
+        '- \\[가상\\] 에세이 (~11/5(목) 23:59 · D-3)',
         '',
         '지난 마감 1건이에요.',
         '',
-        '[[가상]과목A]',
-        '[가상] 과제2 · 10/30(금) 23:59 · 지났어요',
+        '### 📘 \\[가상\\]과목A · 1개',
+        '- \\[가상\\] 과제2 (~10/30(금) 23:59 · 지났어요)',
       ].join('\n'),
     );
     expect(deadlinesText({ ...base, overdue: [] })).toContain('지난 마감은 없어요.');
@@ -110,7 +123,7 @@ describe('마감 답 템플릿: 과제·토론 (D-73)', () => {
   });
 });
 
-describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
+describe('마감 답 템플릿(D-55, 학생이 준 형식, D-196 줄 모양)', () => {
   const row = (title: string, due_at: string, course?: string, minutes?: number) => ({
     title,
     due_at,
@@ -118,7 +131,7 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
     ...(minutes ? { minutes } : {}),
   });
 
-  it('첫 줄은 기간 답, 빈 줄 뒤 과목별 묶음, 항목은 "제목 · M/D(요일) HH:MM · 영상 N분"', () => {
+  it('첫 줄은 기간 답, 빈 줄 뒤 과목 칩 묶음, 항목은 "- 제목 (~M/D(요일) HH:MM · D-n · 영상 N분)"', () => {
     const text = deadlinesText({
       label: '내일까지',
       items: [
@@ -132,12 +145,12 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
       [
         '내일까지 마감 3건이에요.',
         '',
-        '[과목B]',
-        'Ch21 과제 · 11/3(화) 14:00',
-        'Ch22 영상 · 11/3(화) 23:59 · 영상 18분',
+        '### 📘 과목B · 2개',
+        '- Ch21 과제 (~11/3(화) 14:00 · D-1)',
+        '- Ch22 영상 (~11/3(화) 23:59 · D-1 · 영상 18분)',
         '',
-        '[과목D]',
-        '3주차 강의 · 11/3(화) 23:59 · 영상 32분',
+        '### 📘 과목D · 1개',
+        '- 3주차 강의 (~11/3(화) 23:59 · D-1 · 영상 32분)',
       ].join('\n'),
     );
   });
@@ -159,7 +172,7 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
       now: NOW,
     });
     expect(text).toBe(
-      '오늘 마감 2건이에요.\n\n[A]\n퀴즈 · 11/2(월) 09:00 · 지났어요\n과제 · 11/2(월) 23:59',
+      '오늘 마감 2건이에요.\n\n### 📘 A · 2개\n- 퀴즈 (~11/2(월) 09:00 · 지났어요)\n- 과제 (~11/2(월) 23:59 · D-day)',
     );
   });
 
@@ -172,8 +185,8 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
     const lines = text.split('\n');
     expect(lines[0]).toBe('내일 마감은 없어요.');
     expect(lines[1]).toBe('');
-    expect(lines.filter((l) => l.includes(' · '))).toHaveLength(5);
-    expect(lines[2]).toBe('[과목D]');
+    expect(lines.filter((l) => l.startsWith('- '))).toHaveLength(5);
+    expect(lines[2]).toBe('### 📘 과목D · 3개');
     expect(text).not.toMatch(/과제5|과제6/);
   });
 
@@ -181,7 +194,7 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
     const items = Array.from({ length: 8 }, (_, i) => row(`과제${i}`, '2026-11-05T00:00:00Z', 'A'));
     const lines = deadlinesText({ label: '이번 주', items, now: NOW }).split('\n');
     expect(lines[0]).toBe('이번 주 마감 8건이에요.');
-    expect(lines.filter((l) => l.includes(' · '))).toHaveLength(5);
+    expect(lines.filter((l) => l.startsWith('- '))).toHaveLength(5);
     expect(lines.at(-1)).toBe('외 3건');
   });
 
@@ -192,8 +205,21 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
       now: NOW,
     });
     expect(text).toBe(
-      '오늘 마감 2건이에요.\n\n[A]\n과제 · 11/2(월) 19:00\n\n퀴즈 · 11/2(월) 23:59',
+      '오늘 마감 2건이에요.\n\n### 📘 A · 1개\n- 과제 (~11/2(월) 19:00 · D-day)\n\n- 퀴즈 (~11/2(월) 23:59 · D-day)',
     );
+  });
+
+  it('같은 과목·같은 마감 영상 셋 이상은 루틴 본문에서도 한 줄이다', () => {
+    const v = (t: string) => row(t, '2026-11-03T14:59:00Z', '202600XX00002_과목B', 20);
+    const text = deadlinesText({
+      label: '내일까지',
+      items: [v('Ch4'), v('Ch5'), v('Ch6')],
+      now: NOW,
+    });
+    expect(text.split('\n').slice(2)).toEqual([
+      '### 📘 과목B · 3개',
+      '- 출결 영상 3개 (~11/3(화) 23:59 · D-1): Ch4 · Ch5 · Ch6',
+    ]);
   });
 
   it('새 조회가 실패해 동기화 데이터로 답하면 받아 둔 때만 적고 원인은 적지 않는다(D-135)', () => {
@@ -207,13 +233,15 @@ describe('마감 답 템플릿(D-55, 학생이 준 형식)', () => {
     expect(text).not.toMatch(/못 열어서|안 열려서|늦어서/);
   });
 
-  it('모델이 쓰는 말이 아니라 템플릿이다: 마크다운 기호가 없다', () => {
+  it('모델이 쓰는 말이 아니라 템플릿이다: 칩 줄 말고는 제목·강조·번호 기호가 없다', () => {
     const text = deadlinesText({
       label: '오늘',
       items: [row('과제', '2026-11-02T14:59:00Z', 'A')],
       now: NOW,
     });
-    expect(text).not.toMatch(/\*\*|^#|^\d+\. /m);
+    expect(text).not.toMatch(/\*\*|^\d+\. /m);
+    for (const l of text.split('\n').filter((x) => x.startsWith('#')))
+      expect(parseChipLine(l)).not.toBeNull();
   });
 });
 
@@ -260,7 +288,7 @@ describe('학생 형식의 마감 한 줄(D-57, profiles.deadline_line)', () => 
     );
   });
 
-  it('{course}가 없으면 묶음 머리는 그대로 두고, 빈 값의 구분자와 괄호는 지운다', () => {
+  it('{course}가 없으면 과목 칩 머리는 그대로 두고 항목 줄은 형식 그대로(글머리 없음), 빈 값의 구분자와 괄호는 지운다', () => {
     const text = deadlinesText({
       label: '내일까지',
       items,
@@ -271,10 +299,10 @@ describe('학생 형식의 마감 한 줄(D-57, profiles.deadline_line)', () => 
       [
         '내일까지 마감 2건이에요.',
         '',
-        '[과목B]',
+        '### 📘 과목B · 1개',
         'Ch21 과제 | 내일',
         '',
-        '[과목D]',
+        '### 📘 과목D · 1개',
         '(영상) 3주차 강의 | 내일',
       ].join('\n'),
     );
@@ -284,13 +312,12 @@ describe('학생 형식의 마감 한 줄(D-57, profiles.deadline_line)', () => 
     const past = [{ title: '퀴즈', due_at: '2026-11-02T00:00:00Z', course: 'A' }];
     expect(
       deadlinesText({ label: '오늘', items: past, now: NOW, line: '{title} - {due_relative}' }),
-    ).toBe('오늘 마감 1건이에요.\n\n[A]\n퀴즈 - 지났어요');
+    ).toBe('오늘 마감 1건이에요.\n\n### 📘 A · 1개\n퀴즈 - 지났어요');
     expect(deadlinesText({ label: '오늘', items: past, now: NOW, line: '{title} 꼭 해' })).toBe(
       deadlinesText({ label: '오늘', items: past, now: NOW }),
     );
   });
 });
-
 // D-99 사실 자리 값. 서울 시각 경계(23:59·00:00·월말·연말)와 턴의 now 하나
 describe('사실 자리 값 (D-99)', () => {
   const kst = (local: string) => new Date(`${local}+09:00`);
@@ -370,13 +397,14 @@ describe('사실 자리 값 (D-99)', () => {
 });
 
 // D-101 피클식 목록: 목록 글(첫 줄 없음), 상한 10건 + 외 N건(지난·오늘·내일은 안 자름), by_course·by_due, 각주, 보인 순서
-describe('마감 목록 글 (D-101)', () => {
+describe('마감 목록 글 (D-101, D-196 칩 머리 + 글머리 + 링크 제목 + 괄호 꼬리)', () => {
   const kst = (local: string) => new Date(`${local}+09:00`);
   /** 11/12(목) 12:00 서울 */
   const now = kst('2026-11-12T12:00:00');
   const CRS_A = '202600XX00001_과목F';
   const CRS_B = '202600XX00003_도시문화';
   const URL_A = 'https://learning.hanyang.ac.kr/courses/90101/assignments/5003';
+  const VID = (n: number) => `https://learning.hanyang.ac.kr/courses/90101/modules/items/${n}`;
   const row = (title: string, due: string, over: Record<string, unknown> = {}) => ({
     title,
     due_at: kst(due).toISOString(),
@@ -390,7 +418,7 @@ describe('마감 목록 글 (D-101)', () => {
     expect(deadlineFirstLine('내일까지', 0)).toBe('내일까지 마감은 없어요.');
   });
 
-  it('by_course: 과목 머리 + 항목 줄(링크 제목 · 마감 · D-n · 영상 길이), 첫 줄은 목록 글에 없다', () => {
+  it('by_course: 과목 칩(개수) + "- 링크 제목 (~마감 · D-n · 영상 길이)", 묶음 사이 빈 줄, 첫 줄은 목록 글에 없다', () => {
     const { text, shown } = deadlineListText({
       view: 'by_course',
       items: [
@@ -402,35 +430,50 @@ describe('마감 목록 글 (D-101)', () => {
     });
     expect(text).toBe(
       [
-        '[과목F]',
-        `[과제3](${URL_A}) · 11/13(금) 23:59 · D-1`,
-        '10주차 강의 · 11/16(월) 23:59 · D-4 · 영상 42분',
+        '### 📘 과목F · 2개',
+        `- [과제3](${URL_A}) (~11/13(금) 23:59 · D-1)`,
+        '- 10주차 강의 (~11/16(월) 23:59 · D-4 · 영상 42분)',
         '',
-        '[도시문화]',
-        '발표 준비 · 11/14(토) 23:59 · D-2',
+        '### 📘 도시문화 · 1개',
+        '- 발표 준비 (~11/14(토) 23:59 · D-2)',
       ].join('\n'),
     );
     expect(text).not.toContain('마감 3건이에요');
     expect(shown.map((r) => r.title)).toEqual(['과제3', '10주차 강의', '발표 준비']);
+    for (const l of lines(text).filter((x) => x.startsWith('###')))
+      expect(parseChipLine(l)?.key).toBe('course');
   });
 
-  it('링크는 과제·토론에만, 그리고 LMS 주소 꼴일 때만 건다(영상·이상한 주소는 글자만)', () => {
+  it('링크는 LMS 주소를 정수 id로 다시 만든 것만(영상도), 다른 모양이면 제목만', () => {
     const { text } = deadlineListText({
       view: 'by_course',
       items: [
-        row('영상', '2026-11-13T10:00:00', { url: URL_A }),
+        row('영상', '2026-11-13T10:00:00', { url: VID(77), minutes: 10 }),
         row('과제', '2026-11-13T11:00:00', { type: 'assignment', url: 'javascript:alert(1)' }),
         row('토론', '2026-11-13T12:00:00', { type: 'discussion', url: URL_A }),
+        row('바깥', '2026-11-13T13:00:00', {
+          type: 'assignment',
+          url: 'https://evil.example/courses/1/assignments/2',
+        }),
+        row('앞자리 0', '2026-11-13T14:00:00', {
+          type: 'assignment',
+          url: 'https://learning.hanyang.ac.kr/courses/0090101/assignments/0042',
+        }),
       ],
       now,
     });
-    expect(text).toContain('영상 · ');
-    expect(text).toContain('과제 · ');
+    expect(text).toContain(`- [영상](${VID(77)}) (`);
+    expect(text).toContain('- 과제 (');
     expect(text).not.toContain('javascript');
     expect(text).toContain(`[토론: 토론](${URL_A})`);
+    expect(text).toContain('- 바깥 (');
+    expect(text).not.toContain('evil');
+    expect(text).toContain(
+      '[앞자리 0](https://learning.hanyang.ac.kr/courses/90101/assignments/42)',
+    );
   });
 
-  it('열리는 날은 미래일 때만 보이고, 지난 마감은 지났어요로 쓴다', () => {
+  it('열리는 날: 미래면 (예정)과 "M/D 열림 ~ 마감", 오늘이면 오늘 열림, 지난 마감은 지났어요', () => {
     const { text } = deadlineListText({
       view: 'by_course',
       items: [
@@ -442,16 +485,21 @@ describe('마감 목록 글 (D-101)', () => {
           type: 'assignment',
           opens_at: kst('2026-11-10T09:00:00').toISOString(),
         }),
+        row('오늘 열림', '2026-11-19T23:59:00', {
+          type: 'assignment',
+          opens_at: kst('2026-11-12T18:00:00').toISOString(),
+        }),
         row('오전 퀴즈', '2026-11-12T09:00:00'),
       ],
       now,
     });
-    expect(text).toContain('미래 열림 · 11/15(일) 시작 ~ 11/20(금) 23:59 마감 · D-8');
-    expect(text).toContain('이미 열림 · 11/20(금) 23:59 · D-8');
-    expect(text).toContain('오전 퀴즈 · 11/12(목) 09:00 · 지났어요');
+    expect(text).toContain('- (예정) 미래 열림 (11/15(일) 열림 ~ 11/20(금) 23:59)');
+    expect(text).toContain('- 이미 열림 (~11/20(금) 23:59 · D-8)');
+    expect(text).toContain('- 오늘 열림 (~11/19(목) 23:59 · D-7 · 오늘 열림)');
+    expect(text).toContain('- 오전 퀴즈 (~11/12(목) 09:00 · 지났어요)');
   });
 
-  it('by_due: 지난 마감 · 오늘 · 내일 · 그 뒤 묶음 순서이고 과목이 줄에 들어간다', () => {
+  it('by_due: 지난 마감 · 오늘 · 내일 · 그 뒤 time 칩 순서이고 꼬리 맨 앞에 과목이 들어간다', () => {
     const { text, shown } = deadlineListText({
       view: 'by_due',
       items: [
@@ -464,20 +512,25 @@ describe('마감 목록 글 (D-101)', () => {
     });
     expect(text).toBe(
       [
-        '[지난 마감]',
-        '밀린 것 · 과목F · 11/9(월) 23:59 · 지났어요',
+        '### ⏰ 지난 마감 · 1개',
+        '- 밀린 것 (과목F · ~11/9(월) 23:59 · 지났어요)',
         '',
-        '[오늘]',
-        '오늘 것 · 과목F · 11/12(목) 23:59 · D-day',
+        '### 📅 오늘 · 1개',
+        '- 오늘 것 (과목F · ~11/12(목) 23:59 · D-day)',
         '',
-        '[내일]',
-        '내일 것 · 도시문화 · 11/13(금) 23:59 · D-1',
+        '### 📅 내일 · 1개',
+        '- 내일 것 (도시문화 · ~11/13(금) 23:59 · D-1)',
         '',
-        '[그 뒤]',
-        '모레 것 · 과목F · 11/14(토) 23:59 · D-2',
+        '### 📅 그 뒤 · 1개',
+        '- 모레 것 (과목F · ~11/14(토) 23:59 · D-2)',
       ].join('\n'),
     );
     expect(shown.map((r) => r.title)).toEqual(['밀린 것', '오늘 것', '내일 것', '모레 것']);
+    expect(
+      lines(text)
+        .filter((x) => x.startsWith('###'))
+        .map((l) => parseChipLine(l)?.key),
+    ).toEqual(['overdue', 'today', 'tomorrow', 'later']);
   });
 
   it('by_due에서 오늘·내일·지난 마감이 없고 먼 날짜뿐이면 "그 뒤" 머리 없이 보인다', () => {
@@ -486,7 +539,142 @@ describe('마감 목록 글 (D-101)', () => {
       items: [row('먼 과제', '2026-11-23T23:59:00')],
       now,
     });
-    expect(text).toBe('먼 과제 · 과목F · 11/23(월) 23:59 · D-11');
+    expect(text).toBe('- 먼 과제 (과목F · ~11/23(월) 23:59 · D-11)');
+  });
+
+  describe('영상 한 줄 묶기', () => {
+    const vid = (t: string, n: number, over: Record<string, unknown> = {}) =>
+      row(t, '2026-11-16T23:59:00', { minutes: 20, url: VID(n), ...over });
+
+    it('같은 과목·출결 영상·같은 마감 셋 이상은 한 줄, by_course에서는 과목 이름을 뺀다', () => {
+      const { text, shown } = deadlineListText({
+        view: 'by_course',
+        items: [
+          row('과제1', '2026-11-15T23:59:00', { type: 'assignment' }),
+          vid('Ch4', 4),
+          vid('Ch5', 5),
+          vid('Ch6', 6),
+        ],
+        now,
+      });
+      expect(text).toBe(
+        [
+          '### 📘 과목F · 4개',
+          '- 과제1 (~11/15(일) 23:59 · D-3)',
+          `- 출결 영상 3개 (~11/16(월) 23:59 · D-4): [Ch4](${VID(4)}) · [Ch5](${VID(5)}) · [Ch6](${VID(6)})`,
+        ].join('\n'),
+      );
+      expect(shown.map((r) => r.title)).toEqual(['과제1', 'Ch4', 'Ch5', 'Ch6']);
+    });
+
+    it('by_due·by_type에서는 과목 이름을 앞에 쓰고, shown은 묶인 줄 안 왼쪽부터다', () => {
+      const items = [
+        vid('Ch6', 6),
+        vid('Ch4', 4),
+        vid('Ch5', 5),
+        row('B 과제', '2026-11-16T10:00:00', { course: CRS_B, type: 'assignment' as const }),
+      ];
+      const due = deadlineListText({ view: 'by_due', items, now });
+      expect(due.text).toContain(
+        `- 과목F 출결 영상 3개 (~11/16(월) 23:59 · D-4): [Ch6](${VID(6)}) · [Ch4](${VID(4)}) · [Ch5](${VID(5)})`,
+      );
+      expect(due.shown.map((r) => r.title)).toEqual(['B 과제', 'Ch6', 'Ch4', 'Ch5']);
+      const byType = deadlineListText({ view: 'by_type', items, now });
+      expect(byType.text).toContain('- 과목F 출결 영상 3개 (');
+    });
+
+    it('둘이면 묶지 않고, 마감 시각·과목이 다르거나 과제·토론이면 묶지 않는다', () => {
+      const two = deadlineListText({
+        view: 'by_course',
+        items: [vid('Ch4', 4), vid('Ch5', 5)],
+        now,
+      });
+      expect(two.text).not.toContain('출결 영상 2개');
+      const mixed = deadlineListText({
+        view: 'by_due',
+        items: [
+          vid('Ch4', 4),
+          vid('Ch5', 5),
+          vid('Ch6', 6, { due_at: kst('2026-11-16T23:00:00').toISOString() }),
+          vid('B1', 7, { course: CRS_B }),
+        ],
+        now,
+      });
+      expect(mixed.text).not.toContain('출결 영상');
+      const tasks = deadlineListText({
+        view: 'by_course',
+        items: ['A', 'B', 'C'].map((t) => row(t, '2026-11-16T23:59:00', { type: 'assignment' })),
+        now,
+      });
+      expect(tasks.text).not.toContain('출결 영상');
+      expect(lines(tasks.text).filter((l) => l.startsWith('- '))).toHaveLength(3);
+    });
+
+    it('학생 형식이 있으면 묶지 않고 형식 그대로다', () => {
+      const { text } = deadlineListText({
+        view: 'by_course',
+        items: [vid('Ch4', 4), vid('Ch5', 5), vid('Ch6', 6)],
+        now,
+        line: '{title} | {due_relative}',
+      });
+      expect(lines(text).slice(1)).toEqual(['Ch4 | 4일 뒤', 'Ch5 | 4일 뒤', 'Ch6 | 4일 뒤']);
+    });
+  });
+
+  it('by_type: 과제·토론·출결 영상·그 밖의 마감 kind 칩, 꼬리 앞에 과목', () => {
+    const { text, shown } = deadlineListText({
+      view: 'by_type',
+      items: [
+        row('퀴즈', '2026-11-13T10:00:00'),
+        row('9주차', '2026-11-13T23:59:00', { minutes: 30 }),
+        row('토의', '2026-11-14T23:59:00', { type: 'discussion', course: CRS_B }),
+        row('보고서', '2026-11-15T23:59:00', { type: 'assignment' }),
+      ],
+      now,
+    });
+    expect(text).toBe(
+      [
+        '### 📝 과제 · 1개',
+        '- 보고서 (과목F · ~11/15(일) 23:59 · D-3)',
+        '',
+        '### 💬 토론 · 1개',
+        '- 토론: 토의 (도시문화 · ~11/14(토) 23:59 · D-2)',
+        '',
+        '### 🎬 출결 영상 · 1개',
+        '- 9주차 (과목F · ~11/13(금) 23:59 · D-1 · 영상 30분)',
+        '',
+        '### 📌 그 밖의 마감 · 1개',
+        '- 퀴즈 (과목F · ~11/13(금) 10:00 · D-1)',
+      ].join('\n'),
+    );
+    expect(shown.map((r) => r.title)).toEqual(['보고서', '토의', '9주차', '퀴즈']);
+    expect(
+      lines(text)
+        .filter((x) => x.startsWith('###'))
+        .map((l) => parseChipLine(l)?.key),
+    ).toEqual(['assignment', 'discussion', 'video', 'other']);
+  });
+
+  it("'새로'는 isNew가 참인 항목에만, 넘기지 않으면 붙지 않고 withoutNewTag가 뗀다", () => {
+    const items = [row('옛것', '2026-11-13T23:59:00'), row('새것', '2026-11-14T23:59:00')];
+    const plain = deadlineListText({ view: 'by_course', items, now });
+    expect(plain.text).not.toContain('새로');
+    const tagged = deadlineListText({
+      view: 'by_course',
+      items,
+      now,
+      isNew: (r) => r.title === '새것',
+    });
+    expect(tagged.text).toContain('- 새것 (~11/14(토) 23:59 · D-2 · 새로)');
+    expect(tagged.text).toContain('- 옛것 (~11/13(금) 23:59 · D-1)');
+    expect(withoutNewTag(tagged.text)).toBe(plain.text);
+    // 제목 안의 글자 '· 새로)'는 이스케이프되어 떼지 않는다
+    const odd = deadlineListText({
+      view: 'by_course',
+      items: [row('x · 새로)', '2026-11-13T23:59:00')],
+      now,
+    });
+    expect(withoutNewTag(odd.text)).toBe(odd.text);
   });
 
   describe('상한', () => {
@@ -494,7 +682,7 @@ describe('마감 목록 글 (D-101)', () => {
       Array.from({ length: n }, (_, i) =>
         row(`과제${i + 1}`, `${day}T${String(8 + i).padStart(2, '0')}:00:00`),
       );
-    const itemLines = (text: string) => lines(text).filter((l) => l.includes(' · '));
+    const itemLines = (text: string) => lines(text).filter((l) => l.startsWith('- '));
 
     it(`${LIST_CAP}건까지 보이고 나머지는 "외 N건"이다`, () => {
       const { text, shown, hidden } = deadlineListText({
@@ -506,7 +694,8 @@ describe('마감 목록 글 (D-101)', () => {
       expect(shown).toHaveLength(LIST_CAP);
       expect(hidden).toBe(3);
       expect(lines(text)).toContain('외 3건');
-      expect(text).not.toContain('과제11 ·');
+      expect(text).not.toContain('과제11 ');
+      expect(lines(text)[0]).toBe(`### 📘 과목F · ${LIST_CAP}개`);
     });
 
     it(`딱 ${LIST_CAP}건이면 "외"가 없다`, () => {
@@ -568,7 +757,8 @@ describe('마감 목록 글 (D-101)', () => {
   it(`기간 안이 비면 다음 마감 ${NEXT_PREVIEW}건만 보이고 all이면 전부 보인다`, () => {
     const next = Array.from({ length: 5 }, (_, i) => row(`다음${i + 1}`, `2026-11-2${i}T23:59:00`));
     const out = deadlineListText({ view: 'by_course', items: [], next, now });
-    expect(out.text.split('\n')[0]).toBe('[다음 마감]');
+    expect(out.text.split('\n')[0]).toBe('### 📅 다음 마감 · 3개');
+    expect(out.text.split('\n')[1]).toBe('- 다음1 (과목F · ~11/20(금) 23:59 · D-8)');
     expect(out.shown.map((r) => r.title)).toEqual(['다음1', '다음2', '다음3']);
     expect(
       deadlineListText({ view: 'by_course', items: [], next, now, all: true }).shown,
@@ -585,22 +775,26 @@ describe('마감 목록 글 (D-101)', () => {
       overdue: [row('밀린 과제', '2026-11-08T23:59:00', { type: 'assignment' })],
     });
     expect(
-      late.text.endsWith('[지난 마감]\n밀린 과제 · 과목F · 11/8(일) 23:59 · 지났어요'),
+      late.text.endsWith(
+        '### ⏰ 지난 마감 · 1개\n- 밀린 과제 (과목F · ~11/8(일) 23:59 · 지났어요)',
+      ),
     ).toBe(true);
   });
 
   describe('수강 과목 각주', () => {
     const items = [row('과제', '2026-11-13T23:59:00')];
 
-    it('by_course에서 실제로 0건인 과목만 한 줄로 적는다', () => {
-      const { text } = deadlineListText({
-        view: 'by_course',
-        items,
-        now,
-        emptyCourses: [CRS_B],
-        label: '이번 주',
-      });
-      expect(lines(text).at(-1)).toBe('도시문화는 이번 주 남은 게 없어요.');
+    it('by_course·by_type에서 실제로 0건인 과목만 한 줄로 적는다', () => {
+      for (const view of ['by_course', 'by_type'] as const) {
+        const { text } = deadlineListText({
+          view,
+          items,
+          now,
+          emptyCourses: [CRS_B],
+          label: '이번 주',
+        });
+        expect(lines(text).at(-1)).toBe('도시문화는 이번 주 남은 게 없어요.');
+      }
     });
 
     it('받침 없는 과목은 는, 여러 과목은 쉼표로, 한글로 안 끝나면 "과목"을 붙인다', () => {
@@ -634,7 +828,7 @@ describe('마감 목록 글 (D-101)', () => {
     });
   });
 
-  it('학생 형식(deadline_line)이 있으면 항목 줄에 그 형식을 쓰고, {course}가 있으면 머리 없이 한 줄씩이다', () => {
+  it('학생 형식(deadline_line)이 있으면 칩 머리 아래 항목 줄이 그 형식 그대로이고, {course}가 있으면 머리 없이 한 줄씩이다', () => {
     const items = [
       row('과제3', '2026-11-13T23:59:00'),
       row('발표', '2026-11-14T23:59:00', { course: CRS_B }),
@@ -646,7 +840,9 @@ describe('마감 목록 글 (D-101)', () => {
       line: '{title} | {due_relative}',
     });
     expect(withHead.text).toBe(
-      ['[과목F]', '과제3 | 내일', '', '[도시문화]', '발표 | 모레'].join('\n'),
+      ['### 📘 과목F · 1개', '과제3 | 내일', '', '### 📘 도시문화 · 1개', '발표 | 모레'].join(
+        '\n',
+      ),
     );
     const flat = deadlineListText({
       view: 'by_course',
@@ -657,9 +853,11 @@ describe('마감 목록 글 (D-101)', () => {
     expect(flat.text).toBe(
       ['[과목F] 과제3 · 11/13(금) 23:59', '[도시문화] 발표 · 11/14(토) 23:59'].join('\n'),
     );
+    // 평가 E2가 읽는 형식 정규식이 그대로 맞는다
+    expect(new RegExp('^\\S+ \\| (내일|모레)$', 'm').test(withHead.text)).toBe(true);
   });
 
-  it('LMS 글의 마크다운 특수문자는 글자로 이스케이프되어 링크·강조를 만들지 못한다', () => {
+  it('LMS 글의 마크다운 특수문자는 글자로 이스케이프되어 링크·강조·칩을 만들지 못한다', () => {
     const evil = '[클릭](https://evil.example) **굵게** `코드` <b>';
     const { text } = deadlineListText({
       view: 'by_course',
@@ -670,10 +868,17 @@ describe('마감 목록 글 (D-101)', () => {
     expect(text).not.toContain('**굵게**');
     expect(text).toContain(escapeMarkdown(evil));
     expect(escapeMarkdown('a_b*c[d](e)')).toBe('a\\_b\\*c\\[d\\]\\(e\\)');
+    const hash = deadlineListText({
+      view: 'by_type',
+      items: [row('### 📝 과제 · 9개', '2026-11-13T23:59:00', { course: '### 가짜' })],
+      now,
+    });
+    expect(lines(hash.text).filter((l) => parseChipLine(l))).toHaveLength(1);
+    expect(hash.text).toContain('- \\#\\#\\# 📝 과제 · 9개 (\\#\\#\\# 가짜 · ');
   });
 
   it('oneLine은 제어·폭 없는·양방향 제어 문자를 지우고 줄바꿈을 한 칸으로 만든다', () => {
-    expect(oneLine('가\n나\u200b다\u202e라\t마')).toBe('가 나 다 라 마');
+    expect(oneLine('가\n나​다‮라\t마')).toBe('가 나 다 라 마');
   });
 
   it('동기화 데이터로 답할 때 받아 둔 때 줄이 맨 끝에 붙고 원인은 없다(D-135: 늦음을 못 열어서라 하지 않음)', () => {
@@ -726,5 +931,52 @@ describe('끊김 줄(D-137, D-149)', () => {
     expect(endsStuck([TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE])).toBe(true);
     expect(endsStuck(['앞 말.', TURN_STUCK_LINE])).toBe(true);
     expect(endsStuck([TURN_STUCK_LINE, '이어진 말.'])).toBe(true);
+  });
+});
+
+describe('시각 미정 마감(D-219, user_items.due_time_unknown)', () => {
+  const kst = (local: string) => new Date(`${local}+09:00`);
+  const oral = {
+    title: '퀴즈',
+    course: '회로이론',
+    due_at: kst('2026-11-05T23:59:00').toISOString(),
+    due_time_unknown: true,
+  };
+
+  it('slotDueText는 시각 미정이면 날짜만 말한다', () => {
+    const now = kst('2026-11-02T10:00:00');
+    const unknown = { timeUnknown: true };
+    expect(slotDueText(kst('2026-11-02T23:59:00'), now, unknown)).toBe('오늘');
+    expect(slotDueText(kst('2026-11-03T23:59:00'), now, unknown)).toBe('내일');
+    expect(slotDueText(kst('2026-11-05T23:59:00'), now, unknown)).toBe('11/5(목)');
+    expect(slotDueText(kst('2026-11-05T23:59:00'), now)).toBe('11/5(목) 23:59');
+  });
+
+  it('목록·마감 답·학생 형식 줄은 시각 미정 항목에 23:59를 쓰지 않는다', () => {
+    const list = deadlineListText({ view: 'by_due', items: [oral], now: NOW }).text;
+    expect(list).toContain('~11/5(목)');
+    expect(list).not.toContain('23:59');
+    const answer = deadlinesText({ label: '이번 주', items: [oral], now: NOW });
+    expect(answer).toContain('11/5(목)');
+    expect(answer).not.toContain('23:59');
+    const custom = deadlinesText({
+      label: '이번 주',
+      items: [oral],
+      now: NOW,
+      line: '{course} {title} {due}',
+    });
+    expect(custom).toContain('회로이론 퀴즈 11/5(목)');
+    expect(custom).not.toContain('23:59');
+  });
+
+  it('시각을 아는 항목은 그대로 시각을 쓴다', () => {
+    const known = {
+      ...oral,
+      due_at: kst('2026-11-05T14:00:00').toISOString(),
+      due_time_unknown: false,
+    };
+    expect(deadlineListText({ view: 'by_due', items: [known], now: NOW }).text).toContain(
+      '~11/5(목) 14:00',
+    );
   });
 });

@@ -2,7 +2,7 @@
 // 관리자 호출 모드를 정한다. 사건이 있으면 심리 모드(opus/high), 없으면 평시 모드(sonnet/low).
 import { existsSync, readFileSync } from 'node:fs';
 import { readJsonl } from './lock.mjs';
-import { rulingCount } from './scope.mjs';
+import { rulingCount, superseded } from './scope.mjs';
 import { reviewDue, timingFile } from './timing.mjs';
 const url = (p) => new URL(p, import.meta.url);
 const read = (u, d) => (existsSync(u) ? readFileSync(u, 'utf8') : d);
@@ -21,7 +21,7 @@ for (const [id, s] of Object.entries(metrics?.slices ?? {})) {
   if ((s.verifyFails ?? 0) >= 3 && state[id]?.status !== 'blocked') cases.push({ type: 'repeated-failure', id, note: `verify 실패 ${s.verifyFails}회` });
 }
 // 남은 슬라이스가 있는데 막힌 조상 때문에 아무것도 못 하는 레인
-const open = backlog.filter((s) => !state[s.id] || state[s.id].status === 'blocked');
+const open = backlog.filter((s) => !superseded(s) && (!state[s.id] || state[s.id].status === 'blocked'));
 const ready = (s) => !state[s.id] && s.deps.every((d) => state[d]?.status === 'pass');
 const blockedIds = new Set(Object.keys(state).filter((id) => state[id].status === 'blocked'));
 const dependsOnBlocked = (s, seen = new Set()) => s.deps.some((d) => {

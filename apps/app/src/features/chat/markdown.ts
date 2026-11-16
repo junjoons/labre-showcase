@@ -1,6 +1,12 @@
 // 어시스턴트 말풍선용 작은 Markdown 파서(D-32). 순수 JS, 의존성 없음.
-// 지원: 굵게, 기울임, 인라인 코드, 코드 블록, 제목, 순서·비순서 목록(중첩), http/https 링크.
+// 지원: 굵게, 기울임, 인라인 코드, 코드 블록, 제목, 순서·비순서 목록(중첩), http/https 링크,
+// 구분 칩('### <표시> <이름>' 줄과 지금 서버 글의 '[머리]' 줄, D-194).
 // 원시 HTML과 이미지는 해석하지 않고 글자로 둔다. 닫히지 않은 표기도 글자 그대로 남긴다.
+import {
+  parseChipLine,
+  parseLegacyHead,
+  type ChipKey,
+} from '../../../../../packages/shared/src/templates/chips';
 import type { TextVariant } from '../../theme/textStyle';
 
 export type Inline =
@@ -14,7 +20,8 @@ export type Block =
   | { type: 'paragraph'; children: Inline[] }
   | { type: 'heading'; level: number; children: Inline[] }
   | { type: 'list'; ordered: boolean; start: number; items: Block[][] }
-  | { type: 'code'; lang: string; text: string };
+  | { type: 'code'; lang: string; text: string }
+  | { type: 'chip'; key: ChipKey; label: string; count: number | null };
 
 /** 이보다 긴 글은 파싱하지 않고 평문으로 둔다(닫히지 않은 표기의 반복 탐색 비용 상한). */
 export const MAX_MARKDOWN_CHARS = 8000;
@@ -166,13 +173,37 @@ export function parseInline(src: string, depth = 0, noLinks = false): Inline[] {
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^`\s]*)[^`]*$/;
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
-const ITEM = /^( *)(?:([-*+])|(\d{1,9})[.)])(?: +(.*))?$/;
+const ITEM = /^( *)(?:([-*+])|(\d{1,9})[.)])(?: +(.*))?$|^( *)(•) +(.*)$/;
+
+type ItemMatch = [string, string, string | undefined, string | undefined, string | undefined];
+
+/** 목록 줄이면 [줄, 들여쓰기, 글머리, 번호, 본문]. '• '는 빈칸이 꼭 있어야 글머리다. */
+function item(line: string): ItemMatch | null {
+  const m = ITEM.exec(line);
+  if (!m) return null;
+  return m[6] !== undefined
+    ? [m[0], m[5]!, m[6], undefined, m[7]]
+    : [m[0], m[1]!, m[2], m[3], m[4]];
+}
 
 const indentOf = (l: string) => l.length - l.trimStart().length;
 
 function isBlockStart(line: string): boolean {
   return FENCE.test(line) || HEADING.test(line) || ITEM.test(line);
 }
+
+/** 제목 줄 하나. 옛 앱은 칩 줄도 이 경로로 그린다(level 3 = bodyStrong). */
+export function parseHeading(line: string): { level: number; children: Inline[] } | null {
+  const m = HEADING.exec(line);
+  return m && m[2] ? { level: m[1]!.length, children: parseInline(m[2]) } : null;
+}
+
+const listOf = (lines: string[]): Block => ({
+  type: 'list',
+  ordered: false,
+  start: 1,
+  items: lines.map((l) => [{ type: 'paragraph', children: parseInline(l) }]),
+});
 
 function parseBlocks(lines: string[], depth: number): Block[] {
   const blocks: Block[] = [];
@@ -197,24 +228,21 @@ function parseBlocks(lines: string[], depth: number): Block[] {
       blocks.push({ type: 'code', lang: fence[2] ?? '', text: body.join('\n') });
       continue;
     }
-    const heading = HEADING.exec(line);
-    if (heading && heading[2]) {
-      blocks.push({
-        type: 'heading',
-        level: heading[1]!.length,
-        children: parseInline(heading[2]),
-      });
+    const heading = parseHeading(line);
+    if (heading) {
+      const chip = parseChipLine(line);
+      blocks.push(chip ? { type: 'chip', ...chip } : { type: 'heading', ...heading });
       i++;
       continue;
     }
-    const first = ITEM.exec(line);
+    const first = item(line);
     if (first && first[1]!.length <= 3) {
       const ordered = first[3] !== undefined;
       const base = first[1]!.length;
       const items: Block[][] = [];
       while (i < lines.length) {
         const cur = lines[i]!;
-        const m = ITEM.exec(cur);
+        const m = item(cur);
         if (!m || m[1]!.length > base + 1 || (m[3] !== undefined) !== ordered) break;
         let text = (m[4] ?? '').trim();
         const sub: string[] = [];
@@ -233,7 +261,7 @@ function parseBlocks(lines: string[], depth: number): Block[] {
             }
             break;
           }
-          const nm = ITEM.exec(next);
+          const nm = item(next);
           if (indentOf(next) > base + 1) {
             if (!sub.length && !nm && !FENCE.test(next)) text += '\n' + next.trim();
             else sub.push(next);
@@ -259,7 +287,7 @@ function parseBlocks(lines: string[], depth: number): Block[] {
         // 같은 목록의 다음 항목 사이 빈 줄은 건너뛴다.
         let k = i;
         while (k < lines.length && !lines[k]!.trim()) k++;
-        const peek = k < lines.length ? ITEM.exec(lines[k]!) : null;
+        const peek = k < lines.length ? item(lines[k]!) : null;
         if (peek && peek[1]!.length <= base + 1 && (peek[3] !== undefined) === ordered) i = k;
       }
       blocks.push({
@@ -274,6 +302,13 @@ function parseBlocks(lines: string[], depth: number): Block[] {
     i++;
     while (i < lines.length && lines[i]!.trim() && !isBlockStart(lines[i]!))
       para.push(lines[i++]!.trim());
+    // 지금 서버 마감 글: 문단 첫 줄 '[머리]' + 항목 줄들 → 칩 + 글머리 목록
+    const head = parseLegacyHead(para[0]!);
+    if (head) {
+      blocks.push({ type: 'chip', ...head });
+      if (para.length > 1) blocks.push(listOf(para.slice(1)));
+      continue;
+    }
     blocks.push({ type: 'paragraph', children: parseInline(para.join('\n')) });
   }
   return blocks;
@@ -285,4 +320,31 @@ export function parseMarkdown(text: string): Block[] {
   if (src.length > MAX_MARKDOWN_CHARS)
     return [{ type: 'paragraph', children: [{ type: 'text', text: src }] }];
   return parseBlocks(src.split('\n'), 0);
+}
+
+/** 문단 글을 줄 배열로(줄 사이를 띄워 그린다). 줄을 넘는 서식은 줄마다 같은 서식으로 나눠 감싼다. */
+export function paragraphLines(nodes: Inline[]): Inline[][] {
+  const lines: Inline[][] = [[]];
+  for (const n of nodes) {
+    if (n.type === 'text' || n.type === 'code') {
+      n.text.split('\n').forEach((part, k) => {
+        if (k > 0) lines.push([]);
+        if (part) lines[lines.length - 1]!.push({ ...n, text: part });
+      });
+    } else {
+      paragraphLines(n.children).forEach((part, k) => {
+        if (k > 0) lines.push([]);
+        if (part.length) lines[lines.length - 1]!.push({ ...n, children: part });
+      });
+    }
+  }
+  return lines;
+}
+
+/** 넓은 말풍선(대화 줄 폭 전부)으로 그릴 글인가: 목록·칩·제목·코드 블록, 세 줄 이상 문단, 블록 3개 이상. */
+export function isRich(blocks: Block[]): boolean {
+  if (blocks.length >= 3) return true;
+  return blocks.some((b) =>
+    b.type === 'paragraph' ? paragraphLines(b.children).length >= 3 : true,
+  );
 }

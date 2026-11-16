@@ -3,7 +3,7 @@
 QA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 QA="$QA_ROOT/.qa"
 APP="$QA_ROOT/apps/app"
-UDID="${QA_UDID:-<가림:uuid-2>}"
+UDID="${QA_UDID:-<가림:uuid-4>}"
 BUNDLE="app.labre.app"
 mkdir -p "$QA/raw" "$QA/view" "$QA/ax"
 

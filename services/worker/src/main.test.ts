@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 72개
+// 남긴 것: 시험 이름 81개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: opens credential_fill only when the task token key exists
@@ -72,3 +72,12 @@
 //   it: 체험 학생은 모드가 on이어도 대화 모델에 task_create가 없고, 일반 학생은 있다
 //   it: off로 조립한 러너는 에이전트 작업을 Kernel 0회로 템플릿 카드로 끝낸다
 //   it: 러너에 학생별 작업당 상한을 넘긴다: 주인 [금액 가림], 테스터 [금액 가림], on이면 상한 없음 (D-145)
+// describe: 수업 녹음 받아쓰기 조립(D-215)
+//   it: Supabase와 다글로 키가 있으면 받아쓰기 일을 켜고, 키가 없으면 끄고 코드만 남긴다(키 값은 로그에 없음)
+//   it: 받아쓰기 루프는 첫 차례를 바로, 그 뒤 30초마다 돌고 앞 차례가 끝나지 않았으면 건너뛴다
+//   it: startWorker가 받아쓰기 루프를 켠다
+// describe: 수업 녹음 정리 조립(D-217)
+//   it: Supabase와 대화 키가 있으면 정리 일을 켜고, 키가 없거나 스위치가 off면 끄고 코드만 남긴다
+//   it: 정리 루프는 첫 차례를 바로, 그 뒤 30초마다 돌고 앞 차례가 끝나지 않았으면 건너뛴다
+//   it: 등록(D-219)은 Supabase만 있으면 키·스위치와 상관없이 켜고 startWorker가 루프를 켠다
+//   it: startWorker가 정리 루프를 켠다

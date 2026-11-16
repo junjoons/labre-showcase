@@ -17,6 +17,14 @@ import type {
   WeekView,
 } from '../types';
 import { latestIso } from '../syncLabel';
+import {
+  HttpError,
+  type RecordingCreate,
+  type RecordingRow,
+  type RecordingStatus,
+  type SignedPart,
+  type StoredPart,
+} from '../recordings';
 import type { ChatFile, ChatSnapshot, ChatTable } from './chatTypes';
 import {
   subscribeTables,
@@ -168,7 +176,25 @@ export class SupabaseProvider implements DataProvider {
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
-    if (!res.ok) throw new Error(`supabase ${res.status}: ${path.split('?')[0]}`);
+    if (!res.ok) throw new HttpError(res.status, `supabase ${res.status}: ${path.split('?')[0]}`);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  /** Storage REST 호출(학생 토큰). */
+  private async storage(path: string, body: unknown, extra: Record<string, string> = {}) {
+    const token = (await this.deps.getToken()) ?? this.deps.anonKey;
+    const res = await this.doFetch(`${this.deps.url}/storage/v1/${path}`, {
+      method: 'POST',
+      headers: {
+        apikey: this.deps.anonKey,
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        ...extra,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new HttpError(res.status, `storage ${res.status}: ${path.split('/')[1]}`);
     const text = await res.text();
     return text ? JSON.parse(text) : null;
   }
@@ -550,6 +576,120 @@ export class SupabaseProvider implements DataProvider {
   async revokeGrants(itemId?: string): Promise<void> {
     if (itemId) await this.rpc('revoke_vault_item', { p_item_id: itemId });
     else await this.rpc('revoke_vault_all');
+  }
+
+  // --- 수업 녹음(029_recordings.sql 계약) ---
+
+  async getCourses(): Promise<string[]> {
+    const [enr, items] = await Promise.all([
+      this.call('enrollments?select=course_name&limit=200'),
+      this.call('user_items?select=course&course=not.is.null&limit=1000'),
+    ]);
+    const names = [
+      ...((enr ?? []) as { course_name: string | null }[]).map((r) => r.course_name),
+      ...((items ?? []) as { course: string | null }[]).map((r) => r.course),
+    ]
+      .map((n) => (n ?? '').trim())
+      .filter((n) => n.length > 0 && n.length <= 200);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'ko'));
+  }
+
+  /** 정의자 RPC. 이미 있는 id는 서버가 23505 → 409로 돌려준다. */
+  async createRecording(r: RecordingCreate): Promise<void> {
+    await this.rpc('recording_create', {
+      p_id: r.id,
+      p_started_at: r.startedAt,
+      p_ended_at: r.endedAt,
+      p_course_name: r.courseName,
+      p_sample_rate: r.sampleRate,
+      p_bitrate: r.bitrate,
+      p_takes: r.takes,
+      p_parts: r.parts,
+      p_marks: r.marks,
+      p_events: r.events,
+      p_consent_version: r.consentVersion,
+      p_consented_at: r.consentedAt,
+    });
+  }
+
+  /**
+   * storage-js createSignedUploadUrl과 같은 꼴: POST /object/upload/sign/{bucket}/{path}(x-upsert는 토큰에 실린다)이
+   * {url: '/object/upload/sign/...?token=…'}을 돌려준다. 서명은 2시간 유효하다. 다시 올리기(upload_mismatch)는
+   * 같은 이름을 덮어써야 해서 늘 upsert로 받는다(정책은 recordings_update).
+   */
+  async signRecordingUploads(
+    id: string,
+    parts: { take: number; seq: number }[],
+  ): Promise<SignedPart[]> {
+    const uid = await this.userId();
+    return Promise.all(
+      parts.map(async ({ take, seq }) => {
+        const r = (await this.storage(
+          `object/upload/sign/recordings/${uid}/${id}/${take}-${seq}.aac`,
+          {},
+          { 'x-upsert': 'true' },
+        )) as { url?: unknown } | null;
+        const rel = typeof r?.url === 'string' ? r.url : '';
+        if (!/[?&]token=[^&]+/.test(rel)) throw new Error('storage: 서명 token이 없다');
+        return {
+          take,
+          seq,
+          url: `${this.deps.url}/storage/v1${rel.startsWith('/') ? '' : '/'}${rel}`,
+          headers: { apikey: this.deps.anonKey, 'content-type': 'audio/aac' },
+        };
+      }),
+    );
+  }
+
+  async listRecordingParts(id: string): Promise<StoredPart[]> {
+    const uid = await this.userId();
+    const rows = (await this.storage('object/list/recordings', {
+      prefix: `${uid}/${id}`,
+      limit: 1000,
+      offset: 0,
+      sortBy: { column: 'name', order: 'asc' },
+    })) as { name: string; id: string | null; metadata: { size?: number } | null }[] | null;
+    // 폴더(raw/)는 id가 null인 가짜 항목이다
+    return (rows ?? [])
+      .filter((o) => o.id !== null && typeof o.metadata?.size === 'number')
+      .map((o) => ({ name: o.name, size: o.metadata!.size! }));
+  }
+
+  async getRecordings(q: { ids?: string[]; limit?: number }): Promise<RecordingRow[]> {
+    const filter = q.ids
+      ? `&id=in.(${q.ids.map(encodeURIComponent).join(',')})`
+      : `&order=started_at.desc&limit=${q.limit ?? 3}`;
+    if (q.ids && q.ids.length === 0) return [];
+    const rows = (await this.call(
+      `recordings?select=id,course_name,started_at,ended_at,status,progress,error_code${filter}`,
+    )) as
+      | {
+          id: string;
+          course_name: string | null;
+          started_at: string;
+          ended_at: string | null;
+          status: RecordingStatus;
+          progress: number;
+          error_code: string | null;
+        }[]
+      | null;
+    return (rows ?? []).map((r) => ({
+      id: r.id,
+      courseName: r.course_name,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
+      status: r.status,
+      progress: r.progress,
+      errorCode: r.error_code,
+    }));
+  }
+
+  async restartRecordingUpload(id: string): Promise<boolean> {
+    return (await this.rpc('recording_upload_restart', { p_id: id })) === true;
+  }
+
+  async setRecordingCourse(id: string, course: string | null): Promise<boolean> {
+    return (await this.rpc('recording_set_course', { p_id: id, p_course_name: course })) === true;
   }
 
   /** 모두 삭제(M4-14). 범위는 docs/DECISIONS.md "데이터 삭제". */

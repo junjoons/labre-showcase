@@ -1,8 +1,7 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { TAB_TINT, TABS, tabMinimizeBehavior } from '../../features/nav/routes';
 import { TAB_ICONS } from '../../features/nav/tabIcons';
-import { isRecording } from '../../features/recording/recordingModel';
-import { useRecording } from '../../features/recording/RecordingContext';
+import { useRecordingActive } from '../../features/recording/RecordingContext';
 import { useReduceMotion, useTheme } from '../../theme';
 import { TabBarVisibilityProvider } from '../../features/chat/tabBarVisibility';
 
@@ -18,7 +17,7 @@ export default function TabsLayout() {
 
 function Tabs({ hidden }: { hidden: boolean }) {
   const { scheme, colors } = useTheme();
-  const { session } = useRecording();
+  const recording = useRecordingActive();
   const reduceMotion = useReduceMotion();
   return (
     <NativeTabs
@@ -33,7 +32,7 @@ function Tabs({ hidden }: { hidden: boolean }) {
           <NativeTabs.Trigger.Label hidden />
           <NativeTabs.Trigger.Icon src={TAB_ICONS[t.name]} renderingMode="template" />
           {/* 녹음 중에는 녹음 칸에 점 하나(빈 배지) */}
-          {t.name === 'record' ? <NativeTabs.Trigger.Badge hidden={!isRecording(session)} /> : null}
+          {t.name === 'record' ? <NativeTabs.Trigger.Badge hidden={!recording} /> : null}
         </NativeTabs.Trigger>
       ))}
     </NativeTabs>

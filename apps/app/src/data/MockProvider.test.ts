@@ -161,3 +161,51 @@ describe('MockProvider', () => {
     });
   });
 });
+
+describe('MockProvider 가짜 녹음 처리', () => {
+  const rec = (id: string, ms: number) => ({
+    id,
+    startedAt: '2026-11-16T01:30:00.000Z',
+    endedAt: null,
+    courseName: null,
+    sampleRate: 24000,
+    bitrate: 48000,
+    takes: [{ take: 0, approx_ms: ms, bytes: 100 }],
+    parts: [{ take: 0, seq: 0, bytes: 100 }],
+    marks: [],
+    events: [],
+    consentVersion: 'v2-rec',
+    consentedAt: '2026-11-16T01:29:00.000Z',
+  });
+
+  it('시간이 지나며 올리는 중 → 확인 중 → 받아쓰는 중 → 정리 중 → 정리 끝', async () => {
+    let t = 0;
+    const p = new MockProvider(clock, undefined, { wall: () => t });
+    await p.createRecording(rec('r1', 3_600_000));
+    await expect(p.createRecording(rec('r1', 1))).rejects.toMatchObject({ status: 409 });
+    const status = async () => (await p.getRecordings({ ids: ['r1'] }))[0]!;
+    expect((await status()).status).toBe('uploading');
+    expect(await p.listRecordingParts('r1')).toEqual([]);
+    t = 5_000;
+    expect((await status()).status).toBe('verifying');
+    expect(await p.listRecordingParts('r1')).toEqual([{ name: '0-0.aac', size: 100 }]);
+    t = 19_000;
+    expect(await status()).toMatchObject({ status: 'transcribing', progress: 50 });
+    t = 31_000;
+    expect((await status()).status).toBe('summarizing');
+    t = 40_000;
+    expect((await status()).status).toBe('ready');
+    expect(await p.setRecordingCourse('r1', '회로이론')).toBe(true);
+    expect((await p.getRecordings({ limit: 3 }))[0]!.courseName).toBe('회로이론');
+    expect((await p.signRecordingUploads('r1', [{ take: 0, seq: 0 }]))[0]!.url).toMatch(/^mock:/);
+  });
+
+  it('2분보다 짧으면 short, 과목 목록은 샘플 과목', async () => {
+    let t = 0;
+    const p = new MockProvider(clock, undefined, { wall: () => t });
+    await p.createRecording(rec('r2', 60_000));
+    t = 10_000;
+    expect((await p.getRecordings({ ids: ['r2'] }))[0]!.status).toBe('short');
+    expect(await p.getCourses()).toEqual(['일반물리학및실험2', '전자기학', '회로이론']);
+  });
+});

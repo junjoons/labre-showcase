@@ -1,6 +1,7 @@
 import { Image, Linking, Pressable, View } from 'react-native';
 import { Card, StatusTag, TOUCH_MIN } from '../../../components/display';
 import { Text, useTheme } from '../../../theme';
+import { parseMarkdown } from '../markdown';
 import { MarkdownText } from '../MarkdownText';
 
 export function ResultCard({
@@ -27,7 +28,7 @@ export function ResultCard({
         </Text>
       ) : (
         <View style={{ marginTop: 10 }}>
-          <MarkdownText text={title} color={colors.fg} />
+          <MarkdownText blocks={parseMarkdown(title)} color={colors.fg} />
         </View>
       )}
       {receiptNo ? (

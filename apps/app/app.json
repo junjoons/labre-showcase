@@ -12,7 +12,9 @@
       "supportsTablet": false,
       "appleTeamId": "<가림:apple-id>",
       "usesAppleSignIn": true,
-      "entitlements": { "aps-environment": "development" }
+      "entitlements": {
+        "aps-environment": "development"
+      }
     },
     "plugins": [
       "expo-router",
@@ -20,7 +22,19 @@
       "expo-document-picker",
       "expo-apple-authentication",
       "expo-secure-store",
-      "expo-notifications"
-    ]
+      "expo-notifications",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "수업을 녹음해 받아쓰기·요약과 교수님이 말한 일정 정리를 만들어요. 화면이 꺼져도 녹음이 이어지고, 녹음은 처리를 위해 Labre 서버와 받아쓰기 업체로 보내져요.",
+          "enableBackgroundRecording": true,
+          "enableBackgroundPlayback": false
+        }
+      ]
+    ],
+    "locales": {
+      "ko": "./locales/ko.json",
+      "en": "./locales/en.json"
+    }
   }
 }

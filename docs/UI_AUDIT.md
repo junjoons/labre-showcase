@@ -1,6 +1,6 @@
 # Labre 앱 UI 감사 (2026-11-07, 와이어프레임 대조)
 
-- 기준: 와이어프레임 아티팩트 `Labre UI`(slug <가림:uuid-3>, [아티팩트 주소 가림])의 `project/*.dc.html` 원문과 `docs/spec/SCREENS.md`.
+- 기준: 와이어프레임 아티팩트 `Labre UI`(slug <가림:uuid-5>, [아티팩트 주소 가림])의 `project/*.dc.html` 원문과 `docs/spec/SCREENS.md`.
 - 현재 앱: `db09ef2` 코드로 새 Release QA 빌드(EXPO_PUBLIC_QA=1, 11/07 00:57 설치), 시뮬레이터 재부팅 뒤 `qa-sweep.sh`로 17개 라우트 캡처. 17개 모두 OK(/record는 애니메이션이라 ANIMATED).
 - 스크린샷은 git에 넣지 않는다. 위치: `~/.claude/jobs/4b9e67a5/tmp/ui-audit/`
   - `app/NN-<route>.png`(원본 1206x2622), `app/dt-axm-root.png`·`app/dt-axm-settings.png`(Dynamic Type accessibility-medium)

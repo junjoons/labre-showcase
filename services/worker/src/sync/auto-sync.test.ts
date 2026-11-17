@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 29개
+// 남긴 것: 시험 이름 33개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -13,6 +13,10 @@
 //   it: sends the template through the same PushPort once, with the card ref as data
 //   it: goes through notify-policy: sent at night by the current setting, held when proactive is blocked
 //   it: a failing push does not break the tick
+// describe: 하루 전 알림 종류별 말풍선 (D-223)
+//   it: 출결 대상 아닌 자료가 섞여도 과제·영상만 칩 줄로 나눠 보이고, 푸시 제목에 종류별 개수가 있다
+//   it: 한 건 과제 푸시는 실제 시각까지 제출이고 시청 · 출결 반영이 아니다
+//   it: 출결 대상 아닌 자료만 있으면 말풍선도 푸시도 없다
 // describe: scheduled relogin (D-30)
 //   it: alive session: syncs without logging in
 //   it: expired session: logs in once with the auto item, then syncs

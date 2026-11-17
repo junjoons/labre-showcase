@@ -89,7 +89,10 @@ export function BriefingScreen() {
           {d.title}
         </Text>
         <Text variant="subhead" style={{ color: colors.fg2 }}>
-          {[`${dayLabel(d.ymd)} ${d.time}`, todoWithoutTitle(d.todo, d.title)]
+          {[
+            d.timeUnknown ? dayLabel(d.ymd) : `${dayLabel(d.ymd)} ${d.time}`,
+            todoWithoutTitle(d.todo, d.title),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </Text>
@@ -143,7 +146,7 @@ export function BriefingScreen() {
                       {d.title}
                     </Text>
                     <Text variant="subhead" style={{ color: colors.fg2 }}>
-                      {`${dayLabel(d.ymd)} ${d.time}${d.previous ? ` · 기존 ${shortDate(d.previous)}` : ''}`}
+                      {`${d.timeUnknown ? dayLabel(d.ymd) : `${dayLabel(d.ymd)} ${d.time}`}${d.previous ? ` · 기존 ${shortDate(d.previous)}` : ''}`}
                     </Text>
                     <Pressable
                       accessibilityRole="link"

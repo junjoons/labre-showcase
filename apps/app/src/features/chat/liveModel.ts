@@ -40,6 +40,8 @@ export type LiveItem =
       status: 'active' | 'paused';
     }
   | { id: string; kind: 'routine_cancelled'; ref: string }
+  /** 수업 정리가 끝났다는 말풍선 아래 작은 카드(card_ref lecture:<녹음 id>, D-220) */
+  | { id: string; kind: 'lecture'; recordingId: string }
   /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
   | { id: string; kind: 'typing' };
 
@@ -113,6 +115,8 @@ export function routineCard(id: string, card: unknown): LiveItem | null {
   };
 }
 
+const LECTURE_REF = /^lecture:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
 const RESULT_REF = 'result:';
 /** 워커가 비밀번호 감지로 작업을 막고 남기는 안내 행. card.task_id로 그 작업과 이어진다 */
 const SECURE_LOGIN_REF = 'secure_login';
@@ -154,6 +158,13 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
           ? { id: m.id, kind: 'result', title: text }
           : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text }),
     });
+    // 수업 정리 알림 말풍선은 바로 아래에 그 녹음의 작은 카드가 붙는다(녹음 id 꼴이 아니면 말풍선만)
+    const lecture = m.card_ref ? LECTURE_REF.exec(m.card_ref)?.[1] : undefined;
+    if (lecture)
+      entries.push({
+        at: at + 0.0005,
+        item: { id: `lecture-${m.id}`, kind: 'lecture', recordingId: lecture },
+      });
   }
   const taskAt = new Map<string, number>();
   for (const t of s.tasks) {

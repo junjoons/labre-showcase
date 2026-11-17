@@ -8,7 +8,10 @@ export function rowColumn(
   item: DeadlineItem,
   now: Date,
 ): { time: string; chip: { label: string; tone: TagTone } } {
-  const col = deadlineColumn({ ymd: item.ymd, time: item.time }, now);
+  const col = deadlineColumn(
+    { ymd: item.ymd, time: item.time, timeUnknown: item.timeUnknown },
+    now,
+  );
   if (item.tag === '변경') return { ...col, chip: { label: '변경', tone: 'changed' } };
   if (item.tag === '확인 필요') return { ...col, chip: { label: '확인 필요', tone: 'check' } };
   if (item.tag === '선택') return { ...col, chip: { label: '선택', tone: 'na' } };

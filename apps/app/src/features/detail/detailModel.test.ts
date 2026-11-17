@@ -13,6 +13,10 @@ describe('detailModel', () => {
       '3월 9일 (월) 17:00',
     );
   });
+  it('시각 미정이면 날짜만 말한다', () => {
+    expect(whenLabel({ ...item, timeUnknown: true }, now)).toBe('3월 5일 (목) · 내일');
+    expect(whenLabel({ ...item, timeUnknown: true }, now, false)).toBe('3월 5일 (목)');
+  });
   it('칩이 옆에 있으면 꼬리표를 빼고 부른다', () => {
     expect(whenLabel(item, now, false)).toBe('3월 5일 (목) 23:59');
   });

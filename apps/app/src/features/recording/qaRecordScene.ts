@@ -1,6 +1,7 @@
 // QA 빌드(EXPO_PUBLIC_QA=1) 전용. 일반 번들에는 들어가지 않는다(RecordingContext가 정적 분기로 require).
 // QA는 녹음기 없이 장면을 연다: 가짜 녹음기·메모리 파일·권한 허용. 멈추면 조각 파일에 가짜 바이트를 써서 목 올리기가 돈다.
 // launch arg `-qaRecordScene idle|recording`: 녹음 탭의 대기·녹음 중 상태를 탭 없이 연다(idle은 기본값과 같다).
+// `-qaRoute /record-done -qaRecordScene done`(done은 기본값)은 목의 정리 끝난 녹음의 S-10을, `-qaRecordScene transcribing`은 받아쓰는 중(42%) 녹음의 S-10을 연다(RecordDoneScreen).
 import { Settings } from 'react-native';
 import { memoryBytes } from './chunks';
 import { memoryFs } from './manifest';

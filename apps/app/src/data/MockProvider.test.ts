@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MockProvider } from './MockProvider';
+import { MOCK_REGISTER_MS, MockProvider } from './MockProvider';
+import { MOCK_DONE_ID, MOCK_PROGRESS_ID } from './mockLecture';
 
 const clock = { now: () => new Date('2026-03-04T11:12:00+09:00') };
 
@@ -28,12 +29,65 @@ describe('MockProvider', () => {
     expect((await p.getDeadline('dl-circuit-w1'))?.reported).toBeUndefined();
   });
 
-  it('구두 공지 결정과 되돌리기', async () => {
+  it('수업 정리 샘플: 정리가 끝난 녹음은 항목 다섯, 받아쓰는 중 녹음은 항목 없음', async () => {
     const p = new MockProvider(clock);
-    await p.decideOralNotice('oral-quiz', 'register');
-    expect((await p.getOralNotices())[0]?.decision).toBe('register');
-    await p.undoOralDecision('oral-quiz');
-    expect((await p.getOralNotices())[0]?.decision).toBeUndefined();
+    const [done, going] = await p.getRecordings({ ids: [MOCK_DONE_ID, MOCK_PROGRESS_ID] });
+    expect(done).toMatchObject({ status: 'ready', courseName: '회로이론' });
+    expect(going).toMatchObject({ status: 'transcribing', progress: 42 });
+    const items = await p.getLectureItems(MOCK_DONE_ID);
+    expect(items).toHaveLength(5);
+    expect(items.some((i) => i.dateCandidates.length === 2)).toBe(true);
+    expect(items.some((i) => i.lmsPreviousYmd)).toBe(true);
+    expect(items.some((i) => i.status === 'registered')).toBe(true);
+    expect(await p.getLectureNotes(MOCK_DONE_ID)).not.toBeNull();
+    expect(await p.getLectureItems(MOCK_PROGRESS_ID)).toEqual([]);
+    expect(await p.getLectureNotes(MOCK_PROGRESS_ID)).toBeNull();
+  });
+
+  describe('수업 항목 결정(서버 lecture_item_decide와 같은 규칙)', () => {
+    const id = (k: string) => `${MOCK_DONE_ID}:${k}`;
+    const get = async (p: MockProvider, k: string) =>
+      (await p.getLectureItems(MOCK_DONE_ID)).find((i) => i.id === id(k))!;
+
+    it('등록하면 승인되고 잠시 뒤 등록되며, 등록 전에는 되돌릴 수 있다', async () => {
+      let t = 0;
+      const p = new MockProvider(clock, undefined, { wall: () => t });
+      await p.decideLectureItem(id('quiz-moved'), 'approve');
+      expect(await get(p, 'quiz-moved')).toMatchObject({
+        status: 'approved',
+        chosenDate: '2026-03-25',
+      });
+      await p.decideLectureItem(id('quiz-moved'), 'undo');
+      expect(await get(p, 'quiz-moved')).toMatchObject({ status: 'pending', chosenDate: null });
+      await p.decideLectureItem(id('quiz-moved'), 'approve');
+      t = MOCK_REGISTER_MS;
+      expect(await get(p, 'quiz-moved')).toMatchObject({ status: 'registered', reminderSeq: 1 });
+      await expect(p.decideLectureItem(id('quiz-moved'), 'undo')).rejects.toThrow();
+    });
+    it('무시하고 되돌린다', async () => {
+      const p = new MockProvider(clock);
+      await p.decideLectureItem(id('hw-unsure'), 'ignore');
+      expect((await get(p, 'hw-unsure')).status).toBe('ignored');
+      await p.decideLectureItem(id('hw-unsure'), 'undo');
+      expect((await get(p, 'hw-unsure')).status).toBe('pending');
+    });
+    it('후보가 둘이면 날짜를 골라야 하고 후보 밖 날짜는 거부한다', async () => {
+      const p = new MockProvider(clock);
+      await expect(p.decideLectureItem(id('quiz-two-dates'), 'approve')).rejects.toThrow();
+      await expect(
+        p.decideLectureItem(id('quiz-two-dates'), 'approve', '2026-03-10'),
+      ).rejects.toThrow();
+      await p.decideLectureItem(id('quiz-two-dates'), 'approve', '2026-03-16');
+      expect(await get(p, 'quiz-two-dates')).toMatchObject({
+        status: 'approved',
+        chosenDate: '2026-03-16',
+      });
+    });
+    it('이미 등록된 항목은 다시 정할 수 없고 없는 항목은 거부한다', async () => {
+      const p = new MockProvider(clock);
+      await expect(p.decideLectureItem(id('exam-registered'), 'ignore')).rejects.toThrow();
+      await expect(p.decideLectureItem('nope', 'approve')).rejects.toThrow();
+    });
   });
 
   it('없는 id는 거부한다', async () => {

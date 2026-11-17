@@ -2,6 +2,7 @@ import type { Clock } from '../../../../packages/shared/src/ports/index';
 import type { MemoryKind, ReplyTone } from '../../../../packages/shared/src/schema/memory';
 import type { RoutineStatus } from '../../../../packages/shared/src/schema/routine';
 import type { RoutineView } from '../../../../packages/shared/src/templates/routine';
+import type { LectureApi } from './lecture';
 import type { RecordingApi } from './recordings';
 
 export type { Clock };
@@ -9,7 +10,6 @@ export type { Clock };
 export type DeadlineSource = 'LMS' | '학사' | '학과' | '공과대학' | '학생회' | '구두';
 export type DeadlineTag = 'D-1' | '변경' | '확인 필요' | '선택' | '일반';
 export type ReportReason = 'not-target' | 'done' | 'wrong-date' | 'other';
-export type OralDecision = 'register' | 'ignore';
 
 export interface Profile {
   name: string;
@@ -34,6 +34,8 @@ export interface DeadlineItem {
   ymd: string;
   /** HH:mm */
   time: string;
+  /** 시각을 말하지 않은 구두 마감(user_items.due_time_unknown). true면 날짜만 보이고 time(23:59)은 보이지 않는다 */
+  timeUnknown?: boolean;
   source: DeadlineSource;
   tag: DeadlineTag;
   todo: string;
@@ -67,17 +69,6 @@ export interface WeekView {
   deadlines: DeadlineItem[];
   changes: DeadlineItem[];
   needsCheck: DeadlineItem[];
-}
-
-export interface OralNotice {
-  id: string;
-  course: string;
-  title: string;
-  previousYmd: string;
-  newYmd: string;
-  quote: string;
-  confidence: number;
-  decision?: OralDecision;
 }
 
 /** 살아 있는 AI 데이터 공유 동의(D-11). 철회했거나 동의한 적 없으면 null로 다룬다. */
@@ -125,7 +116,7 @@ export type RoutineItem = Omit<RoutineView, 'status'> & {
 export type RoutineSet = 'active' | 'paused' | 'cancelled';
 
 /** 화면이 쓰는 조회와 응답 전부. Supabase 제공자도 같은 인터페이스를 구현한다. */
-export interface DataProvider extends RecordingApi {
+export interface DataProvider extends RecordingApi, LectureApi {
   /** 화면이 쓰는 현재 시각. 목 모드는 데이터 기준일에 고정, Supabase는 실제 시각. */
   now(): Date;
   getProfile(): Promise<Profile>;
@@ -134,9 +125,6 @@ export interface DataProvider extends RecordingApi {
   /** "나한테 해당 안 됨". 목록에서 빠지고 getDeadline에는 reported가 남는다. */
   reportNotApplicable(id: string, reason: ReportReason): Promise<void>;
   undoReport(id: string): Promise<void>;
-  getOralNotices(): Promise<OralNotice[]>;
-  decideOralNotice(id: string, decision: OralDecision): Promise<void>;
-  undoOralDecision(id: string): Promise<void>;
   /** 마지막으로 공지·일정을 가져온 시각(ISO). 기록이 없으면 null이라 화면은 시각 줄을 숨긴다. */
   getLastSync(): Promise<string | null>;
   getAiConsent(): Promise<AiConsent | null>;

@@ -1,5 +1,6 @@
 export * from './types';
 export * from './recordings';
+export * from './lecture';
 export { MockProvider } from './MockProvider';
 export {
   readDataConfig,

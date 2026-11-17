@@ -7,8 +7,6 @@ import type {
   MemoryItem,
   MemoryOverview,
   MemorySettings,
-  OralDecision,
-  OralNotice,
   Profile,
   ServiceStatus,
   RoutineItem,
@@ -16,6 +14,8 @@ import type {
   ReportReason,
   WeekView,
 } from './types';
+import type { LectureDecision, LectureItem, LectureNotes } from './lecture';
+import { MOCK_LECTURE_ROWS, mockLectureItems, mockLectureNotes } from './mockLecture';
 import {
   HttpError,
   type RecordingCreate,
@@ -102,18 +102,6 @@ const SEED: DeadlineItem[] = [
   },
 ];
 
-const ORAL_SEED: OralNotice[] = [
-  {
-    id: 'oral-quiz',
-    course: '회로이론',
-    title: '회로이론 퀴즈',
-    previousYmd: '2026-03-20',
-    newYmd: '2026-03-25',
-    quote: '퀴즈는 20일 말고 25일에 보겠습니다.',
-    confidence: 0.91,
-  },
-];
-
 /** 목 데이터의 마지막 동기화 시각. 데이터 기준일(3/4) 서울 06:00. */
 const MOCK_LAST_SYNC = '2026-03-03T21:00:00Z';
 
@@ -122,7 +110,6 @@ export interface MockData {
   seed?: DeadlineItem[];
   /** ISO 또는 null(동기화 기록 없음) */
   lastSync?: string | null;
-  oral?: OralNotice[];
   /** 기억 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaMemories). */
   memories?: MemoryOverview;
   /** 루틴 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaRoutines). */
@@ -144,6 +131,9 @@ export const MOCK_REC_STEPS = {
   summarize: 36_000,
 };
 
+/** 가짜 등록: 승인한 뒤 이만큼 지나면 워커가 등록한 것으로 본다(ms, 화면의 5초 읽기가 한 번은 '등록하는 중'을 본다). */
+export const MOCK_REGISTER_MS = 3_000;
+
 type MockRecording = { row: RecordingCreate; createdAt: number };
 
 const NO_SETTINGS: MemorySettings = { deadlineLine: null, replyTone: 'haeyo' };
@@ -151,13 +141,14 @@ const UNDO_WINDOW_MS = 24 * 3600_000;
 
 export class MockProvider implements DataProvider {
   private deadlines: DeadlineItem[];
-  private oral = ORAL_SEED.map((o) => ({ ...o }));
   private consent: AiConsent | null = null;
   private memories: MemoryItem[];
   private deleted: { item: MemoryItem; at: number }[] = [];
   private routines: RoutineItem[];
   private cancelled: { item: RoutineItem; at: number }[] = [];
   private recordings = new Map<string, MockRecording>();
+  private lectures = new Map<string, LectureItem[]>();
+  private decidedAt = new Map<string, number>();
 
   constructor(
     private readonly clock: Clock,
@@ -165,7 +156,6 @@ export class MockProvider implements DataProvider {
     private readonly data: MockData = {},
   ) {
     this.deadlines = (data.seed ?? SEED).map((d) => ({ ...d }));
-    if (data.oral) this.oral = data.oral.map((o) => ({ ...o }));
     this.memories = (data.memories?.items ?? []).map((m) => ({ ...m }));
     this.routines = (data.routines ?? []).map((r) => ({ ...r }));
   }
@@ -212,18 +202,6 @@ export class MockProvider implements DataProvider {
 
   async undoReport(id: string): Promise<void> {
     delete this.mustFind(id).reported;
-  }
-
-  async getOralNotices(): Promise<OralNotice[]> {
-    return this.oral.map((o) => ({ ...o }));
-  }
-
-  async decideOralNotice(id: string, decision: OralDecision): Promise<void> {
-    this.mustFindOral(id).decision = decision;
-  }
-
-  async undoOralDecision(id: string): Promise<void> {
-    delete this.mustFindOral(id).decision;
   }
 
   async getLastSync(): Promise<string | null> {
@@ -304,7 +282,7 @@ export class MockProvider implements DataProvider {
   }
 
   async getCourses(): Promise<string[]> {
-    const names = [...this.deadlines.map((d) => d.course), ...this.oral.map((o) => o.course)];
+    const names = this.deadlines.map((d) => d.course);
     return [...new Set(names.filter((n): n is string => !!n))].sort((a, b) =>
       a.localeCompare(b, 'ko'),
     );
@@ -359,7 +337,10 @@ export class MockProvider implements DataProvider {
   }
 
   async getRecordings(q: { ids?: string[]; limit?: number }): Promise<RecordingRow[]> {
-    const all = [...this.recordings].map(([id, r]) => this.mockRow(id, r));
+    const all = [
+      ...MOCK_LECTURE_ROWS,
+      ...[...this.recordings].map(([id, r]) => this.mockRow(id, r)),
+    ];
     if (q.ids) return all.filter((r) => q.ids!.includes(r.id));
     return all.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)).slice(0, q.limit ?? 3);
   }
@@ -376,15 +357,76 @@ export class MockProvider implements DataProvider {
     return true;
   }
 
+  // --- 수업 정리(가짜: 정리가 끝난 녹음마다 같은 샘플 항목이 생기고, 승인하면 잠시 뒤 등록된다) ---
+
+  private async recordingRow(id: string): Promise<RecordingRow | null> {
+    return (await this.getRecordings({ ids: [id] }))[0] ?? null;
+  }
+
+  private async lectureOf(recordingId: string): Promise<LectureItem[]> {
+    let items = this.lectures.get(recordingId);
+    if (!items) {
+      if ((await this.recordingRow(recordingId))?.status !== 'ready') return [];
+      items = mockLectureItems(recordingId);
+      this.lectures.set(recordingId, items);
+    }
+    for (const i of items) {
+      const at = this.decidedAt.get(i.id);
+      if (i.status === 'approved' && at !== undefined && this.wall() - at >= MOCK_REGISTER_MS) {
+        i.status = 'registered';
+        i.registeredItemId = `mock-oral-${i.id}`;
+        i.reminderSeq = 1;
+      }
+    }
+    return items;
+  }
+
+  async getLectureItems(recordingId: string): Promise<LectureItem[]> {
+    return (await this.lectureOf(recordingId)).map((i) => ({
+      ...i,
+      dateCandidates: [...i.dateCandidates],
+      checks: [...i.checks],
+    }));
+  }
+
+  async getLectureNotes(recordingId: string): Promise<LectureNotes | null> {
+    return (await this.recordingRow(recordingId))?.status === 'ready' ? mockLectureNotes() : null;
+  }
+
+  /** 서버 lecture_item_decide와 같은 규칙: 결정은 pending에서만, 되돌리기는 등록 전(approved·ignored)만, 날짜는 후보 안에서만. */
+  async decideLectureItem(id: string, decision: LectureDecision, date?: string): Promise<void> {
+    await Promise.all(
+      [...this.recordings.keys(), ...MOCK_LECTURE_ROWS.map((r) => r.id)].map((r) =>
+        this.lectureOf(r),
+      ),
+    );
+    const item = [...this.lectures.values()].flat().find((i) => i.id === id);
+    if (!item) throw new Error(`없는 수업 항목: ${id}`);
+    if (decision === 'undo') {
+      if (item.status !== 'approved' && item.status !== 'ignored')
+        throw new Error('되돌릴 수 없어요');
+      item.status = 'pending';
+      item.chosenDate = null;
+      this.decidedAt.delete(id);
+      return;
+    }
+    if (item.status !== 'pending') throw new Error('이미 정한 항목이에요');
+    if (decision === 'ignore') {
+      if (date) throw new Error('날짜는 등록에서만');
+      item.status = 'ignored';
+      return;
+    }
+    if (date && !item.dateCandidates.includes(date)) throw new Error('후보 날짜가 아니에요');
+    const n = item.dateCandidates.length;
+    if (!date && n > 1) throw new Error('날짜를 골라 주세요');
+    item.chosenDate = date ?? item.dateCandidates[0] ?? null;
+    item.status = 'approved';
+    this.decidedAt.set(id, this.wall());
+  }
+
   private mustFind(id: string): DeadlineItem {
     const d = this.deadlines.find((x) => x.id === id);
     if (!d) throw new Error(`없는 마감: ${id}`);
     return d;
-  }
-
-  private mustFindOral(id: string): OralNotice {
-    const o = this.oral.find((x) => x.id === id);
-    if (!o) throw new Error(`없는 구두 공지: ${id}`);
-    return o;
   }
 }

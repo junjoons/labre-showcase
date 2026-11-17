@@ -5,6 +5,7 @@ import { type FlatList, Pressable, Settings, StyleSheet, View } from 'react-nati
 import { Text, useReduceMotion, useTheme } from '../../theme';
 import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
 import { SecretBlockedError, SupabaseProvider, useData, useDemo } from '../../data';
+import { MOCK_DONE_ID } from '../../data/mockLecture';
 import type { ChatFile } from '../../data/supabase/chatTypes';
 import {
   activeTaskId,
@@ -20,10 +21,10 @@ import { useExpiryTick, useLiveChat } from './useLiveChat';
 import { answer } from './answer';
 import { ApprovalCard } from './cards/ApprovalCard';
 import { BriefingCard } from './cards/BriefingCard';
-import { ChangeCard } from './cards/ChangeCard';
 import { CheckCard } from './cards/CheckCard';
 import { DeadlineCard } from './cards/DeadlineCard';
 import { HandoffCard } from './cards/HandoffCard';
+import { LectureCard } from './cards/LectureCard';
 import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
 import { approvalReply, type ApprovalScope, type TaskStep } from './cards/taskCardModel';
@@ -93,7 +94,7 @@ const EdgeWrap = ScrollEdgeOff ?? View;
 type RowItem = ChatItem | LiveItem;
 
 export type CardKind =
-  'briefing' | 'change' | 'check' | 'd1' | 'task' | 'approval' | 'handoff' | 'result';
+  'briefing' | 'lecture' | 'check' | 'd1' | 'task' | 'approval' | 'handoff' | 'result';
 
 export type ChatItem =
   | { id: string; kind: 'date'; label: string }
@@ -116,13 +117,13 @@ export const INITIAL: ChatItem[] = [
     time: '오전 8:41',
   },
   { id: 'd2', kind: 'date', label: '오늘 · 3월 4일 수요일' },
-  { id: 's1', kind: 'chip', label: '회로이론 수업 녹음 10:30–11:45 · 공지 1건' },
+  { id: 's1', kind: 'chip', label: '회로이론 수업 녹음 10:30–11:45' },
   {
     id: 'm4',
     kind: 'labre',
-    text: '회로이론 수업에서 일정 변경을 1건 들었어요. 녹음은 공지만 확인하고 지웠어요.',
+    text: '회로이론 수업 정리가 끝났어요. 말씀하신 일정은 확인하고 등록해 주세요.',
   },
-  { id: 'c2', kind: 'card', card: 'change' },
+  { id: 'c2', kind: 'card', card: 'lecture' },
   {
     id: 'm5',
     kind: 'labre',
@@ -164,6 +165,7 @@ const MOCK_RESULT = {
 const QA_MOCK_IDS: Record<string, string[]> = {
   deadline: ['m1', 'c1', 'c4'],
   status: ['m3', 'm6', 'c5'],
+  lecture: ['s1', 'm4', 'c2'],
 };
 function qaMockThread(name: string): ChatItem[] {
   const ids = QA_MOCK_IDS[name];
@@ -172,7 +174,7 @@ function qaMockThread(name: string): ChatItem[] {
 
 export const DEFAULT_CARDS: CardRenderers = {
   briefing: () => <BriefingCard />,
-  change: () => <ChangeCard />,
+  lecture: () => <LectureCard recordingId={MOCK_DONE_ID} />,
   check: () => <CheckCard />,
   d1: () => <DeadlineCard />,
 };
@@ -191,7 +193,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       },
     ],
   }));
-  // QA 빌드 전용: -qaMock deadline|status 는 목 대화에서 마감 카드·상태 안내 말풍선 장면만 남긴다(정지 캡처용).
+  // QA 빌드 전용: -qaMock deadline|status|lecture 는 목 대화에서 마감 카드·상태 안내 말풍선 장면만 남긴다(정지 캡처용).
   const [items, setItems] = useState<ChatItem[]>(() =>
     process.env.EXPO_PUBLIC_QA === '1'
       ? qaMockThread(String(Settings.get('qaMock') ?? ''))

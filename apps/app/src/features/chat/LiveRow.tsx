@@ -5,6 +5,7 @@ import type { SupabaseProvider } from '../../data';
 import { ApprovalCard } from './cards/ApprovalCard';
 import { EasyAuthCard } from './cards/EasyAuthCard';
 import { HandoffCard } from './cards/HandoffCard';
+import { LectureCard } from './cards/LectureCard';
 import { MemoryForgottenChip, MemorySavedChip } from './cards/MemoryChips';
 import { OtpCard } from './cards/OtpCard';
 import { RoutineCancelledCard, RoutineSavedCard } from './cards/RoutineCards';
@@ -113,6 +114,8 @@ function Content({
       );
     case 'routine_cancelled':
       return <RoutineCancelledCard id={item.id} refId={item.ref} />;
+    case 'lecture':
+      return <LectureCard recordingId={item.recordingId} />;
   }
 }
 

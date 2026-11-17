@@ -19,6 +19,12 @@ describe('deadlineColumn(오른쪽 열: 시각 + D-day 칩 한 줄)', () => {
       tone: 'fill',
     });
   });
+  it('시각 미정(timeUnknown)이면 시각 칸이 비고 D-day 칩만 남는다', () => {
+    expect(deadlineColumn({ ymd: '2026-03-05', time: '23:59', timeUnknown: true }, now)).toEqual({
+      time: '',
+      chip: { label: 'D-1', tone: 'dday' },
+    });
+  });
   it('지난 마감은 D--n 대신 "마감 지남"', () => {
     expect(deadlineColumn({ ymd: '2026-03-03', time: '09:00' }, now).chip.label).toBe('마감 지남');
   });

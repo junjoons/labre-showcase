@@ -11,7 +11,7 @@ import type { Manifest } from './recordingModel';
 import { RecordingUploader, buildCreate, defaultCourse, type UploadPort } from './upload';
 
 const T0 = Date.parse('2026-11-16T01:30:00Z');
-const RID = '<가림:uuid-3>';
+const RID = '<가림:uuid-5>';
 const MB = 1024 * 1024;
 
 function manifest(over: Partial<Manifest> = {}): Manifest {

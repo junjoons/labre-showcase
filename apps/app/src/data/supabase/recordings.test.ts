@@ -3,9 +3,9 @@ import { HttpError, type RecordingCreate } from '../recordings';
 import { SupabaseProvider } from './SupabaseProvider';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const UID = '<가림:uuid-2>';
+const UID = '<가림:uuid-4>';
 const TOKEN = `${b64({ alg: 'HS256' })}.${b64({ sub: UID, role: 'authenticated' })}.sig`;
-const RID = '<가림:uuid-3>';
+const RID = '<가림:uuid-5>';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: unknown };
 
@@ -193,5 +193,70 @@ describe('Supabase 녹음 올리기 호출', () => {
       'enrollments',
       'user_items',
     ]);
+  });
+});
+
+describe('Supabase 수업 정리 호출', () => {
+  it('lecture_items·lecture_notes는 학생 토큰으로 자기 녹음만 읽는다', async () => {
+    const item = {
+      id: 'i1',
+      recording_id: RID,
+      kind: 'quiz',
+      title: '퀴즈',
+      quote: '25일에 보겠습니다.',
+      start_ms: 1000,
+      resolved_date: '2026-03-25',
+      resolved_time: null,
+      date_candidates: ['2026-03-25'],
+      checks: [],
+      lms_conflict: null,
+      confidence: 0.9,
+      needs_confirmation: false,
+      status: 'pending',
+      chosen_date: null,
+      registered_item_id: null,
+      reminder_routine_seq: null,
+      reminder_error: null,
+    };
+    const { p, calls } = setup((c) =>
+      c.url.includes('lecture_notes')
+        ? { body: [{ quick_review: ['요약'], detailed_notes: '본문', marked_moments: [] }] }
+        : { body: [item] },
+    );
+    expect(await p.getLectureItems(RID)).toHaveLength(1);
+    expect(await p.getLectureNotes(RID)).toEqual({
+      quickReview: ['요약'],
+      detailedNotes: '본문',
+      marks: [],
+    });
+    expect(calls[0]!.url).toContain(`lecture_items?select=id,recording_id,kind,title,quote`);
+    expect(calls[0]!.url).toContain(`&recording_id=eq.${RID}&order=start_ms`);
+    expect(calls[1]!.url).toContain(
+      `lecture_notes?select=quick_review,detailed_notes,marked_moments`,
+    );
+    expect(calls[0]!.headers.authorization).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('정리가 아직 없으면 노트는 null, 항목은 빈 배열', async () => {
+    const { p } = setup(() => ({ body: [] }));
+    expect(await p.getLectureNotes(RID)).toBeNull();
+    expect(await p.getLectureItems(RID)).toEqual([]);
+  });
+
+  it('lecture_item_decide RPC 이름과 인자(날짜는 고를 때만)', async () => {
+    const { p, calls } = setup(() => ({ body: 'approved' }));
+    await p.decideLectureItem('i1', 'approve');
+    await p.decideLectureItem('i2', 'approve', '2026-03-30');
+    await p.decideLectureItem('i3', 'undo');
+    expect(calls.map((c) => [c.url.split('/rest/v1/')[1], c.body])).toEqual([
+      ['rpc/lecture_item_decide', { p_id: 'i1', p_decision: 'approve', p_date: null }],
+      ['rpc/lecture_item_decide', { p_id: 'i2', p_decision: 'approve', p_date: '2026-03-30' }],
+      ['rpc/lecture_item_decide', { p_id: 'i3', p_decision: 'undo', p_date: null }],
+    ]);
+  });
+
+  it('서버가 거부하면 던진다', async () => {
+    const { p } = setup(() => ({ status: 400, body: { code: '55000' } }));
+    await expect(p.decideLectureItem('i1', 'ignore')).rejects.toBeInstanceOf(HttpError);
   });
 });

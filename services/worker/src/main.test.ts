@@ -1,7 +1,8 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 81개
+// 남긴 것: 시험 이름 83개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
+//   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
 //   it: opens credential_fill only when the task token key exists
 //   it: wires the service role affiliation prefs (D-20) into the runner
 //   it: intake marks the picked message read and toggles typing around the reply (D-33)
@@ -68,6 +69,7 @@
 // describe: 테스트 범위 스위치 조립 (D-115)
 //   it: LABRE_TASKS_MODE=off면 대화 모델에 task_create가 없다
 //   it: 운영 조립의 대화 모델에는 lms_read·lms_search·lms_open이 있고 notices_search는 없다. 웹 작업이 꺼져도 lms_read는 남는다(D-154, D-184)
+//   it: 운영 조립의 대화 모델에는 수업 녹음 찾기 lecture_search·lecture_open이 있다(D-221)
 //   it: LABRE_LMS_STORE=off면 lms_search·lms_open이 대화 모델 도구 목록에 없다(D-184)
 //   it: 체험 학생은 모드가 on이어도 대화 모델에 task_create가 없고, 일반 학생은 있다
 //   it: off로 조립한 러너는 에이전트 작업을 Kernel 0회로 템플릿 카드로 끝낸다

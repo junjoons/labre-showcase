@@ -32,7 +32,11 @@ if (present.length) run('corepack', ['pnpm', 'exec', 'prettier', '--write', '--i
 const tokens = s.verify.split(/\s+/).filter(Boolean);
 const filters = [...new Set([...tokens.filter((t) => t !== 'harness').map((t) => t.replace('+bundle', '')), ...changed.map(packageOf).filter(Boolean)])];
 const bundle = tokens.filter((t) => t.endsWith('+bundle')).map((t) => t.replace('+bundle', ''));
-const turbo = (tasks, fs) => run('corepack', ['pnpm', 'exec', 'turbo', 'run', ...tasks, ...fs.map((f) => `--filter=${f}`), '--output-logs=errors-only', '--log-order=grouped', '--continue', '--ui=stream']);
+// 맥이 저전력 모드(배터리)면 패키지를 한 번에 하나씩 돌린다. 겹쳐 돌리면 CPU 제한 때문에 무관한 시험이 시간 제한에 걸린다(2026-11-17, D-223이 두 번 blocked).
+// LABRE_VERIFY_CONCURRENCY로 직접 정할 수도 있다.
+const lowPower = process.platform === 'darwin' && /lowpowermode\s+1/.test(spawnSync('pmset', ['-g'], { encoding: 'utf8' }).stdout || '');
+const concurrency = process.env.LABRE_VERIFY_CONCURRENCY || (lowPower ? '1' : '');
+const turbo = (tasks, fs) => run('corepack', ['pnpm', 'exec', 'turbo', 'run', ...tasks, ...fs.map((f) => `--filter=${f}`), ...(concurrency ? [`--concurrency=${concurrency}`] : []), '--output-logs=errors-only', '--log-order=grouped', '--continue', '--ui=stream']);
 const runs = [];
 if (filters.length) runs.push(turbo(['typecheck', 'test'], filters));
 if (bundle.length) runs.push(turbo(['bundle'], bundle));

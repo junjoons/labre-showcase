@@ -1,4 +1,6 @@
 import { formatDay, seoulYmd } from '../date/seoul';
+import { escapeMarkdown, oneLine } from './answers';
+import { chipLine } from './chips';
 import { courseLabel } from './lms';
 
 export type PushText = { title: string; body: string; action: string };
@@ -13,14 +15,89 @@ const hhmm = (d: Date) => {
   return `${String(s.getUTCHours()).padStart(2, '0')}:${String(s.getUTCMinutes()).padStart(2, '0')}`;
 };
 
-/** N-01 마감 D-1 (23:59 마감 고정) */
-export function d1Push(i: { course: string; item: string; due: Date; now: Date }): PushText {
+/**
+ * 하루 전 알림 항목의 종류(D-223). 과제는 제출, 토론은 참여, 영상은 출결에 반영되는 시청이다. other는 종류를 모르는 마감
+ * (학생이 직접 만든 것 등)이고 할 일 거르기(D-223) 뒤의 LMS 행에는 없다
+ */
+export type DueKind = 'assignment' | 'discussion' | 'video' | 'other';
+const DUE_KINDS: DueKind[] = ['assignment', 'discussion', 'video', 'other'];
+const KIND_WORD: Record<DueKind, string> = {
+  assignment: '과제',
+  discussion: '토론',
+  video: '영상',
+  other: '그 밖',
+};
+/** 한 건 푸시 본문의 시각 뒤 꼬리 */
+const PUSH_ACT: Record<DueKind, string> = {
+  assignment: ' 제출',
+  discussion: ' 참여',
+  video: ' 시청 · 출결 반영',
+  other: '',
+};
+/** 말풍선 항목 줄의 시각 뒤 꼬리 */
+const CHAT_ACT: Record<DueKind, string> = {
+  assignment: ' 제출',
+  discussion: ' 참여',
+  video: ' 시청(출결 반영)',
+  other: '',
+};
+
+/** N-01 마감 D-1 한 건. 마감 시각은 실제 due의 서울 시각, 꼬리는 종류에 맞춘다(D-223) */
+export function d1Push(i: {
+  course: string;
+  item: string;
+  due: Date;
+  now: Date;
+  kind: DueKind;
+}): PushText {
   const wd = day(i.due, i.now).match(/\((.)\)/)![1];
   return {
     title: `[D-1] ${courseLabel(i.course)} ${i.item}`,
-    body: `내일(${wd}) 23:59까지 시청 · 출결 반영`,
+    body: `내일(${wd}) ${hhmm(i.due)}까지${PUSH_ACT[i.kind]}`,
     action: 'LMS에서 보기 ›',
   };
+}
+
+/** 종류별 개수 "과제 2 · 영상 1"(과제·토론·영상·그 밖 순, 0건 종류는 뺀다) */
+const kindCounts = (kinds: DueKind[]) =>
+  DUE_KINDS.map((k) => [k, kinds.filter((x) => x === k).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${KIND_WORD[k]} ${n}`)
+    .join(' · ');
+
+/** N-01 마감 D-1 여러 건. 제목에 건수와 종류별 개수(D-223), 본문은 과목·제목 나열 */
+export function d1ManyPush(i: {
+  items: { course: string; item: string; kind: DueKind }[];
+}): PushText {
+  return {
+    title: `[D-1] 내일 마감 ${i.items.length}건 · ${kindCounts(i.items.map((x) => x.kind))}`,
+    body: i.items.map((x) => `${courseLabel(x.course)} ${x.item}`).join(' · '),
+    action: 'LMS에서 보기 ›',
+  };
+}
+
+/**
+ * 하루 전 알림 대화 말풍선(D-223). 첫 줄 "내일 마감이 N건 있어요." 뒤에 종류 칩 줄(chips.ts chipLine, answers.ts by_type 마감 카드와
+ * 같은 문법이라 앱이 칩으로 그린다)과 그 아래 항목 줄 "- 과목 제목 · HH:MM까지 제출". 영상은 "영상 N분 · HH:MM까지 시청(출결 반영)".
+ * 앱은 Labre 말풍선을 마크다운으로 그리므로 LMS 글(과목·제목)은 한 줄로 만들고 이스케이프한다. 항목은 종류 안에서 마감 순이다
+ */
+export function d1ChatText(
+  items: { course: string; title: string; due: Date; kind: DueKind; minutes?: number | null }[],
+): string {
+  const blocks = [`내일 마감이 ${items.length}건 있어요.`];
+  for (const kind of DUE_KINDS) {
+    const rows = items
+      .filter((x) => x.kind === kind)
+      .sort((a, b) => a.due.getTime() - b.due.getTime());
+    if (rows.length === 0) continue;
+    const lines = rows.map((x) => {
+      const name = escapeMarkdown(oneLine(`${courseLabel(x.course)} ${x.title}`));
+      const length = kind === 'video' && x.minutes && x.minutes > 0 ? ` · 영상 ${x.minutes}분` : '';
+      return `- ${name}${length} · ${hhmm(x.due)}까지${CHAT_ACT[kind]}`;
+    });
+    blocks.push([chipLine(kind, { count: rows.length }), ...lines].join('\n'));
+  }
+  return blocks.join('\n\n');
 }
 
 /** N-02 주간 브리핑 */

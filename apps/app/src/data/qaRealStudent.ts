@@ -46,7 +46,6 @@ export const REAL_STUDENT_DATA: MockData = {
   ],
   // 서울 오늘 오전 10:30
   lastSync: '2026-03-04T01:30:00Z',
-  oral: [],
 };
 
 /** launch arg가 켜져 있으면 true. */

@@ -6,7 +6,9 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 /** "3월 5일 (목) 23:59 · 내일" */
 export function whenLabel(item: DeadlineItem, now: Date, tail = true): string {
   const d = new Date(`${item.ymd}T00:00:00Z`);
-  const base = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEK[d.getUTCDay()]}) ${item.time}`;
+  const day = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WEEK[d.getUTCDay()]})`;
+  // 시각 미정(구두 공지에 시각이 없었음)이면 날짜만
+  const base = item.timeUnknown ? day : `${day} ${item.time}`;
   if (!tail) return base; // D-day 칩이 옆에 있으면 꼬리표는 같은 정보 두 번
   const days = dDay(item.ymd, now);
   return days === 1 ? `${base} · 내일` : days === 0 ? `${base} · 오늘` : base;

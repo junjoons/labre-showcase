@@ -31,18 +31,21 @@ export function addDays(ymd: string, n: number): string {
 export function DeadlineColumn({
   ymd,
   time,
+  timeUnknown,
   now,
   col: given,
 }: {
   ymd: string;
   time: string;
+  /** 시각을 말하지 않은 구두 마감이면 시각 없이 D-day 칩만 */
+  timeUnknown?: boolean;
   now: Date;
   /** 칩을 바꿔 쓰는 행(변경·확인 필요·선택)이 미리 계산한 열 */
   col?: ReturnType<typeof deadlineColumn>;
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const col = given ?? deadlineColumn({ ymd, time }, now);
+  const col = given ?? deadlineColumn({ ymd, time, timeUnknown }, now);
   return (
     <View
       style={{
@@ -53,9 +56,11 @@ export function DeadlineColumn({
         gap: 8,
       }}
     >
-      <Text variant="meta" tabular numberOfLines={1} style={{ color: colors.fg2 }}>
-        {col.time}
-      </Text>
+      {col.time ? (
+        <Text variant="meta" tabular numberOfLines={1} style={{ color: colors.fg2 }}>
+          {col.time}
+        </Text>
+      ) : null}
       <StatusTag tone={col.chip.tone}>{col.chip.label}</StatusTag>
     </View>
   );
@@ -84,7 +89,12 @@ export function DeadlineCard() {
     <Card kind="chat">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <SourceChip>{item.source}</SourceChip>
-        <DeadlineColumn ymd={item.ymd} time={item.time} now={data.now()} />
+        <DeadlineColumn
+          ymd={item.ymd}
+          time={item.time}
+          timeUnknown={item.timeUnknown}
+          now={data.now()}
+        />
       </View>
       <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
         {item.title}

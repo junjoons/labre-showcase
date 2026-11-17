@@ -7,8 +7,6 @@ import type {
   DeadlineSource,
   MemoryItem,
   MemoryOverview,
-  OralDecision,
-  OralNotice,
   Profile,
   ServiceStatus,
   ReportReason,
@@ -17,6 +15,15 @@ import type {
   WeekView,
 } from '../types';
 import { latestIso } from '../syncLabel';
+import type { LectureDecision, LectureItem, LectureNotes } from '../lecture';
+import {
+  LECTURE_ITEM_SELECT,
+  LECTURE_NOTES_SELECT,
+  toLectureItem,
+  toLectureNotes,
+  type LectureItemRow,
+  type LectureNotesRow,
+} from './lectureRows';
 import {
   HttpError,
   type RecordingCreate,
@@ -87,6 +94,8 @@ interface ItemRow {
   submitted?: boolean | null;
   lms_url?: string | null;
   duration_sec?: number | null;
+  // 030(D-217) 칸. 이전 서버 응답에는 없다(없으면 false).
+  due_time_unknown?: boolean | null;
   notice_items: {
     todo: string;
     evidence: string | null;
@@ -99,7 +108,7 @@ interface ItemRow {
 }
 
 const ITEM_SELECT =
-  'id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
+  'id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,due_time_unknown,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
 
 /** 워커가 제출한 과제·토론에 쓰는 status(D-73). 이번 주 목록에서 뺀다(결정 a) */
 const DONE_STATUS = '완료';
@@ -132,6 +141,7 @@ export function toDeadline(r: ItemRow): DeadlineItem {
     ...(r.course ? { course: r.course } : {}),
     ymd,
     time,
+    ...(r.due_time_unknown === true ? { timeUnknown: true } : {}),
     source: SOURCES[r.kind ?? ''] ?? '학과',
     tag,
     todo: r.notice_items?.todo ?? r.title,
@@ -265,19 +275,6 @@ export class SupabaseProvider implements DataProvider {
 
   undoReport(id: string): Promise<void> {
     return this.setResponse(id, null);
-  }
-
-  // 구두 공지를 담는 표가 아직 스키마에 없다.
-  async getOralNotices(): Promise<OralNotice[]> {
-    return [];
-  }
-
-  async decideOralNotice(_id: string, _decision: OralDecision): Promise<void> {
-    throw new Error('구두 공지는 Supabase 제공자에서 아직 지원하지 않는다');
-  }
-
-  async undoOralDecision(_id: string): Promise<void> {
-    throw new Error('구두 공지는 Supabase 제공자에서 아직 지원하지 않는다');
   }
 
   /** task_steps 새 행을 받는다. 돌려주는 함수가 구독 해제다. */
@@ -576,6 +573,27 @@ export class SupabaseProvider implements DataProvider {
   async revokeGrants(itemId?: string): Promise<void> {
     if (itemId) await this.rpc('revoke_vault_item', { p_item_id: itemId });
     else await this.rpc('revoke_vault_all');
+  }
+
+  // --- 수업 정리(030_lecture_notes.sql 계약: lecture_items·lecture_notes는 읽기만, 결정은 lecture_item_decide) ---
+
+  async getLectureItems(recordingId: string): Promise<LectureItem[]> {
+    const rows = (await this.call(
+      `lecture_items?select=${LECTURE_ITEM_SELECT}&recording_id=eq.${encodeURIComponent(recordingId)}&order=start_ms`,
+    )) as LectureItemRow[] | null;
+    return (rows ?? []).map(toLectureItem).filter((i): i is LectureItem => i !== null);
+  }
+
+  async getLectureNotes(recordingId: string): Promise<LectureNotes | null> {
+    const rows = (await this.call(
+      `lecture_notes?select=${LECTURE_NOTES_SELECT}&recording_id=eq.${encodeURIComponent(recordingId)}`,
+    )) as LectureNotesRow[] | null;
+    return rows?.[0] ? toLectureNotes(rows[0]) : null;
+  }
+
+  /** 서버가 상태·날짜가 맞지 않으면 거부한다(55000·22023·P0002). 호출자는 던져진 오류를 한 줄로 보인다. */
+  async decideLectureItem(id: string, decision: LectureDecision, date?: string): Promise<void> {
+    await this.rpc('lecture_item_decide', { p_id: id, p_decision: decision, p_date: date ?? null });
   }
 
   // --- 수업 녹음(029_recordings.sql 계약) ---

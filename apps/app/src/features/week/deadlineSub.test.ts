@@ -37,6 +37,13 @@ describe('rowSub·itemBadge (이번 주 행, D-74)', () => {
     expect(rowSub({ ...base, itemKind: 'video', minutes: 52 }, NOW)).toBe('23:59 · 영상 52분');
     expect(rowSub({ ...base, itemKind: 'assignment', minutes: 52 }, NOW)).toBe('23:59');
   });
+  it('시각 미정이면 날짜만: 시각(23:59)을 말하지 않는다', () => {
+    const u = { ...base, todo: '퀴즈', timeUnknown: true };
+    expect(rowSub(u, NOW)).toBe('퀴즈');
+    expect(rowSub(u, NOW, false)).toBe('퀴즈');
+    const opens = { ...u, itemKind: 'assignment' as const, opensAt: '2026-03-04T15:00:00Z' };
+    expect(rowSub(opens, NOW)).toBe('3/5(목) 시작 ~ 3/6(금) 마감');
+  });
   it('기존 항목은 시각 · 할 일 그대로', () => {
     expect(rowSub({ ...base, todo: '파일 제출' }, NOW)).toBe('23:59 · 파일 제출');
   });

@@ -7,7 +7,7 @@ export const FALLBACK =
 const DAY_MS = 86400_000;
 
 const line = (d: DeadlineItem, now: Date) =>
-  `· ${formatDay(d.ymd, now, 'short')} ${d.time} ${d.title}`;
+  `· ${[formatDay(d.ymd, now, 'short'), d.timeUnknown ? '' : d.time, d.title].filter(Boolean).join(' ')}`;
 
 const weekOffset = (now: Date, weeks: number) =>
   weekStart(new Date(now.getTime() + weeks * 7 * DAY_MS));

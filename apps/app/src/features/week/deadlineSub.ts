@@ -32,9 +32,11 @@ export function itemBadge(item: DeadlineItem): '토론' | null {
 export function rowSub(item: DeadlineItem, now: Date, withTime = true): string {
   const opens =
     item.opensAt && Date.parse(item.opensAt) > now.getTime() ? new Date(item.opensAt) : null;
+  // 시각 미정(user_items.due_time_unknown)이면 날짜만 말한다(23:59는 지어낸 시각이다)
+  const time = item.timeUnknown ? '' : item.time;
   const head = opens
-    ? `${formatDay(seoulYmd(opens), now, 'short')} 시작 ~ ${formatDay(item.ymd, now, 'short')} ${item.time} 마감`
-    : deadlineSub(withTime ? item.time : '', item.todo, item.title);
+    ? `${formatDay(seoulYmd(opens), now, 'short')} 시작 ~ ${[formatDay(item.ymd, now, 'short'), time, '마감'].filter(Boolean).join(' ')}`
+    : deadlineSub(withTime ? time : '', item.todo, item.title);
   const minutes = item.itemKind === 'video' && item.minutes ? `영상 ${item.minutes}분` : '';
   return [head, minutes].filter(Boolean).join(' · ');
 }

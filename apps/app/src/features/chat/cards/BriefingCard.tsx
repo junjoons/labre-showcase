@@ -60,7 +60,12 @@ export function BriefingCard() {
                 {`${shortDate(d.ymd)}(${weekdayOf(d.ymd)}) · ${d.source}`}
               </Text>
             </View>
-            <DeadlineColumn ymd={d.ymd} time={d.time} now={data.now()} />
+            <DeadlineColumn
+              ymd={d.ymd}
+              time={d.time}
+              timeUnknown={d.timeUnknown}
+              now={data.now()}
+            />
           </View>
         ))}
       </View>

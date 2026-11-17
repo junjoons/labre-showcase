@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   changedPush,
+  d1ChatText,
+  d1ManyPush,
   d1Push,
   pushLines,
   reloginLockedPush,
@@ -10,6 +12,7 @@ import {
   weeklyPush,
 } from './push';
 import { alertPush, wakePush } from './alerts';
+import { parseChipLine } from './chips';
 
 const now = new Date('2026-03-04T09:00:00Z'); // 서울 3/4 18:00
 const at = (s: string) => new Date(`${s}+09:00`);
@@ -21,6 +24,7 @@ describe('push templates', () => {
       item: '1주차 강의 영상',
       due: at('2026-03-05T23:59:00'),
       now,
+      kind: 'video',
     });
     expect(pushLines(t)).toBe(
       '[D-1] 회로이론 1주차 강의 영상\n내일(목) 23:59까지 시청 · 출결 반영\nLMS에서 보기 ›',
@@ -29,7 +33,9 @@ describe('push templates', () => {
   it('D-1·변경 제목은 과목 코드 접두를 뗀다(D-45)', () => {
     const due = at('2026-03-05T23:59:00');
     const course = '202600XX00000_회로이론';
-    expect(d1Push({ course, item: '영상', due, now }).title).toBe('[D-1] 회로이론 영상');
+    expect(d1Push({ course, item: '영상', due, now, kind: 'video' }).title).toBe(
+      '[D-1] 회로이론 영상',
+    );
     const changed = changedPush({
       course,
       item: '퀴즈',
@@ -106,7 +112,13 @@ describe('푸시 글에는 칩 줄·글머리·링크·강조 꼴이 없다(D-19
   const COURSE = '202600XX00001_[가상] 회로이론 #2';
   const FORMS = ['### ', '- [', '](', '**'];
   const texts = [
-    d1Push({ course: COURSE, item: TITLE, due: at('2026-03-05T23:59'), now }),
+    d1Push({ course: COURSE, item: TITLE, due: at('2026-03-05T23:59'), now, kind: 'assignment' }),
+    d1ManyPush({
+      items: [
+        { course: COURSE, item: TITLE, kind: 'assignment' },
+        { course: COURSE, item: TITLE, kind: 'video' },
+      ],
+    }),
     weeklyPush({ items: [{ label: TITLE, due: at('2026-03-06T23:59') }] }),
     changedPush({
       course: COURSE,
@@ -132,5 +144,82 @@ describe('푸시 글에는 칩 줄·글머리·링크·강조 꼴이 없다(D-19
     expect(all.split('\n').some((l) => l.startsWith('- ') || l.startsWith('### '))).toBe(false);
     // 꼴을 만드는 이스케이프(\[ 등)를 붙이지 않는다: 잠금 화면에 기호가 그대로 보인다
     expect(all).not.toContain('\\');
+  });
+});
+
+// D-223: 하루 전 알림을 종류(과제 제출·토론 참여·출결 영상 시청)별로 나눠 보이고, 마감 시각은 실제 due_at이다
+describe('하루 전 알림 종류별 문구 (D-223)', () => {
+  const due = at('2026-03-05T18:00:00');
+  it('한 건 푸시 본문이 종류에 맞다: 과제 제출·토론 참여·영상 시청 · 출결 반영, 시각은 실제 마감', () => {
+    const one = (kind: 'assignment' | 'discussion' | 'video') =>
+      d1Push({ course: '회로이론', item: '항목', due, now, kind }).body;
+    expect(one('assignment')).toBe('내일(목) 18:00까지 제출');
+    expect(one('discussion')).toBe('내일(목) 18:00까지 참여');
+    expect(one('video')).toBe('내일(목) 18:00까지 시청 · 출결 반영');
+    expect(one('assignment')).not.toContain('시청');
+  });
+
+  it('여러 건 푸시 제목에 종류별 개수가 보인다', () => {
+    const t = d1ManyPush({
+      items: [
+        { course: '202600XX00000_회로이론', item: 'HW5', kind: 'assignment' },
+        { course: '전자기학', item: '보고서', kind: 'assignment' },
+        { course: '회로이론', item: '10주차 강의', kind: 'video' },
+      ],
+    });
+    expect(t.title).toBe('[D-1] 내일 마감 3건 · 과제 2 · 영상 1');
+    expect(t.body).toBe('회로이론 HW5 · 전자기학 보고서 · 회로이론 10주차 강의');
+  });
+
+  it('말풍선: 첫 줄 건수 문장, 종류 칩 줄과 그 아래 항목 줄, 기호 머리말·출결 대상 아님 꼬리가 없다', () => {
+    const text = d1ChatText([
+      { course: '202600XX00000_회로이론', title: 'HW5', due, kind: 'assignment' },
+      { course: '전자기학', title: '토론 3', due: at('2026-03-05T23:59:00'), kind: 'discussion' },
+      {
+        course: '회로이론',
+        title: '10주차 강의',
+        due: at('2026-03-05T23:59:00'),
+        kind: 'video',
+        minutes: 32,
+      },
+      { course: '회로이론', title: 'HW6', due: at('2026-03-05T09:00:00'), kind: 'assignment' },
+    ]);
+    expect(text).toBe(
+      [
+        '내일 마감이 4건 있어요.',
+        '',
+        '### 📝 과제 · 2개',
+        '- 회로이론 HW6 · 09:00까지 제출',
+        '- 회로이론 HW5 · 18:00까지 제출',
+        '',
+        '### 💬 토론 · 1개',
+        '- 전자기학 토론 3 · 23:59까지 참여',
+        '',
+        '### 🎬 출결 영상 · 1개',
+        '- 회로이론 10주차 강의 · 영상 32분 · 23:59까지 시청(출결 반영)',
+      ].join('\n'),
+    );
+    expect(text).not.toContain('[D-1]');
+    expect(text).not.toContain('출결 대상 아님');
+    // 앱이 칩으로 그리는 줄(answers.ts by_type 마감 카드와 같은 chipLine 문법)
+    const chips = text
+      .split('\n')
+      .filter((l) => l.startsWith('### '))
+      .map(parseChipLine);
+    expect(chips.map((c) => c?.key)).toEqual(['assignment', 'discussion', 'video']);
+  });
+
+  it('한 종류뿐이면 칩 줄 하나, 길이 모르는 영상은 길이를 빼고, 제목의 마크다운 글자는 이스케이프한다', () => {
+    const text = d1ChatText([
+      { course: '회로이론', title: '[Ch4] 강의_1', due, kind: 'video', minutes: null },
+    ]);
+    expect(text).toBe(
+      [
+        '내일 마감이 1건 있어요.',
+        '',
+        '### 🎬 출결 영상 · 1개',
+        '- 회로이론 \\[Ch4\\] 강의\\_1 · 18:00까지 시청(출결 반영)',
+      ].join('\n'),
+    );
   });
 });

@@ -4,9 +4,19 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { installLogTime } from '../../services/worker/src/runtime/log-time.ts';
+import {
+  NODE_VERSION_EXIT,
+  checkNodeVersion,
+} from '../../services/worker/src/runtime/node-version.ts';
 import { loadWorkerEnv } from '../../services/worker/src/runtime/worker-env.ts';
 
 installLogTime(process.stderr); // D-201: '[worker] ' 줄 앞에 시각
+// D-224: Node 24만(26은 --experimental-transform-types가 없어 node가 이 줄 전에 끝난다). 다른 버전이면 사유 코드와 78
+const nodeCheck = checkNodeVersion(process.versions.node);
+if (!nodeCheck.ok) {
+  console.error(`[worker] ${nodeCheck.code}`);
+  process.exit(NODE_VERSION_EXIT);
+}
 const root = fileURLToPath(new URL('../../', import.meta.url));
 let text;
 try {

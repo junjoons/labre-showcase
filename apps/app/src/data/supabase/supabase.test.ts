@@ -449,7 +449,7 @@ describe('SupabaseProvider', () => {
     ]);
     const w = await p.getWeek('2026-03-02');
     expect(calls[0]!.url).toContain(
-      'user_items?select=id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,notice_items(',
+      'user_items?select=id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,due_time_unknown,notice_items(',
     );
     expect(w.deadlines.map((d) => d.id)).toEqual(['a1', 'd1', 'v1', 'old1']);
     const [a1, d1, v1, old1] = w.deadlines;
@@ -466,6 +466,30 @@ describe('SupabaseProvider', () => {
     expect(old1).toMatchObject({ originalUrl: '' });
     expect(old1!.itemKind).toBeUndefined();
     expect(old1!.minutes).toBeUndefined();
+  });
+  it('시각 미정(due_time_unknown) 칸이 true면 timeUnknown, 칸이 없거나 false면 없다', async () => {
+    const row = {
+      id: 'o1',
+      title: '구두 퀴즈',
+      course: '회로이론',
+      kind: 'oral',
+      due_at: '2026-03-25T14:59:00Z',
+      reason: '수업 중 말한 공지',
+      response: null,
+      notice_items: null,
+    };
+    const { p } = provider(() => [
+      { ...row, due_time_unknown: true },
+      { ...row, id: 'o2', due_time_unknown: false },
+      { ...row, id: 'o3' },
+    ]);
+    const w = await p.getWeek('2026-03-23');
+    expect(w.deadlines.map((d) => [d.id, d.source, d.timeUnknown])).toEqual([
+      ['o1', '구두', true],
+      ['o2', '구두', undefined],
+      ['o3', '구두', undefined],
+    ]);
+    expect(w.deadlines[0]).toMatchObject({ ymd: '2026-03-25', time: '23:59' });
   });
   it('오류 응답은 던진다', async () => {
     const p = new SupabaseProvider({

@@ -20,6 +20,12 @@ describe('이번 주 행 오른쪽 열', () => {
     expect(c.chip).toEqual({ label: 'D-1', tone: 'dday' });
     expect(JSON.stringify(c)).not.toContain('내일');
   });
+  it('시각 미정 행은 시각 칸이 비고 부제에도 시각이 없다', () => {
+    const u = { ...base, timeUnknown: true };
+    expect(rowColumn(u, now).time).toBe('');
+    expect(rowColumn(u, now).chip.label).toBe('D-1');
+    expect(rowSubLine({ ...u, todo: '퀴즈' }, now)).not.toContain('23:59');
+  });
   it('D-2 이상은 회색', () => {
     expect(rowColumn({ ...base, ymd: '2026-03-06' }, now).chip.tone).toBe('fill');
   });

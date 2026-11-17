@@ -803,3 +803,39 @@ describe('taskSteps', () => {
     ]);
   });
 });
+
+describe('buildLive 수업 정리 카드(D-220)', () => {
+  const RID = '<가림:uuid-1>';
+  const msg = (id: string, card_ref: string | null, body = '회로이론 수업 정리가 끝났어요.') => ({
+    id,
+    direction: 'out',
+    body,
+    card: null,
+    card_ref,
+    created_at: '2026-03-04T02:50:00Z',
+  });
+  it('card_ref lecture:<녹음 id> 메시지는 말풍선 아래에 작은 카드가 붙는다', () => {
+    const items = buildLive(snap({ messages: [msg('m1', `lecture:${RID}`)] }));
+    expect(items).toEqual([
+      { id: 'm1', kind: 'labre', text: '회로이론 수업 정리가 끝났어요.' },
+      { id: 'lecture-m1', kind: 'lecture', recordingId: RID },
+    ]);
+  });
+  it('뒤따르는 메시지보다 카드가 먼저다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          msg('m1', `lecture:${RID}`),
+          { ...msg('m2', null, '다음 말'), created_at: '2026-03-04T02:50:01Z' },
+        ],
+      }),
+    );
+    expect(items.map((i) => i.id)).toEqual(['m1', 'lecture-m1', 'm2']);
+  });
+  it('녹음 id 꼴이 아니면 카드 없이 말풍선만', () => {
+    for (const ref of ['lecture:', 'lecture:../x', 'lecture:ABC', `lecture:${RID}/x`, 'lecture']) {
+      const items = buildLive(snap({ messages: [msg('m1', ref)] }));
+      expect(items.map((i) => i.kind)).toEqual(['labre']);
+    }
+  });
+});

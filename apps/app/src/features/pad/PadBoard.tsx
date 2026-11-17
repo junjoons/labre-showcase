@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, View } from 'react-native';
 import { Card, SectionLabel, TOUCH_MIN } from '../../components/display';
 import { useData } from '../../data';
+import { MOCK_DONE_ID } from '../../data/mockLecture';
 import type { DeadlineItem, Profile, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { profileView } from '../settings/sections/model';
@@ -10,7 +11,7 @@ import { dDay } from '../../../../../packages/shared/src/date/seoul';
 import { ddayLabel } from '../week/ddayLabel';
 import { answer } from '../chat/answer';
 import { Bubble, DateDivider, SystemChip } from '../chat/Bubble';
-import { ChangeCard } from '../chat/cards/ChangeCard';
+import { LectureCard } from '../chat/cards/LectureCard';
 import { CheckCard } from '../chat/cards/CheckCard';
 import { INITIAL, type ChatItem } from '../chat/ChatScreen';
 import { Composer } from '../chat/Composer';
@@ -169,7 +170,7 @@ function DetailPanel({ item, onClose }: { item: DeadlineItem; onClose: () => voi
       <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8 }}>
         언제까지
       </Text>
-      <Text variant="subhead">{`${label(item.ymd)} ${item.time}까지`}</Text>
+      <Text variant="subhead">{`${item.timeUnknown ? label(item.ymd) : `${label(item.ymd)} ${item.time}`}까지`}</Text>
       <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8 }}>
         왜 나한테
       </Text>
@@ -274,7 +275,9 @@ function Main({ week }: { week: WeekView | null }) {
                       {d.title}
                     </Text>
                     <Text variant="footnote" style={{ color: colors.fg2 }}>
-                      {d.tag === '선택' ? `${label(d.ymd)}까지` : `${d.time}까지`}
+                      {d.tag === '선택'
+                        ? `${label(d.ymd)}까지`
+                        : `${d.timeUnknown ? label(d.ymd) : d.time}까지`}
                     </Text>
                   </Pressable>
                 ))
@@ -287,7 +290,7 @@ function Main({ week }: { week: WeekView | null }) {
       <SectionLabel>바뀐 것 · 확인 필요</SectionLabel>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <ChangeCard />
+          <LectureCard recordingId={MOCK_DONE_ID} />
         </View>
         <View style={{ flex: 1 }}>
           <CheckCard />

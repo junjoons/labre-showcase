@@ -1,5 +1,5 @@
 # Labre 시뮬레이터 QA 토큰 규칙 (근거: qa-token-research.md, 2026-11-02)
-대상: iPhone 17 / iOS 26.3 / Expo SDK 58 QA 빌드(Release, EXPO_PUBLIC_QA=1; scheme labre, UDID <가림:uuid-6>). `=` 공식 계산, `~` 추정.
+대상: iPhone 17 / iOS 26.3 / Expo SDK 58 QA 빌드(Release, EXPO_PUBLIC_QA=1; scheme labre, UDID <가림:uuid-10>). `=` 공식 계산, `~` 추정.
 
 ## 1. 낭비 요인 (새로 쌓이는 토큰. 이미지는 이후 매 턴 재독됨)
 | 요인 | 크기 | 대응 |
@@ -64,6 +64,7 @@ QA 빌드는 `EXPO_PUBLIC_QA=1`로 Release 빌드한 것이며, `_layout.tsx`의
 - 실행: 앱이 QA 빌드로 한 번 설치된 뒤 `scripts/qa/qa-flows.sh [-only F3_Cards]`. 앱을 지우고 다시 설치(온보딩 초기 상태)하고 `apps/app/qa-uitests`(빈 호스트 앱 + UI Test 타깃, 외부 패키지 없음)를 시뮬레이터에서 돌린다.
 - 읽는 법: 출력은 흐름별 `PASS|FAIL|SKIP 이름 실패단계` 20줄 이내, 실패는 `.qa/view/flow-*.jpg`(402폭) 경로가 붙는다. 전체 로그는 `.qa/flows.log`, 결과 번들은 `.qa/flows.xcresult`. 3회째 같은 실패 재시도는 금지.
 - 고치는 법: 요소는 화면 코드의 문구·accessibilityLabel로 찾는다(`Support.swift`, `Flows.swift`). 테스트 코드 문제는 고치고 앱 결함은 고치지 않고 FAIL로 보고한다. 삭제 시트 문구는 DECISIONS "데이터 삭제" 절에서 스크립트가 뽑아 비교한다.
+- 삭제 흐름(D-229, F7_Settings·F7b_EraseCancel): 설정 › '내 데이터 모두 삭제'는 계정 삭제다. 시트(본문은 DECISIONS O-03 문구 그대로 + 지워지는 것 목록 한 줄) -> '모두 삭제' -> Apple 재인증 -> `request_account_deletion` -> 이 폰의 금고 열쇠·녹음 파일·manifest 삭제 -> 로그아웃 -> 첫 화면에 '삭제를 접수했어요. 몇 분 안에 모두 지워져요.' 한 줄. QA 빌드(목 모드)는 가짜 재인증과 가짜 접수로 끝까지 돌고, `-qaDeleteCancel 1`은 재인증 취소를 흉내 내 시트가 그대로 남고 아무것도 지워지지 않음을 본다(F7b). 실패(접수 RPC 오류·오프라인·다른 Apple ID)는 로컬을 지우지 않고 시트에 '아무것도 지우지 않았어요' 문구를 보인다(흐름 시험 `settings/accountDeletion.test.ts`). 실제 Apple 철회와 계정 행 삭제는 실기기에서만 확인된다(UNVERIFIED D-229). DECISIONS O-03 문구는 아직 '처음 화면으로 돌아가요'만 말하고 계정 삭제를 말하지 않는다(이 카드 범위 밖, 문구를 바꾸면 qa-flows.sh가 뽑는 본문도 같이 바뀐다).
 - 탭 흐름은 XCUITest로 11개 테스트가 통과했다. 목 데이터 기준일과 실제 시계가 어긋나면 화면이 비거나 D-day가 깨진다. 목 모드 시계는 고정한다.
 - 시뮬레이터에 iCloud 키체인이 없어 QA 빌드만 메모리 키체인을 쓴다. 동기화 키체인 동작은 실기기에서만 검증된다.
 

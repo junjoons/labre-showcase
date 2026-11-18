@@ -9,7 +9,7 @@ import {
   writeManifest,
 } from './manifest';
 import { FakeRecorder, RecordingController, type RecEnv } from './recordingController';
-import { readRecConsent, saveRecConsent, REC_CONSENT } from './recConsent';
+import { readRecConsent, saveRecConsent, REC_CONSENT, REC_DATA_NOTE } from './recConsent';
 import { END_MS, WARN_MS, type Manifest } from './recordingModel';
 
 const T0 = Date.parse('2026-11-16T01:31:00Z');
@@ -310,8 +310,45 @@ describe('첫 녹음 전 책임 문구 동의', () => {
     expect(readRecConsent(store)).toBeNull();
   });
 
-  it('문구는 허락·처리 업체·내 계정에만·지우기 네 줄, 서버 녹음은 받아쓴 뒤 지운다(v2-rec)', () => {
-    expect(REC_CONSENT.version).toBe('v2-rec');
+  it('v2-rec에 동의한 사람은 v3-rec에서 다시 본다', () => {
+    const data: Record<string, unknown> = {
+      'labre.recConsent': JSON.stringify({
+        version: 'v2-rec',
+        agreed_at: '2026-11-16T01:29:00.000Z',
+      }),
+    };
+    const store = {
+      get: (k: string) => data[k],
+      set: (v: Record<string, unknown>) => void Object.assign(data, v),
+    };
+    expect(readRecConsent(store)).toBeNull();
+    expect(saveRecConsent(store, T0).version).toBe('v3-rec');
+    expect(readRecConsent(store)?.version).toBe('v3-rec');
+  });
+
+  it('지우기 줄은 다글로 사본을 Labre가 못 지운다고 밝힌다(v3-rec), 1~3번 줄과 제목·버튼은 그대로', () => {
+    expect(REC_CONSENT.version).toBe('v3-rec');
+    expect(REC_CONSENT.lines.slice(0, 3)).toEqual([
+      '수업 녹음 허락(교수님·학교 규정)은 학생 본인 몫이에요.',
+      '녹음은 받아쓰기 업체 다글로(액션파워)가, 받아쓴 글은 Anthropic(Claude)이 처리해요.',
+      '받아쓴 글은 내 계정에만 남아요. 서버에 올린 녹음은 받아쓴 뒤 지우고, 폰의 원본은 남아요.',
+    ]);
+    expect(REC_CONSENT.lines[3]).toBe(
+      '설정 › 내 데이터 모두 삭제로 Labre의 자료와 이 폰의 녹음 파일을 지울 수 있어요. 다글로가 받아쓰려고 가진 사본은 Labre가 지울 수 없고, 업체 안내 기준 최대 3개월 보관돼요.',
+    );
+    expect(REC_CONSENT.title).toBe('녹음 전에 확인해 주세요');
+    expect(REC_CONSENT.agree).toBe('동의하고 녹음');
+    expect(REC_CONSENT.cancel).toBe('취소');
+  });
+
+  it('녹음 끝 화면 안내도 같은 사실: 다글로 사본은 최대 3개월 뒤 지워진다', () => {
+    expect(REC_DATA_NOTE).toBe(
+      '받아쓴 글은 내 계정에만 남아요. 서버에 올린 녹음은 받아쓴 뒤 지우고, 폰의 원본은 남아요. 설정 › 내 데이터 모두 삭제로 Labre의 자료와 이 폰의 녹음 파일을 지울 수 있어요. 다글로 쪽 사본은 최대 3개월 뒤에 지워져요.',
+    );
+    expect(REC_DATA_NOTE).not.toMatch(/모두 삭제로 지울 수 있어요/);
+  });
+
+  it('문구는 허락·처리 업체·내 계정에만·지우기 네 줄, 서버 녹음은 받아쓴 뒤 지운다', () => {
     expect(REC_CONSENT.lines).toHaveLength(4);
     expect(REC_CONSENT.lines.join(' ')).toMatch(/다글로\(액션파워\).*Anthropic\(Claude\)/);
     expect(REC_CONSENT.lines).toContain(

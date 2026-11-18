@@ -47,11 +47,24 @@ describe('bubbleWidthStyle(말풍선 폭)', () => {
 });
 
 describe('markdownSpacing(간격)', () => {
-  it('보통 글자: 블록 10, 항목 10, 칩·제목 앞 18, 칩 아래 첫 항목 8, 문단 안 줄 4', () => {
-    expect(markdownSpacing(1)).toEqual({ block: 10, item: 10, head: 18, afterChip: 8, line: 4 });
+  it('보통 글자: 문단 사이 13, 항목 10, 칩·제목 앞 18, 칩 아래 첫 항목 8, 문단 안 줄 4', () => {
+    expect(markdownSpacing(1)).toEqual({ block: 13, item: 10, head: 18, afterChip: 8, line: 4 });
+  });
+  it('문단 사이(D-236)는 줄바꿈 간격보다 뚜렷이 크고 목록 항목 간격과 구분되며 12~14 안이다', () => {
+    const s = markdownSpacing(1);
+    expect(s.block).toBeGreaterThanOrEqual(12);
+    expect(s.block).toBeLessThanOrEqual(14);
+    expect(s.block).toBeGreaterThanOrEqual(s.line * 3);
+    expect(s.block - s.item).toBeGreaterThanOrEqual(3);
   });
   it('글자 배율을 곱하고 1~1.6으로 묶는다', () => {
-    expect(markdownSpacing(1.5)).toEqual({ block: 15, item: 15, head: 27, afterChip: 12, line: 6 });
+    expect(markdownSpacing(1.5)).toEqual({
+      block: 19.5,
+      item: 15,
+      head: 27,
+      afterChip: 12,
+      line: 6,
+    });
     expect(markdownSpacing(3).head).toBeCloseTo(28.8);
     expect(markdownSpacing(0.8)).toEqual(markdownSpacing(1));
   });
@@ -66,12 +79,12 @@ describe('blockGapBefore(블록 앞 간격)', () => {
     expect(blockGapBefore(undefined, chip!, s)).toBe(0);
     expect(blockGapBefore(undefined, heading!, s)).toBe(0);
   });
-  it('칩·제목 앞 18, 칩 바로 아래 8, 그 밖 10', () => {
+  it('칩·제목 앞 18, 칩 바로 아래 8, 그 밖 13', () => {
     expect(chip!.type).toBe('chip');
     expect(blockGapBefore(para, chip!, s)).toBe(18);
     expect(blockGapBefore(para, heading!, s)).toBe(18);
     expect(blockGapBefore(chip, list!, s)).toBe(8);
-    expect(blockGapBefore(list, para!, s)).toBe(10);
+    expect(blockGapBefore(list, para!, s)).toBe(13);
   });
 });
 

@@ -6,6 +6,7 @@ import {
   CAPSULE_H,
   canSend,
   composerCapsuleHeight,
+  composerEmptyHeight,
   composerMetrics,
   composerControls,
   MAX_LINES,
@@ -76,6 +77,29 @@ describe('입력창 높이는 줄 수로만 정한다(D-159, 주인 11/14: 빈 �
     expect(src).not.toMatch(/keyboard\.progress|useAnimatedStyle|composerExpansion/);
     expect(src).toMatch(/minHeight: metrics\.min/);
     expect(src).toMatch(/maxHeight: metrics\.max/);
+  });
+});
+
+describe('빈 입력창은 늘 한 줄 높이(D-237, 보낸 뒤 두 줄로 남던 버그)', () => {
+  // 원인: 보내기로 글을 JS에서 비우면 Fabric은 이전 글(여러 줄)의 측정값을 그대로 쓰고, 네이티브 쪽은 JS가 바꾼 글이라 다시 재지 않는다.
+  // 그래서 빈 칸일 때는 측정에 맡기지 않고 높이를 한 줄로 못 박는다. 글이 있으면 정하지 않는다(입력칸이 글 높이로 스스로 큼).
+  const m = composerMetrics(1);
+  it('빈 글은 한 줄 높이(min)로 고정', () => {
+    expect(composerEmptyHeight('', m)).toBeCloseTo(m.min, 5);
+    expect(composerEmptyHeight('', m)).toBeCloseTo(composerCapsuleHeight(0, m), 5);
+  });
+  it('글이 있으면(공백·줄바꿈만이어도) 높이를 정하지 않아 줄 수만큼 자란다', () => {
+    expect(composerEmptyHeight('a', m)).toBeUndefined();
+    expect(composerEmptyHeight(' ', m)).toBeUndefined();
+    expect(composerEmptyHeight('\n\n', m)).toBeUndefined();
+  });
+  it('큰 글자에서도 빈 칸은 그 배율의 한 줄 높이', () => {
+    const big = composerMetrics(1.6);
+    expect(composerEmptyHeight('', big)).toBeCloseTo(big.min, 5);
+  });
+  it('Composer는 이 값을 입력칸 높이로 쓴다', () => {
+    const src = readFileSync(fileURLToPath(new URL('./Composer.tsx', import.meta.url)), 'utf8');
+    expect(src).toMatch(/height: composerEmptyHeight\(text, metrics\)/);
   });
 });
 

@@ -9,7 +9,6 @@ import type { Profile } from '../../data';
 import { useAuth } from '../auth/AuthContext';
 import { useConsent } from '../onboarding/ConsentContext';
 import { isTester, noticeLinks, TESTER_NOTICE } from '../onboarding/testerNotice';
-import { useOnboarding } from '../onboarding/OnboardingContext';
 import { DEMO } from '../onboarding/demo';
 import { usePlan } from '../plan/PlanContext';
 import { Text, useTheme } from '../../theme';
@@ -30,6 +29,7 @@ import {
 } from './sections/model';
 import { CancelPlusSheet } from './sheets/CancelPlusSheet';
 import { EraseDataSheet } from './sheets/EraseDataSheet';
+import { useAccountDeletion } from './useAccountDeletion';
 import { Icon } from '../../components/icons';
 import { activeCount } from '../routines/routineModel';
 
@@ -68,11 +68,11 @@ export function SettingsScreen() {
   const [memoryCount, setMemoryCount] = useState<number | null>(null);
   const [routinesOn, setRoutinesOn] = useState<number | null>(null);
   const [interests, setInterests] = useState([false, false, false, false]);
-  const { plan, cancelled, cancel, resume, reset } = usePlan();
+  const { plan, cancelled, cancel, resume } = usePlan();
   const [talk, setTalk] = useState(plan === 'plus');
-  const { reset: resetOnboarding } = useOnboarding();
   const [sheet, setSheet] = useState<'cancel' | 'erase' | null>(null);
   const auth = useAuth();
+  const deletion = useAccountDeletion();
   const { consent, save: saveConsent } = useConsent();
   const [consentError, setConsentError] = useState(false);
   // 켜기는 문구를 보여야 하므로 동의 화면으로 간다. 끄기는 바로 철회한다(서버도 새 작업을 거부).
@@ -115,12 +115,7 @@ export function SettingsScreen() {
     setTalk(false);
     setSheet(null);
   };
-  const erase = () => {
-    reset();
-    resetOnboarding();
-    setSheet(null);
-    router.replace('/onboarding');
-  };
+  const erase = () => void deletion.run().then((ok) => ok && setSheet(null));
 
   const groupsByKey: Record<SettingsGroup, ReactNode> = {
     profile: (
@@ -331,8 +326,13 @@ export function SettingsScreen() {
       />
       <EraseDataSheet
         visible={sheet === 'erase'}
+        busy={deletion.busy}
+        error={deletion.error}
         onConfirm={erase}
-        onClose={() => setSheet(null)}
+        onClose={() => {
+          deletion.clearError();
+          setSheet(null);
+        }}
       />
       <TopScrim tone="grouped" />
     </>

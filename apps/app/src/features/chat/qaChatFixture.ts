@@ -491,15 +491,43 @@ SNAPSHOTS.ui2model = {
   steps: [],
 };
 
+// D-236 말풍선 묶기 장면(두 답). 한 답의 말풍선 행이 0.2초 간격으로 저장된 모양이다.
+const groupMsg = (id: string, direction: 'in' | 'out', body: string, sec: number): MessageRow => {
+  const t = new Date(Date.parse('2026-11-18T03:00:00Z') + sec * 1000).toISOString();
+  return { id, direction, body, ...base, created_at: t, read_at: direction === 'in' ? t : null };
+};
+SNAPSHOTS.group = {
+  messages: [
+    groupMsg('p1', 'in', '[실사용 대화 가림]', 0),
+    groupMsg('p2', 'out', '[실사용 대화 가림]', 6),
+    groupMsg('p3', 'out', '[실사용 대화 가림]', 6.2),
+    groupMsg('p4', 'out', '[실사용 대화 가림]', 6.4),
+    groupMsg('p5', 'in', '[실사용 대화 가림]', 60),
+    groupMsg('p6', 'out', '[실사용 대화 가림]', 65),
+    groupMsg('p7', 'out', '[실사용 대화 가림]', 65.2),
+  ],
+  tasks: [],
+  approvals: [],
+  steps: [],
+};
+
 export function readQaChatFixture(get: (key: string) => unknown): ChatSnapshot | null {
   const name = get('qaChatFixture');
   return typeof name === 'string' ? (SNAPSHOTS[name] ?? null) : null;
 }
 
-// launch arg `-qaComposer focus|one|multi`: 입력칸을 포커스한 채로 연다(one은 한 줄, multi는 세 줄 글을 미리 채움).
-export function readQaComposer(get: (key: string) => unknown): { text: string } | null {
+// launch arg `-qaComposer focus|one|multi|sent`: 입력칸을 포커스한 채로 연다(one은 한 줄, multi는 세 줄 글을 미리 채움).
+// sent(D-237 재현): 두 줄로 줄바꿈되는 긴 글을 채우고 1.5초 뒤 스스로 보낸다. 보낸 직후 빈 입력창이 한 줄 높이(composerMetrics.min)여야 한다.
+export function readQaComposer(
+  get: (key: string) => unknown,
+): { text: string; autoSend?: boolean } | null {
   const v = get('qaComposer');
   if (v === 'focus') return { text: '' };
+  if (v === 'sent')
+    return {
+      text: '[실사용 대화 가림]',
+      autoSend: true,
+    };
   if (v === 'one') return { text: '내일 퀴즈는 몇 시예요?' };
   if (v === 'multi')
     return {

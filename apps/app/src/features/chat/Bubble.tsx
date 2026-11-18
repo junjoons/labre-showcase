@@ -3,7 +3,7 @@ import { Animated, useWindowDimensions, View } from 'react-native';
 import ReAnimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text, useReduceMotion, useTheme } from '../../theme';
 import { bubbleCorners, bubbleWidthStyle } from './bubbleSize';
-import { isRich, parseMarkdown } from './markdown';
+import { a11yText, isRich, parseMarkdown } from './markdown';
 import { MarkdownText } from './MarkdownText';
 import { ReduceMotionContext, useSettled } from './motion';
 
@@ -33,6 +33,8 @@ export function Bubble({
   const variant = status ? 'statusLine' : 'body';
   const markdown = !mine && !plain;
   const blocks = useMemo(() => (markdown ? parseMarkdown(text) : []), [markdown, text]);
+  // 여러 문단(묶은 말풍선 포함)을 VoiceOver가 한 번에 읽는다. 링크가 있으면 문단별로 두어 링크를 따로 누른다(D-236)
+  const spoken = useMemo(() => (markdown ? a11yText(blocks) : null), [markdown, blocks]);
   // 목록·칩이 든 Labre 말풍선은 대화 줄 폭 전부, 짧은 말은 글 길이만큼(D-194)
   const widthStyle = bubbleWidthStyle({ mine, plain, rich: isRich(blocks), windowWidth: width });
   return (
@@ -51,6 +53,8 @@ export function Bubble({
           </ReAnimated.View>
         ) : null}
         <View
+          accessible={spoken !== null}
+          accessibilityLabel={spoken ?? undefined}
           style={{
             flexShrink: 1,
             ...widthStyle,

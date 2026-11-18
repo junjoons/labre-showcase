@@ -1,6 +1,7 @@
 import { AI_SUBMIT_ACTION } from '../../../../../packages/shared/src/policy';
 import type { ChatSnapshot, TaskRow } from '../../data/supabase/chatTypes';
 import { stepTime, type TaskStep } from './cards/taskCardModel';
+import { parseMarkdown } from './markdown';
 
 export type { ChatSnapshot };
 
@@ -233,13 +234,55 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
       : x.at < y.at
         ? -1
         : 1;
-  const items = entries.sort(order).map((e) => e.item);
+  const items = groupBubbles(entries.sort(order));
   // 읽음은 학생이 보낸 가장 최근 말풍선 하나에만. 그 행의 read_at이 차 있을 때다.
   const lastMine = [...items].reverse().find((i) => i.kind === 'me');
   const readAt = new Map(s.messages.map((m) => [m.id, m.read_at]));
   return items.map((i) =>
     i.kind === 'me' ? { ...i, read: i === lastMine && Boolean(readAt.get(i.id)) } : i,
   );
+}
+
+/**
+ * 한 답으로 이어 온 Labre 말풍선을 묶는 시각 차이 상한(D-236). 워커는 한 답의 말풍선을 쉬는 시간 없이
+ * say()로 한 행씩 바로 저장한다(행 사이는 DB 저장 한 번 남짓, 보통 1초 미만). 먼저 보낸 말('확인해 볼게요')과 본 답 사이에는
+ * 도구 실행과 모델 호출이 끼어 이보다 길다.
+ */
+export const BUBBLE_GROUP_MS = 2000;
+
+type Text = Extract<LiveItem, { kind: 'me' | 'labre' }>;
+
+/** 종류 칩('### <표시> <이름>' 줄, 서버 '[머리]' 줄)이 붙은 말풍선은 칩으로 종류를 구분하니 묶지 않는다 */
+const hasChip = (i: Text) => !i.plain && parseMarkdown(i.text).some((b) => b.type === 'chip');
+
+/**
+ * 시간순 항목에서 연달아 온 Labre 글 말풍선을 하나로 묶는다(D-236, 앱 표시만. 워커·DB의 행은 그대로).
+ * 사이에 다른 항목이 없고, 앞 행과 BUBBLE_GROUP_MS 안이고, 둘 다 칩·자기 카드가 없고, plain 여부가 같을 때만.
+ * 글은 빈 줄 하나로 이어 서로 다른 문단이 되고, id는 첫 행 것이라 뒤에 행이 붙어도 화면 키가 그대로다.
+ */
+function groupBubbles(sorted: Entry[]): LiveItem[] {
+  const out: LiveItem[] = [];
+  let lastAt = Number.NaN;
+  let open = false;
+  sorted.forEach(({ at, item }, k) => {
+    const next = sorted[k + 1]?.item;
+    // 바로 뒤에 자기 카드(수업 카드)가 붙는 말풍선
+    const carded = next?.kind === 'lecture' && next.id === `lecture-${item.id}`;
+    const ok = item.kind === 'labre' && !carded && Number.isFinite(at) && !hasChip(item);
+    const prev = out[out.length - 1];
+    if (
+      ok &&
+      open &&
+      prev?.kind === 'labre' &&
+      Boolean(prev.plain) === Boolean(item.plain) &&
+      at - lastAt <= BUBBLE_GROUP_MS
+    )
+      out[out.length - 1] = { ...prev, text: `${prev.text}\n\n${item.text}` };
+    else out.push(item);
+    open = ok;
+    lastAt = at;
+  });
+  return out;
 }
 
 /** 입력 중 말풍선을 보일지. typing_until이 미래이고, 마지막 메시지가 답(out)이 아닐 때만. */

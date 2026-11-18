@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BOTTOM_FADE, bottomEdgePlan, glassPlan, topEdgePlan } from './glassMode';
+import {
+  BOTTOM_FADE,
+  bottomEdgePlan,
+  glassPlan,
+  TOP_BLUR_LAYERS,
+  TOP_TINT,
+  topEdgePlan,
+} from './glassMode';
 
 const on = {
   liquidGlass: true,
@@ -58,12 +65,49 @@ describe('glassPlan', () => {
   });
 });
 
-describe('topEdgePlan(위쪽 가장자리 페이드, D-90)', () => {
-  it('평소에는 바탕색 페이드', () => {
-    expect(topEdgePlan(false)).toBe('fade');
+describe('topEdgePlan(위쪽 가장자리, D-90·D-237)', () => {
+  it('평소에는 뒤 대화를 흐리는 점진 블러(D-237)', () => {
+    expect(topEdgePlan(false)).toBe('blur');
   });
   it('투명도 줄이기에서는 페이드 대신 불투명 띠(critique P2)', () => {
     expect(topEdgePlan(true)).toBe('band');
+  });
+});
+
+describe('TOP_BLUR_LAYERS(점진 블러 층, D-237)', () => {
+  it('층은 셋 이상이고, 뒤로 갈수록 세고 더 위에서 끝난다(위로 갈수록 흐림)', () => {
+    expect(TOP_BLUR_LAYERS.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < TOP_BLUR_LAYERS.length; i++) {
+      const prev = TOP_BLUR_LAYERS[i - 1]!;
+      const cur = TOP_BLUR_LAYERS[i]!;
+      expect(cur.intensity).toBeGreaterThan(prev.intensity);
+      expect(cur.clearAt).toBeLessThan(prev.clearAt);
+      expect(cur.solidTo).toBeLessThanOrEqual(prev.solidTo);
+    }
+  });
+  it('가장 약한 층이 띠 아래 끝(1)에서 완전히 투명해져 경계선이 없다', () => {
+    expect(TOP_BLUR_LAYERS[0]!.clearAt).toBe(1);
+    for (const l of TOP_BLUR_LAYERS) expect(l.clearAt).toBeLessThanOrEqual(1);
+  });
+  it('각 층은 단차 없이 서서히 사라진다(불투명 구간 끝 < 투명 지점)', () => {
+    for (const l of TOP_BLUR_LAYERS) {
+      expect(l.solidTo).toBeGreaterThanOrEqual(0);
+      expect(l.clearAt - l.solidTo).toBeGreaterThanOrEqual(0.3);
+    }
+  });
+  it('세기는 expo-blur 범위(1-100) 안', () => {
+    for (const l of TOP_BLUR_LAYERS) {
+      expect(l.intensity).toBeGreaterThanOrEqual(1);
+      expect(l.intensity).toBeLessThanOrEqual(100);
+    }
+  });
+});
+
+describe('TOP_TINT(상태 표시줄 대비용 옅은 바탕색, D-237)', () => {
+  it('최소로: 맨 위도 반투명이고 띠 아래 끝 전에 사라진다(가리는 페이드로 돌아가지 않게)', () => {
+    expect(TOP_TINT.maxOpacity).toBeGreaterThan(0);
+    expect(TOP_TINT.maxOpacity).toBeLessThanOrEqual(0.4);
+    expect(TOP_TINT.clearAt).toBeLessThan(1);
   });
 });
 

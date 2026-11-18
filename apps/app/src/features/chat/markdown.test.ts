@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chipLine } from '../../../../../packages/shared/src/templates/chips';
 import {
+  a11yText,
   headingVariant,
   isRich,
   paragraphLines,
@@ -348,5 +349,23 @@ describe('isRich(넓은 말풍선 판정)', () => {
     expect(isRich(parseMarkdown('가\n\n나'))).toBe(false);
     expect(isRich(parseMarkdown('**굵게** [링크](https://e.com)'))).toBe(false);
     expect(isRich([])).toBe(false);
+  });
+});
+
+describe('a11yText(말풍선 한 번에 읽기, D-236)', () => {
+  it('문단·목록·제목을 줄로 이어 한 글로 읽는다(서식 표시는 뺀다)', () => {
+    expect(a11yText(parseMarkdown('**가**는 `나`예요.\n\n1. 다\n2. 라\n\n## 마'))).toBe(
+      '가는 나예요.\n다\n라\n마',
+    );
+    expect(a11yText(parseMarkdown('첫 줄\n둘째 줄\n\n셋째 문단'))).toBe(
+      '첫 줄\n둘째 줄\n셋째 문단',
+    );
+  });
+  it('링크가 있으면 null(링크를 따로 누를 수 있게 문단별로 둔다)', () => {
+    expect(a11yText(parseMarkdown('가\n\n[공지](https://lms.example.com/n/1)'))).toBeNull();
+    expect(a11yText(parseMarkdown('- **[공지](https://lms.example.com/n/1)**'))).toBeNull();
+  });
+  it('빈 글은 null', () => {
+    expect(a11yText([])).toBeNull();
   });
 });

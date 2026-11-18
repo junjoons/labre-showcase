@@ -1,7 +1,14 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { type FlatList, Pressable, Settings, StyleSheet, View } from 'react-native';
+import {
+  type FlatList,
+  Pressable,
+  Settings,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Text, useReduceMotion, useTheme } from '../../theme';
 import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
 import { SecretBlockedError, SupabaseProvider, useData, useDemo } from '../../data';
@@ -62,7 +69,7 @@ import { TopEdge } from '../../components/TopEdge';
 import { BottomEdge } from '../../components/BottomEdge';
 import { ScrollEdgeOff } from '../../../modules/labre-scroll-edge';
 import { CAPSULE_H } from './composerLogic';
-import { titleChipModel } from './titleChip';
+import { TITLE_BAR, titleChipMaxWidth, titleChipModel } from './titleChip';
 import { REST_LINE } from './restNotice';
 import { useRest } from './useRest';
 
@@ -83,7 +90,7 @@ const QaLastLink: () => ReactNode =
 const keyOf = (i: { id: string }) => i.id;
 const Separator = () => <View style={{ height: 8 }} />;
 /** 제목 칩 영역의 처음 높이 추정값(첫 측정 전). 실제 높이는 onLayout으로 잰다 */
-const HEADER_GUESS = 72;
+const HEADER_GUESS = TITLE_BAR.padTop + TITLE_BAR.chipH + TITLE_BAR.padBottom;
 /** 입력창 묶음(투명, 목록 위에 뜸)의 처음 높이 추정값: 위 12 + 캡슐 + 아래 12 + 안전 영역(탭 바 포함). 실제 높이는 onLayout으로 잰다 */
 const bottomGuess = (safeBottom: number) => 12 + CAPSULE_H + 12 + safeBottom;
 /** 제목 칩 양옆 칸. 두 칸의 좌우 여백 합이 같아서(16+8) 칩이 화면 가로 가운데에 온다(D-159). */
@@ -184,6 +191,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const router = useRouter();
   const keyboard = useKeyboardFrame();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   // 목록·입력창 전체를 하나로 묶어 키보드와 같은 프레임으로 변환(translateY)만 한다. 키보드가 움직이는 동안 레이아웃은 바뀌지 않는다.
   // 위로 밀려 나간 부분은 헤더 아래 영역에서 잘려, 뒤집힌 목록의 마지막 메시지가 입력창 위에 붙은 채 올라간다.
   const shellStyle = useAnimatedStyle(() => ({
@@ -234,7 +242,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
         }
       : null,
   );
-  const [headerH, setHeaderH] = useState(HEADER_GUESS);
+  const [headerH, setHeaderH] = useState(() => insets.top + HEADER_GUESS);
   const demo = useDemo();
   const chip = titleChipModel(subtitle, demo);
   // 목록은 화면 끝까지 깔리고 입력창·탭 바가 그 위에 뜬다(D-159). 뒤집힌 목록이라 paddingTop이 화면 아래쪽 여백:
@@ -513,7 +521,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
 
   return (
     // 키보드가 올라와도 입력창이 가려지지 않게 한다. 움직임의 출처는 키보드 프레임 값 하나다.
-    <Screen bottom={false}>
+    <Screen top={false} bottom={false}>
       <ReduceMotionContext.Provider value={reduce}>
         <View style={{ flex: 1 }}>
           <View style={{ flex: 1, overflow: 'hidden' }}>
@@ -598,7 +606,8 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
               </View>
             </Animated.View>
           </View>
-          {/* 위쪽: 목록은 칩 뒤로 지나가고 가장자리는 바탕색 페이드(투명도 줄이기면 불투명 띠). 칩은 가운데 유리, 누르면 설정 탭. */}
+          {/* 위쪽(D-237, 피클 레퍼런스): 목록은 상태 표시줄·칩 뒤까지 지나가고 위로 갈수록 점진 블러로 흐릿하게 비친다(투명도 줄이기면 불투명 띠).
+              헤더 높이(headerH)는 상태 표시줄을 포함해 재므로 목록 여백(16 + headerH)이 그대로 맞는다. 칩은 가운데 유리, 누르면 설정 탭. */}
           <TopEdge height={headerH} />
           <View
             pointerEvents="box-none"
@@ -608,27 +617,55 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
               top: 0,
               left: 0,
               right: 0,
-              paddingTop: 4,
-              paddingBottom: 8,
+              paddingTop: insets.top + TITLE_BAR.padTop,
+              paddingBottom: TITLE_BAR.padBottom,
             }}
           >
+            {/* 한 줄 헤더(D-236): 칩 안에 로고·Labre·작은 회색 부제를 나란히. 좁으면 부제 뒤쪽(요약)부터 말줄임 */}
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={SIDE_LEFT} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={chip.label}
+                accessibilityValue={chip.detail ? { text: chip.detail } : undefined}
                 onPress={() => routerRef.current.navigate(chip.href)}
-                hitSlop={6}
+                hitSlop={{ top: TITLE_BAR.hitSlopV, bottom: TITLE_BAR.hitSlopV, left: 6, right: 6 }}
+                style={{ flexShrink: 1, maxWidth: titleChipMaxWidth(width, runningTask !== null) }}
               >
-                <GlassChip interactive style={{ minHeight: 40, paddingHorizontal: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Logo size={22} />
+                <GlassChip
+                  interactive
+                  style={{
+                    minHeight: TITLE_BAR.chipH,
+                    borderRadius: TITLE_BAR.chipH / 2,
+                    paddingHorizontal: 12,
+                    alignSelf: 'stretch',
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      alignSelf: 'stretch',
+                      gap: 6,
+                    }}
+                  >
+                    <Logo size={TITLE_BAR.logo} />
                     <Text
-                      variant="headline"
+                      variant="sectionLabel"
                       style={{ fontWeight: '700' }}
+                      numberOfLines={1}
                       accessibilityElementsHidden
                     >
                       Labre
+                    </Text>
+                    <Text
+                      variant="footnote"
+                      numberOfLines={1}
+                      style={{ color: colors.fg2, flexShrink: 1 }}
+                      accessibilityElementsHidden
+                    >
+                      {chip.subtitle}
                     </Text>
                   </View>
                 </GlassChip>
@@ -639,9 +676,21 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                     accessibilityRole="button"
                     accessibilityLabel="작업 중, 라이브 뷰 열기"
                     onPress={() => routerRef.current.push(liveHref(runningTask) as never)}
-                    hitSlop={6}
+                    hitSlop={{
+                      top: TITLE_BAR.hitSlopV,
+                      bottom: TITLE_BAR.hitSlopV,
+                      left: 6,
+                      right: 6,
+                    }}
                   >
-                    <GlassChip interactive style={{ minHeight: 36, paddingHorizontal: 12 }}>
+                    <GlassChip
+                      interactive
+                      style={{
+                        minHeight: TITLE_BAR.chipH,
+                        borderRadius: TITLE_BAR.chipH / 2,
+                        paddingHorizontal: 12,
+                      }}
+                    >
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <View
                           style={{
@@ -660,17 +709,6 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                 ) : null}
               </View>
             </View>
-            <Text
-              variant="footnote"
-              style={{
-                color: colors.fg2,
-                textAlign: 'center',
-                marginTop: 4,
-                paddingHorizontal: 16,
-              }}
-            >
-              {chip.subtitle}
-            </Text>
           </View>
         </View>
       </ReduceMotionContext.Provider>

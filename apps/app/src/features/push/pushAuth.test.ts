@@ -28,4 +28,18 @@ describe('withPushCleanup', () => {
     expect(bad.required).toBe(true);
     expect(await bad.getToken()).toBe('t');
   });
+
+  it('Apple 사용자 id 조회는 그대로 넘기고, 없으면 만들지 않는다', async () => {
+    const base: AuthSource = {
+      required: true,
+      current: () => ({ status: 'signedIn', userId: 'u' }),
+      getToken: async () => 't',
+      signOut: async () => undefined,
+      subscribe: () => () => undefined,
+      appleSubject: async () => 'apple-sub',
+    };
+    expect(await withPushCleanup(base, async () => undefined).appleSubject?.()).toBe('apple-sub');
+    const { appleSubject: _, ...rest } = base;
+    expect(withPushCleanup(rest, async () => undefined).appleSubject).toBeUndefined();
+  });
 });

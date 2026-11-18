@@ -277,7 +277,8 @@ describe('buildLive', () => {
         tasks: [
           { id: 't1', goal: '신청', status: 'done', created_at: '2026-03-04T01:00:00Z' },
           { id: 't2', goal: '조회', status: 'failed', created_at: '2026-03-04T01:00:01Z' },
-          { id: 't3', goal: '메모', status: 'cancelled', created_at: '2026-03-04T01:00:02Z' },
+          // 실패 문장과 10초 넘게 떨어져 있어 말풍선 묶기(D-236) 밖이다
+          { id: 't3', goal: '메모', status: 'cancelled', created_at: '2026-03-04T01:00:12Z' },
         ],
       }),
     );

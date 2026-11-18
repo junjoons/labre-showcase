@@ -9,9 +9,10 @@ import { PART_BYTES, memoryBytes } from './chunks';
 import { manifestPath, memoryFs, parseManifest, writeManifest } from './manifest';
 import type { Manifest } from './recordingModel';
 import { RecordingUploader, buildCreate, defaultCourse, type UploadPort } from './upload';
+import { saveRecConsent } from './recConsent';
 
 const T0 = Date.parse('2026-11-16T01:30:00Z');
-const RID = '<가림:uuid-5>';
+const RID = '<가림:uuid-8>';
 const MB = 1024 * 1024;
 
 function manifest(over: Partial<Manifest> = {}): Manifest {
@@ -425,6 +426,17 @@ describe('recording_create 모양', () => {
     expect(c.events.length).toBeLessThanOrEqual(200);
     expect(JSON.stringify(c.events).length).toBeLessThanOrEqual(16_000);
     expect(buildCreate(manifest({ consent: null }), [10, 10], null)).toBeNull();
+  });
+
+  it('지금 판으로 동의하면 서버에 consent_version v3-rec를 싣는다', () => {
+    const data: Record<string, unknown> = {};
+    const consent = saveRecConsent(
+      { get: (k) => data[k], set: (v) => void Object.assign(data, v) },
+      T0,
+    );
+    const c = buildCreate(manifest({ consent }), [10, 10], null)!;
+    expect(c.consentVersion).toBe('v3-rec');
+    expect(c.consentedAt).toBe(new Date(T0).toISOString());
   });
 });
 

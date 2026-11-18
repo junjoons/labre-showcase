@@ -611,3 +611,33 @@ describe('SupabaseProvider 체험·서비스 상태(D-118)', () => {
     expect((await p.getProfile()).demo).toBe(true);
   });
 });
+
+describe('SupabaseProvider 계정 삭제(D-229)', () => {
+  const CODE = 'c0de.fake-apple-authorization-code-0001';
+  it('request_account_deletion RPC를 부르고 코드는 그 요청 본문의 p_apple_code로만 간다', async () => {
+    const { p, calls } = provider(() => 'queued');
+    await p.requestAccountDeletion(CODE);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('https://<가림:supabase-주소>/rest/v1/rpc/request_account_deletion');
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ p_apple_code: CODE });
+    // 주소·헤더에는 코드가 없다
+    expect(calls[0]!.url).not.toContain(CODE);
+    expect(JSON.stringify(calls[0]!.init.headers)).not.toContain(CODE);
+  });
+  it('실패하면 던지고, 오류 메시지에 코드와 응답 본문을 싣지 않는다', async () => {
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'a',
+      getToken: async () => null,
+      fetch: (async () => ({
+        ok: false,
+        status: 500,
+        text: async () => CODE,
+      })) as unknown as typeof fetch,
+    });
+    const err = (await p.requestAccountDeletion(CODE).catch((e: Error) => e)) as Error;
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toContain('500');
+    expect(err.message).not.toContain(CODE);
+  });
+});

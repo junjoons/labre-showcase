@@ -172,6 +172,11 @@ export class MockProvider implements DataProvider {
     this.profile = { ...this.profile, demo: true };
   }
 
+  /** 서버 RPC와 같은 코드 모양 검사(16~512자)만 한다. 아무 데도 저장하지 않는다. */
+  async requestAccountDeletion(appleCode: string): Promise<void> {
+    if (appleCode.length < 16 || appleCode.length > 512) throw new Error('invalid code');
+  }
+
   async serviceStatus(): Promise<ServiceStatus> {
     return this.data.status ?? { online: true, paused: false };
   }

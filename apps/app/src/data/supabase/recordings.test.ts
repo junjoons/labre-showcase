@@ -3,9 +3,9 @@ import { HttpError, type RecordingCreate } from '../recordings';
 import { SupabaseProvider } from './SupabaseProvider';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const UID = '<가림:uuid-4>';
+const UID = '<가림:uuid-7>';
 const TOKEN = `${b64({ alg: 'HS256' })}.${b64({ sub: UID, role: 'authenticated' })}.sig`;
-const RID = '<가림:uuid-5>';
+const RID = '<가림:uuid-8>';
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: unknown };
 

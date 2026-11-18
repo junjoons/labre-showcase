@@ -1,6 +1,6 @@
 # Labre SCREENS 스펙 (와이어프레임 기준)
 
-- 출처: 아티팩트 `Labre UI` (slug <가림:uuid-7>, 공개 URL [아티팩트 주소 가림]), `project/canvas.json` + `project/*.dc.html` 26보드. 코드 값은 파일 원문에서 추출. 기능 ID는 PRODUCT.md.
+- 출처: 아티팩트 `Labre UI` (slug <가림:uuid-11>, 공개 URL [아티팩트 주소 가림]), `project/canvas.json` + `project/*.dc.html` 26보드. 코드 값은 파일 원문에서 추출. 기능 ID는 PRODUCT.md.
 - 보드 26개 = 화면 20개 + 변형(Dark/Check/Empty) 6개. 변형은 `<dc-import>`로 기본 화면에 prop(`dark`, `empty`, `item="check"`)만 주는 래퍼.
 - 문구는 원문 인용(따옴표). 샘플 데이터(김한양, 3/4, 회로이론…)는 가상값. 모든 URL은 `*.example.com`.
 - PRD 자체 개략 UI 6장(Track B)은 끝의 부록 참조. 와이어프레임 파일은 없음.

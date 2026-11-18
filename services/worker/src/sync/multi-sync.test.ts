@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 28개
+// 남긴 것: 시험 이름 30개
 // describe: multi-student scheduled sync times (D-113)
 //   it: gives each student a fixed minute inside 07:30~08:30 and 17:30~18:30, spread by user id
 //   it: runs three students once each at different minutes, all inside the windows, never at night
@@ -11,6 +11,8 @@
 //   it: a student whose load throws does not stop the others
 //   it: sends D-1 once after the student’s evening sync, and by 19:00 at the latest
 //   it: sends D-1 right after the evening run finishes
+//   it: D-1 that fails on the network is retried next tick, and given up after 21:00 (D-230)
+//   it: D-1 gives up at 21:00 with a reason code after a failure
 //   it: a slot timeout retries inside the window on the next tick
 // describe: first sync after the vault item is saved (D-113)
 //   it: syncs once within a tick when a consented student saves the item, even outside the windows

@@ -5,6 +5,11 @@ import type { RecordingRow } from './recordings';
 
 export const MOCK_DONE_ID = '<가림:uuid-1>';
 export const MOCK_PROGRESS_ID = '<가림:uuid-2>';
+/** 정리가 끝났지만 말로 한 일정이 없는 녹음(S-10 '확인할 일정이 없어요' 장면, D-239). */
+export const MOCK_QUIET_ID = '<가림:uuid-3>';
+/** QA 장면용 기기 녹음 id(서버 행 없음, qaRecordScene.ts가 manifest를 만든다): 올리는 중, 올리기 실패. */
+export const MOCK_UPLOAD_ID = '<가림:uuid-4>';
+export const MOCK_FAIL_ID = '<가림:uuid-5>';
 
 export const MOCK_LECTURE_ROWS: RecordingRow[] = [
   {
@@ -23,6 +28,15 @@ export const MOCK_LECTURE_ROWS: RecordingRow[] = [
     endedAt: '2026-03-04T06:15:00.000Z',
     status: 'transcribing',
     progress: 42,
+    errorCode: null,
+  },
+  {
+    id: MOCK_QUIET_ID,
+    courseName: '공학수학',
+    startedAt: '2026-03-03T00:00:00.000Z',
+    endedAt: '2026-03-03T01:15:00.000Z',
+    status: 'ready',
+    progress: 100,
     errorCode: null,
   },
 ];
@@ -150,7 +164,9 @@ const SEED_NOTES: LectureNotes = {
 };
 
 export const mockLectureItems = (recordingId: string): LectureItem[] =>
-  SEED_ITEMS.map((s) => ({ ...s, id: `${recordingId}:${s.id}`, recordingId }));
+  recordingId === MOCK_QUIET_ID
+    ? []
+    : SEED_ITEMS.map((s) => ({ ...s, id: `${recordingId}:${s.id}`, recordingId }));
 
 export const mockLectureNotes = (): LectureNotes => ({
   quickReview: [...SEED_NOTES.quickReview],

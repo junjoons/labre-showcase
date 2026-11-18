@@ -229,6 +229,10 @@ export class SupabaseProvider implements DataProvider {
     await this.rpc('start_demo');
   }
 
+  async requestAccountDeletion(appleCode: string): Promise<void> {
+    await this.rpc('request_account_deletion', { p_apple_code: appleCode });
+  }
+
   async serviceStatus(): Promise<ServiceStatus> {
     const r = (await this.rpc('service_status')) as { online?: unknown; paused?: unknown } | null;
     if (typeof r?.online !== 'boolean' || typeof r.paused !== 'boolean') {

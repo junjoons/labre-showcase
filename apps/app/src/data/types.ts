@@ -144,6 +144,11 @@ export interface DataProvider extends RecordingApi, LectureApi {
   setRoutineStatus(seq: number, status: RoutineSet): Promise<void>;
   /** 체험 모드를 켠다(start_demo RPC, 한 방향). 학교 계정을 이은 학생이면 던진다. */
   startDemo(): Promise<void>;
+  /**
+   * 계정 삭제 접수(request_account_deletion RPC). Sign in with Apple 재인증으로 받은 인증 코드는 이 호출의 인자로만 간다
+   * (저장·기록 금지). 서버의 삭제 줄이 Apple 철회, 자료 삭제, 계정 행 삭제를 이어서 한다. 실패하면 던진다.
+   */
+  requestAccountDeletion(appleCode: string): Promise<void>;
   /** 서비스 상태(service_status RPC). 읽지 못하면 던진다. */
   serviceStatus(): Promise<ServiceStatus>;
 }

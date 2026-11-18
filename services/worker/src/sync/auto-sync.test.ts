@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 33개
+// 남긴 것: 시험 이름 38개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -12,6 +12,11 @@
 // describe: D-1 push
 //   it: sends the template through the same PushPort once, with the card ref as data
 //   it: goes through notify-policy: sent at night by the current setting, held when proactive is blocked
+// describe: network failure at 18:00 (D-230)
+//   it: a throwing dueOn fails that tick and the next minute sends once
+//   it: gives up after 21:00 with a reason code and never sends late
+//   it: a chat card already out is not repeated when the push is what failed
+//   it: no items tomorrow counts as sent and is not asked again
 //   it: a failing push does not break the tick
 // describe: 하루 전 알림 종류별 말풍선 (D-223)
 //   it: 출결 대상 아닌 자료가 섞여도 과제·영상만 칩 줄로 나눠 보이고, 푸시 제목에 종류별 개수가 있다

@@ -14,6 +14,7 @@ export type Auth = AuthSnapshot & {
   signOut: () => Promise<void>;
   subscribe: (listener: () => void) => () => void;
   signInWithApple?: (idToken: string, rawNonce: string) => Promise<void>;
+  appleSubject?: () => Promise<string | null>;
 };
 
 const AuthContext = createContext<Auth | null>(null);
@@ -31,6 +32,7 @@ export function AuthProvider({ source, children }: { source: AuthSource; childre
       signInWithApple: source.signInWithApple
         ? (idToken, rawNonce) => source.signInWithApple!(idToken, rawNonce)
         : undefined,
+      appleSubject: source.appleSubject ? () => source.appleSubject!() : undefined,
     }),
     [snapshot, source, subscribe],
   );

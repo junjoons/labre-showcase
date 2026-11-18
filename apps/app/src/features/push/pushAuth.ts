@@ -12,6 +12,7 @@ export function withPushCleanup(base: AuthSource, cleanup: () => Promise<void>):
     signInWithApple: base.signInWithApple
       ? (idToken, rawNonce) => base.signInWithApple!(idToken, rawNonce)
       : undefined,
+    appleSubject: base.appleSubject ? () => base.appleSubject!() : undefined,
     signOut: async () => {
       await cleanup().catch(() => undefined);
       await base.signOut();

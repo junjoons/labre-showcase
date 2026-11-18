@@ -1,87 +1,63 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, View } from 'react-native';
-import { Button, StatusTag } from '../../components/display';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Animated,
+  Linking,
+  Pressable,
+  ScrollView,
+  Settings,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { BottomEdge } from '../../components/BottomEdge';
+import { Glass, GlassChip } from '../../components/glass';
+import { Icon } from '../../components/icons';
 import { BottomSheet } from '../../components/input';
+import { Screen } from '../../components/Screen';
 import { Text, useReduceMotion, useTheme } from '../../theme';
+import { TAB_BAR_CLEARANCE } from '../nav/routes';
 import { REC_CONSENT } from './recConsent';
 import type { StartResult } from './recordingController';
-import {
-  barRatio,
-  clockOf,
-  displayMs,
-  formatLength,
-  formatTimer,
-  interruptedText,
-  phaseText,
-  type Recording,
-} from './recordingModel';
+import { clockOf, displayMs, formatTimer, type Manifest, type Recording } from './recordingModel';
 import { useRecording } from './RecordingContext';
-import { statusLine } from './recordingStatus';
+import {
+  CONTROL_LABEL,
+  controlsOf,
+  headerLine,
+  IDLE_HINT,
+  interruptedLines,
+  litBars,
+  LONG_NOTICE,
+  LOW_SPACE_NOTICE,
+  pausedReason,
+  recentRow,
+  SCREEN_TITLE,
+  startNotice,
+  type Control,
+  type Notice,
+} from './recordingView';
+import { CARD_PAD, CARD_RADIUS, NoticeRow, SmallAction, StatusChip } from './recordingParts';
 import { useRecordingRows } from './useRecordingRows';
-import { Screen } from '../../components/Screen';
 
-const BARS = 5;
-const PURPOSE = '수업이 끝나면 받아써서 요약과 교수님이 말한 일정을 정리해 드려요.';
+// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 분기를 뺀다.
+declare const process: { env: { EXPO_PUBLIC_QA?: string } };
 
-const startError = (r: StartResult): string | null =>
-  r === 'denied'
-    ? '마이크를 쓸 수 없어요. 설정 › Labre › 마이크를 켜 주세요.'
-    : r === 'error'
-      ? '녹음을 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
-      : r === 'background'
-        ? '앱이 화면에 떠 있을 때 시작할 수 있어요.'
-        : null;
+/** QA 빌드 전용: -qaRecordScene consent 면 대기 화면에서 녹음 동의 시트를 바로 연다(D-239). */
+const qaConsentOpen = () =>
+  process.env.EXPO_PUBLIC_QA === '1' && Settings.get('qaRecordScene') === 'consent';
 
-function LevelBars({
-  paused,
-  reduceMotion,
-  level,
-}: {
-  paused: boolean;
-  reduceMotion: boolean;
-  level: number | null;
-}) {
-  const { colors } = useTheme();
-  const values = useRef(Array.from({ length: BARS }, () => new Animated.Value(0.5))).current;
-  const fixed = barRatio({ paused, reduceMotion, metering: level });
+// 녹음 탭(D-238). 모든 상태가 같은 뼈대: (위) 제목·상태 한 줄, (가운데) 주인공 하나, (아래, 탭 바 바로 위) 주 조작.
+// 어느 칸에 무엇을 둘지는 recordingView.ts, 녹음 동작은 RecordingProvider(recordingController)가 쥔다.
+// D-239 리퀴드 글래스: 아래 조작 묶음은 유리 받침 위에 떠 있고 최근 녹음 목록이 그 뒤로 스크롤되며 비친다.
+// 상태·중요 표시 칩은 유리 칩. 읽는 면(최근 녹음 카드·끊김 카드·알림 줄)은 불투명 그대로.
 
-  useEffect(() => {
-    if (fixed !== null) {
-      // 녹음기 레벨이 있으면 가운데가 높은 모양으로 그 값을 보인다.
-      values.forEach((v, i) => v.setValue(paused ? fixed : fixed * [0.7, 0.9, 1, 0.85, 0.65][i]!));
-      return;
-    }
-    const loops = values.map((v, i) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(v, { toValue: 1, duration: 450, delay: i * 60, useNativeDriver: false }),
-          Animated.timing(v, { toValue: 0.2, duration: 450, useNativeDriver: false }),
-        ]),
-      ),
-    );
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [fixed, paused, values]);
+/** 주 버튼 원 지름. 아래 구역 높이가 이것으로 정해져 상태가 바뀌어도 주 버튼 자리가 그대로다. */
+const MAIN = 84;
+const SIDE = 60;
+const METER_BARS = 12;
+/** 표시 칩은 최근 것만 이만큼. */
+const MAX_CHIPS = 6;
 
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 48, gap: 6 }}>
-      {values.map((v, i) => (
-        <Animated.View
-          key={i}
-          style={{
-            width: 6,
-            borderRadius: 3,
-            backgroundColor: colors.recFg,
-            height: v.interpolate({ inputRange: [0, 1], outputRange: [6, 48] }),
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-// 녹음 탭: 녹음 전에는 대기 화면, 시작하면 녹음 중 화면, 지난 녹음이 끊겼으면 이어서/끝내기. 상태는 RecordingProvider가 쥔다.
 export function RecordingScreen() {
   const { session } = useRecording();
   if (!session) return <RecordingIdle />;
@@ -89,58 +65,298 @@ export function RecordingScreen() {
   return <RecordingActive rec={session} />;
 }
 
-function RecordingIdle() {
+/** 공통 뼈대. centered면 주인공을 가운데 구역의 가운데(조금 위)에, 아니면 위쪽 1/3 근처에 둔다. */
+function Shell({
+  status,
+  centered,
+  compact,
+  bottom,
+  children,
+}: {
+  status: string;
+  centered?: boolean;
+  /** 조작이 주 버튼 하나뿐이면 유리 받침이 그 버튼만 감싼다(가운데). */
+  compact?: boolean;
+  bottom: ReactNode;
+  children: ReactNode;
+}) {
   const { colors } = useTheme();
-  const { start, consent, agree, lowSpace, lastSaved } = useRecording();
-  const [asking, setAsking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const begin = async () => {
-    setError(null);
-    setError(startError(await start()));
-  };
-
+  const { height } = useWindowDimensions();
+  // 아래 조작 묶음(유리 받침 + 탭 바 여유) 높이. 목록은 그 뒤로 지나가고 끝은 받침 위에서 멈춘다.
+  const [dockH, setDockH] = useState(MAIN + 64 + TAB_BAR_CLEARANCE);
   return (
-    <Screen>
+    <Screen bottom={false}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
+        <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
+          {SCREEN_TITLE}
+        </Text>
+        <Text variant="subhead" plain style={{ color: colors.fg2, marginTop: 4 }}>
+          {status}
+        </Text>
+      </View>
       <ScrollView
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           flexGrow: 1,
-          justifyContent: 'center',
-          paddingHorizontal: 16,
-          paddingTop: 24,
-          paddingBottom: 96,
+          paddingHorizontal: 20,
+          paddingTop: centered ? 16 : Math.round(height * 0.05),
+          paddingBottom: dockH + (centered ? Math.round(height * 0.04) : 16),
+          justifyContent: centered ? 'center' : 'flex-start',
+          gap: 16,
         }}
       >
-        <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
-          강의 녹음
-        </Text>
-        <Text variant="body" style={{ color: colors.fg2, marginTop: 8 }}>
-          {PURPOSE}
-        </Text>
-        {lastSaved ? (
-          <Text variant="subhead" style={{ color: colors.fg2, marginTop: 12 }}>
-            {`지난 녹음을 저장했어요 · ${formatLength(lastSaved.ms)}`}
-          </Text>
-        ) : null}
-        {lowSpace ? (
-          <Text variant="subhead" style={{ color: colors.destructive, marginTop: 12 }}>
-            저장 공간이 1GB보다 적어요. 긴 수업은 녹음이 중간에 멈출 수 있어요.
-          </Text>
-        ) : null}
-        {error ? (
-          <Text variant="subhead" style={{ color: colors.destructive, marginTop: 12 }}>
-            {error}
-          </Text>
-        ) : null}
-        <View style={{ marginTop: 28, alignSelf: 'flex-start' }}>
-          <Button
-            title="녹음 시작"
-            onPress={() => (consent ? void begin() : setAsking(true))}
-            large
-          />
-        </View>
-        <RecentRecordings />
+        {children}
       </ScrollView>
+      <BottomEdge overlayHeight={dockH} />
+      <View
+        pointerEvents="box-none"
+        onLayout={(e) => setDockH(Math.ceil(e.nativeEvent.layout.height))}
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          paddingHorizontal: 16,
+          paddingBottom: TAB_BAR_CLEARANCE + 4,
+        }}
+      >
+        {/* 유리 받침 하나(유리 위에 유리 없음: 안의 원 버튼은 채운 원) */}
+        <Glass
+          style={{
+            borderRadius: 36,
+            paddingVertical: 12,
+            paddingHorizontal: compact ? 28 : 8,
+            alignSelf: compact ? 'center' : 'stretch',
+          }}
+        >
+          {bottom}
+        </Glass>
+      </View>
+    </Screen>
+  );
+}
+
+/** 주 버튼(녹음·다시 녹음·끝)과 보조 원(일시정지·표시·끝내기). 아래에 이름. */
+function RoundButton({ control, onPress }: { control: Control; onPress: () => void }) {
+  const { colors } = useTheme();
+  const main = control === 'record' || control === 'resume' || control === 'stop';
+  const size = main ? MAIN : SIDE;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={CONTROL_LABEL[control]}
+      onPress={onPress}
+      style={({ pressed }) => ({ alignItems: 'center', opacity: pressed ? 0.6 : 1 })}
+    >
+      {/* 원 칸 높이는 늘 MAIN: 보조 원도 주 버튼 가운데 높이에 서고 아래 이름 줄이 나란하다 */}
+      <View style={{ height: MAIN, justifyContent: 'center' }}>
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            ...(main
+              ? { borderWidth: 4, borderColor: colors.fg3 }
+              : { backgroundColor: colors.fill }),
+          }}
+        >
+          <ControlGlyph control={control} />
+        </View>
+      </View>
+      <Text
+        variant="footnote"
+        numberOfLines={2}
+        style={{ marginTop: 8, color: colors.fg2, textAlign: 'center', maxWidth: 104 }}
+      >
+        {CONTROL_LABEL[control]}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ControlGlyph({ control }: { control: Control }) {
+  const { colors } = useTheme();
+  switch (control) {
+    case 'record':
+    case 'resume':
+      return (
+        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.recFg }} />
+      );
+    case 'stop':
+      return (
+        <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: colors.recFg }} />
+      );
+    case 'pause':
+      return (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <View style={{ width: 6, height: 22, borderRadius: 2, backgroundColor: colors.fg }} />
+          <View style={{ width: 6, height: 22, borderRadius: 2, backgroundColor: colors.fg }} />
+        </View>
+      );
+    case 'end':
+      return (
+        <View style={{ width: 20, height: 20, borderRadius: 5, backgroundColor: colors.fg }} />
+      );
+    default:
+      return <Icon name="flag" size={24} color={colors.fg} />;
+  }
+}
+
+/** 아래 구역: 원 버튼 셋(가운데가 주 버튼). 빈 칸도 자리를 차지해 주 버튼이 늘 가운데다. */
+function RoundControls({
+  left,
+  main,
+  right,
+  on,
+}: {
+  left: Control | null;
+  main: Control;
+  right: Control | null;
+  on: (c: Control) => void;
+}) {
+  if (!left && !right) return <RoundButton control={main} onPress={() => on(main)} />;
+  const slot = (c: Control | null) => (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      {c ? <RoundButton control={c} onPress={() => on(c)} /> : null}
+    </View>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+      {slot(left)}
+      {slot(main)}
+      {slot(right)}
+    </View>
+  );
+}
+
+/** 끊김의 아래 구역: 같은 너비 캡슐 둘. 세로 가운데를 주 버튼 원의 가운데에 맞춘다. */
+function PairControls({
+  primary,
+  secondary,
+  on,
+}: {
+  primary: Control;
+  secondary: Control;
+  on: (c: Control) => void;
+}) {
+  const { colors } = useTheme();
+  const capsule = (c: Control, main: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={CONTROL_LABEL[c]}
+      onPress={() => on(c)}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 56,
+        borderRadius: 28,
+        paddingHorizontal: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: main ? colors.recFg : colors.fill,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Text
+        variant="headline"
+        numberOfLines={2}
+        style={{ color: main ? colors.accentFg : colors.fg, textAlign: 'center' }}
+      >
+        {CONTROL_LABEL[c]}
+      </Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ minHeight: MAIN + 28, justifyContent: 'flex-start' }}>
+      <View style={{ minHeight: MAIN, justifyContent: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 8 }}>
+          {capsule(primary, true)}
+          {capsule(secondary, false)}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** 상태 칸의 시작 실패 알림과 그 행동(설정 열기·다시 시도). */
+function useStartNotice(retry: () => void) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const node = notice ? (
+    <NoticeRow
+      notice={notice}
+      onAction={() => (notice.action?.kind === 'settings' ? void Linking.openSettings() : retry())}
+    />
+  ) : null;
+  return { node, set: (r: StartResult) => setNotice(startNotice(r)), clear: () => setNotice(null) };
+}
+
+const goDone = (saved: { id: string; ms: number } | null) => {
+  if (saved) router.push('/record-done');
+};
+
+function RecordingIdle() {
+  const { colors } = useTheme();
+  const { start, consent, agree, lowSpace, recent, resumeUpload, retryUpload } = useRecording();
+  const [asking, setAsking] = useState(qaConsentOpen);
+  const items = recent();
+  const { rows, refresh } = useRecordingRows(
+    items.map((m) => m.id),
+    resumeUpload,
+  );
+
+  const begin = async () => {
+    err.clear();
+    err.set(await start());
+  };
+  const err = useStartNotice(() => void begin());
+  const onRecord = () => (consent ? void begin() : setAsking(true));
+  const has = items.length > 0;
+
+  return (
+    <>
+      <Shell
+        status={headerLine(null)}
+        centered={!has}
+        compact
+        bottom={<RoundControls left={null} main="record" right={null} on={onRecord} />}
+      >
+        <View style={{ alignItems: 'center', paddingVertical: has ? 0 : 8 }}>
+          <View
+            style={{
+              width: has ? 96 : 120,
+              height: has ? 96 : 120,
+              borderRadius: 60,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.recBg,
+            }}
+          >
+            <Icon name="mic" size={has ? 40 : 50} color={colors.recFg} strokeWidth={2} />
+          </View>
+          <Text variant="body" style={{ color: colors.fg2, marginTop: 16, textAlign: 'center' }}>
+            {IDLE_HINT}
+          </Text>
+        </View>
+        {err.node}
+        {lowSpace ? <NoticeRow notice={LOW_SPACE_NOTICE} /> : null}
+        {has ? (
+          <View style={{ gap: 8, marginTop: 8 }}>
+            <Text variant="headline" accessibilityRole="header">
+              최근 녹음
+            </Text>
+            {items.map((m) => (
+              <RecentCard
+                key={m.id}
+                m={m}
+                row={rows.get(m.id) ?? null}
+                onRetry={(row) => void retryUpload(m.id, row).then(refresh)}
+              />
+            ))}
+          </View>
+        ) : null}
+      </Shell>
       <BottomSheet
         visible={asking}
         title={REC_CONSENT.title}
@@ -150,73 +366,74 @@ function RecordingIdle() {
           setAsking(false);
           void begin();
         }}
+        secondaryLabel={REC_CONSENT.cancel}
+        onSecondary={() => setAsking(false)}
       >
-        <View style={{ gap: 8, marginBottom: 12 }}>
-          {REC_CONSENT.lines.map((l) => (
-            <Text key={l} variant="body">
-              {`· ${l}`}
-            </Text>
-          ))}
-        </View>
-        <Button variant="secondary" title={REC_CONSENT.cancel} onPress={() => setAsking(false)} />
+        <ConsentLines />
       </BottomSheet>
-    </Screen>
+    </>
   );
 }
 
-/** 녹음 탭 대기 화면의 최근 녹음 3개(과목, 날짜, 상태). 못 올린 것은 [다시 올리기]. 누르면 S-10. */
-function RecentRecordings() {
+/** 최근 녹음 한 장. 누르면 정리 보기(S-10). 못 올린 것은 같은 카드 안 알림 줄에 [다시 올리기]. */
+function RecentCard({
+  m,
+  row,
+  onRetry,
+}: {
+  m: Manifest;
+  row: Parameters<typeof recentRow>[1];
+  onRetry: (row: Parameters<typeof recentRow>[1]) => void;
+}) {
   const { colors } = useTheme();
-  const { recent, resumeUpload, retryUpload } = useRecording();
-  const items = recent();
-  const { rows, refresh } = useRecordingRows(
-    items.map((m) => m.id),
-    resumeUpload,
-  );
-  if (items.length === 0) return null;
+  const r = recentRow(m, row);
+  const st = r.status;
+  const bad = st.tone === 'error' || st.tone === 'warn';
+  const tint =
+    st.tone === 'error' ? colors.destructive : st.tone === 'warn' ? colors.chkFg : colors.fg2;
   return (
-    <View style={{ marginTop: 32, gap: 8 }}>
-      <Text variant="headline" style={{ fontWeight: '600' }}>
-        최근 녹음
-      </Text>
-      {items.map((m) => {
-        const row = rows.get(m.id) ?? null;
-        const st = statusLine(m.upload, row);
-        const d = new Date(m.started_at);
-        return (
-          <Pressable
-            key={m.id}
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/record-done', params: { id: m.id } })}
-            style={{
-              borderRadius: 16,
-              backgroundColor: colors.grouped,
-              padding: 12,
-              gap: 4,
-              minHeight: 44,
-            }}
-          >
-            <Text variant="bodyStrong" style={{ fontWeight: '600' }}>
-              {`${m.upload?.course ?? row?.courseName ?? '과목 없음'} · ${d.getMonth() + 1}/${d.getDate()} ${clockOf(m.started_at)}`}
-            </Text>
-            <Text
-              variant="subhead"
-              style={{ color: st.tone === 'error' ? colors.destructive : colors.fg2 }}
-            >
-              {st.text}
-            </Text>
-            {st.canRetry ? (
-              <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-                <Button
-                  variant="secondary"
-                  title="다시 올리기"
-                  onPress={() => void retryUpload(m.id, row).then(refresh)}
-                />
-              </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
+    <View
+      style={{ borderRadius: CARD_RADIUS, backgroundColor: colors.bubbleIn, overflow: 'hidden' }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${r.title}, ${r.meta}, ${st.text}`}
+        accessibilityHint="정리 보기"
+        onPress={() => router.push({ pathname: '/record-done', params: { id: m.id } })}
+        style={({ pressed }) => ({
+          paddingHorizontal: CARD_PAD,
+          paddingTop: 14,
+          paddingBottom: st.canRetry ? 8 : 14,
+          gap: 4,
+          minHeight: 44,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
+            {r.title}
+          </Text>
+          <Icon name="chevron-right" size={18} color={colors.fg3} />
+        </View>
+        <Text variant="meta" plain numberOfLines={1} style={{ color: colors.fg2 }}>
+          {r.meta}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 2 }}>
+          {bad || st.tone === 'done' ? (
+            <View style={{ paddingTop: 3 }}>
+              <Icon name={bad ? 'alert' : 'check'} size={16} color={tint} />
+            </View>
+          ) : null}
+          <Text variant="subhead" style={{ color: tint, flex: 1 }}>
+            {st.text}
+          </Text>
+        </View>
+      </Pressable>
+      {st.canRetry ? (
+        <View style={{ paddingHorizontal: CARD_PAD, paddingBottom: 14 }}>
+          <SmallAction label="다시 올리기" onPress={() => onRetry(row)} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -224,45 +441,106 @@ function RecentRecordings() {
 function RecordingInterrupted({ rec }: { rec: Recording }) {
   const { colors } = useTheme();
   const { continueRecovered, end } = useRecording();
-  const [error, setError] = useState<string | null>(null);
+  const resume = async () => {
+    err.clear();
+    err.set(await continueRecovered());
+  };
+  const err = useStartNotice(() => void resume());
+  const l = interruptedLines(rec.m);
+  const c = controlsOf('interrupted');
   return (
-    <Screen>
-      <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 16, paddingBottom: 96 }}>
-        <Text variant="subhead" style={{ color: colors.recFg }}>
-          수업 녹음
-        </Text>
-        <Text
-          variant="title2"
-          style={{ fontWeight: '700', marginTop: 6 }}
-          accessibilityRole="header"
+    <Shell
+      status={headerLine(rec)}
+      bottom={
+        c.kind === 'pair' ? (
+          <PairControls
+            primary={c.primary}
+            secondary={c.secondary}
+            on={(k) => (k === 'continue' ? void resume() : void end().then(goDone))}
+          />
+        ) : null
+      }
+    >
+      <View style={{ borderRadius: 22, backgroundColor: colors.bubbleIn, padding: 20, gap: 14 }}>
+        <View
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.recBg,
+          }}
         >
-          {interruptedText(rec.m)}
-        </Text>
-        <Text variant="body" style={{ color: colors.fg2, marginTop: 8 }}>
-          이어서 녹음하면 같은 수업에 새 조각으로 붙어요.
-        </Text>
-        {error ? (
-          <Text variant="subhead" style={{ color: colors.destructive, marginTop: 12 }}>
-            {error}
-          </Text>
-        ) : null}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
-          <Button
-            title="이어서 녹음"
-            onPress={() => void continueRecovered().then((r) => setError(startError(r)))}
-          />
-          <Button
-            variant="secondary"
-            title="끝내기"
-            onPress={() =>
-              void end().then((saved) => {
-                if (saved) router.push('/record-done');
-              })
-            }
-          />
+          <Icon name="alert" size={24} color={colors.recFg} />
         </View>
+        <View accessible accessibilityRole="header" style={{ gap: 2 }}>
+          <Text variant="title2">{l.title}</Text>
+          <Text variant="title2" plain style={{ color: colors.fg2 }}>
+            {l.saved}
+          </Text>
+        </View>
+        <Text variant="subhead" style={{ color: colors.fg2 }}>
+          {l.body}
+        </Text>
       </View>
-    </Screen>
+      {err.node}
+    </Shell>
+  );
+}
+
+/** 녹음 중 빨간 점. 녹음 중이면 숨 쉬고(동작 줄이기면 멈춘 점), 멈춤이면 회색. */
+function RecDot({ live, reduceMotion }: { live: boolean; reduceMotion: boolean }) {
+  const { colors } = useTheme();
+  const v = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!live || reduceMotion) {
+      v.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 0.25, duration: 900, useNativeDriver: true }),
+        Animated.timing(v, { toValue: 1, duration: 900, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [live, reduceMotion, v]);
+  return (
+    <Animated.View
+      style={{
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: live ? colors.recFg : colors.fg3,
+        opacity: v,
+      }}
+    />
+  );
+}
+
+/** 소리 크기 막대. 녹음기 값이 없으면 그리지 않는다. */
+function LevelMeter({ lit }: { lit: number }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 24 }}
+    >
+      {Array.from({ length: METER_BARS }, (_, i) => (
+        <View
+          key={i}
+          style={{
+            width: 6,
+            height: 8 + Math.round((16 * Math.min(i, METER_BARS - 1 - i)) / (METER_BARS / 2)),
+            borderRadius: 3,
+            backgroundColor: i < lit ? colors.recFg : colors.fill,
+          }}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -270,140 +548,129 @@ function RecordingActive({ rec }: { rec: Recording }) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const { togglePause, mark, end, elapsedMs, level, input, warned } = useRecording();
-  const paused = rec.phase !== 'recording';
+  const live = rec.phase === 'recording';
   const marks = rec.m.marks;
-
-  const btn = {
-    minHeight: 44,
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
-    backgroundColor: colors.fill,
+  const shown = marks.slice(-MAX_CHIPS);
+  const lit = litBars(level, !live, METER_BARS);
+  const reason = pausedReason(rec.phase);
+  const c = controlsOf(rec.phase);
+  const on = (k: Control) => {
+    if (k === 'pause' || k === 'resume') togglePause();
+    else if (k === 'mark') mark();
+    else void end().then(goDone);
   };
+  const stateText =
+    rec.phase === 'recording' ? '녹음 중' : rec.phase === 'paused' ? '일시정지' : '녹음이 멈췄어요';
 
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
-        <Text variant="subhead" style={{ color: colors.recFg, marginTop: 16 }}>
-          수업 녹음
+    <Shell
+      status={headerLine(rec)}
+      bottom={
+        c.kind === 'round' ? (
+          <RoundControls left={c.left} main={c.main} right={c.right} on={on} />
+        ) : null
+      }
+    >
+      <View style={{ alignItems: 'center' }}>
+        <StatusChip
+          label={stateText}
+          tone={live ? 'rec' : rec.phase === 'system_paused' ? 'error' : 'idle'}
+          dot={<RecDot live={live} reduceMotion={reduceMotion} />}
+        />
+        <Text
+          variant="timer"
+          accessibilityLabel={`녹음 시간 ${formatTimer(elapsedMs / 1000)}`}
+          style={{ marginTop: 8, color: live ? colors.fg : colors.fg3 }}
+        >
+          {formatTimer(elapsedMs / 1000)}
         </Text>
-        <Text variant="largeTitle" style={{ fontWeight: '700', marginTop: 4 }}>
-          {`오늘 ${clockOf(rec.m.started_at)} 시작`}
-        </Text>
-        <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
-          {phaseText(rec.phase)}
-        </Text>
-
-        {rec.phase === 'system_paused' ? (
-          <View
-            style={{
-              marginTop: 12,
-              borderRadius: 18,
-              backgroundColor: colors.destructiveSoft,
-              padding: 14,
-              gap: 10,
-            }}
-          >
-            <Text variant="bodyStrong" style={{ color: colors.destructive, fontWeight: '600' }}>
-              녹음이 멈췄어요
-            </Text>
-            <Text variant="subhead" style={{ color: colors.fg2 }}>
-              전화나 다른 앱 소리 때문에 멈췄을 수 있어요. 멈춘 동안은 녹음되지 않아요.
-            </Text>
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button title="다시 녹음" onPress={togglePause} />
-            </View>
-          </View>
-        ) : null}
-
-        {warned ? (
-          <Text variant="subhead" style={{ color: colors.destructive, marginTop: 12 }}>
-            3시간 30분이 지났어요. 3시간 55분이 되면 자동으로 끝내고 저장해요.
-          </Text>
-        ) : null}
-
-        <View style={{ alignItems: 'center', marginTop: 24 }}>
-          <Text variant="timer">{formatTimer(elapsedMs / 1000)}</Text>
-          <View style={{ marginTop: 12 }}>
-            <LevelBars paused={paused} reduceMotion={reduceMotion} level={level} />
-          </View>
-        </View>
-
-        <Text variant="subhead" style={{ color: colors.fg2, marginTop: 20 }}>
-          {PURPOSE}
-        </Text>
+        {lit !== null ? <LevelMeter lit={lit} /> : null}
         {input ? (
-          <Text variant="footnote" style={{ color: colors.fg3, marginTop: 6 }}>
-            {`입력: ${input}`}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 }}>
+            <Icon name="mic" size={14} color={colors.fg3} />
+            <Text variant="footnote" numberOfLines={1} style={{ color: colors.fg3, flexShrink: 1 }}>
+              {input}
+            </Text>
+          </View>
+        ) : null}
+        {reason ? (
+          <Text variant="subhead" style={{ color: colors.fg2, marginTop: 14, textAlign: 'center' }}>
+            {reason}
           </Text>
         ) : null}
+      </View>
 
-        <View
-          style={{ marginTop: 16, borderRadius: 18, backgroundColor: colors.grouped, padding: 14 }}
-        >
-          <Text variant="bodyStrong" style={{ fontWeight: '600' }}>
-            {`표시한 순간 ${marks.length}개`}
+      {warned ? <NoticeRow notice={LONG_NOTICE} /> : null}
+
+      <View style={{ alignItems: 'center', gap: 10, marginTop: 4 }}>
+        {marks.length ? (
+          <>
+            <Text variant="footnote" style={{ color: colors.fg2 }}>
+              {`중요 표시 ${marks.length}개`}
+            </Text>
+            <View
+              style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}
+            >
+              {shown.map((k, i) => (
+                <GlassChip key={`${k.wall_ts}-${i}`} style={{ paddingHorizontal: 12 }}>
+                  <View
+                    accessible
+                    accessibilityLabel={`${clockOf(k.wall_ts)}에 표시, 녹음 ${formatTimer(displayMs(rec.m, k) / 1000)} 지점`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                  >
+                    <Icon name="flag" size={14} color={colors.recFg} />
+                    <Text variant="footnote" tabular>
+                      {formatTimer(displayMs(rec.m, k) / 1000)}
+                    </Text>
+                  </View>
+                </GlassChip>
+              ))}
+            </View>
+          </>
+        ) : (
+          <Text variant="footnote" style={{ color: colors.fg3, textAlign: 'center' }}>
+            중요한 순간에 표시를 누르면 정리할 때 먼저 봐요
           </Text>
-          <View style={{ marginTop: marks.length ? 10 : 0, gap: 8 }}>
-            {marks.map((k, i) => (
-              <View
-                key={`${k.wall_ts}-${i}`}
-                style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}
-              >
-                <StatusTag tone="fill">표시</StatusTag>
-                <Text variant="body">{`${clockOf(k.wall_ts)} · 녹음 ${formatTimer(displayMs(rec.m, k) / 1000)} 지점`}</Text>
-              </View>
-            ))}
-          </View>
-          {marks.length === 0 ? (
-            <Text variant="subhead" style={{ color: colors.fg2, marginTop: 6 }}>
-              중요한 순간에 방금 표시를 누르면 정리할 때 먼저 봐요.
-            </Text>
-          ) : null}
-        </View>
+        )}
+      </View>
+    </Shell>
+  );
+}
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 20,
-            marginTop: 28,
-          }}
-        >
-          <Pressable accessibilityRole="button" onPress={togglePause} style={btn}>
-            <Text variant="headline" style={{ fontWeight: '600' }}>
-              {paused ? '이어서 녹음' : '일시정지'}
+/** 녹음 동의 시트 본문: 문구(REC_CONSENT, 주인 승인 대기라 글자 그대로)를 번호 표시와 넉넉한 줄 간격으로. 큰 글자에서는 스크롤. */
+function ConsentLines() {
+  const { colors } = useTheme();
+  const { height } = useWindowDimensions();
+  return (
+    <ScrollView style={{ maxHeight: Math.max(160, height - 360) }} bounces={false}>
+      <View style={{ gap: 14 }}>
+        {REC_CONSENT.lines.map((l, i) => (
+          <View key={l} style={{ flexDirection: 'row', gap: 12 }}>
+            <View
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 13,
+                marginTop: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.fill,
+              }}
+            >
+              <Text
+                variant="footnote"
+                allowFontScaling={false}
+                style={{ color: colors.fg2, fontWeight: '700' }}
+              >
+                {String(i + 1)}
+              </Text>
+            </View>
+            <Text variant="statusLine" style={{ flex: 1, color: colors.fg }}>
+              {l}
             </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              void end().then((saved) => {
-                if (saved) router.push('/record-done');
-              })
-            }
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: 36,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.recFg,
-            }}
-          >
-            <Text variant="headline" style={{ fontWeight: '700', color: colors.accentFg }}>
-              수업 끝
-            </Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={mark} style={btn}>
-            <Text variant="headline" style={{ fontWeight: '600' }}>
-              방금 표시
-            </Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-    </Screen>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
   );
 }

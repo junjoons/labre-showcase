@@ -346,8 +346,124 @@ final class F7_Settings: QABase {
             add(XCTAttachment(string: "actual: \(bodyEl.label)\nexpected: \(body)"))
             fail("삭제 문구가 DECISIONS와 불일치")
         }
+        // 계정 삭제: 시트 안에 지워지는 것 목록과 재인증 안내가 있다.
+        see(any("그리고 계정 자체예요"), "삭제 시트에 계정 자체가 지워진다는 안내")
+        // 가짜 재인증과 가짜 접수를 거쳐 첫 화면으로 가서 접수 한 줄을 보인다.
         tap(button("모두 삭제"), "모두 삭제")
         see(button("시작하기"), "삭제 뒤 처음 화면")
+        see(any("삭제를 접수했어요. 몇 분 안에 모두 지워져요."), "접수 안내 한 줄")
+    }
+}
+
+// 7b. 삭제 재인증을 취소하면 아무것도 지우지 않는다(-qaDeleteCancel 1: 가짜 재인증이 취소를 돌려준다)
+final class F7b_EraseCancel: QABase {
+    func testFlow() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let title = env["QA_ERASE_TITLE"], !title.isEmpty else {
+            throw XCTSkip("DECISIONS 삭제 문구 환경변수 없음(qa-flows.sh로 실행)")
+        }
+        launch("/settings", extra: ["-qaDeleteCancel", "1"])
+        see(any("연결과 보안"), "설정 화면 도착")
+        reveal(button("내 데이터 모두 삭제"), "삭제 버튼 도달", older: false)
+        tap(button("내 데이터 모두 삭제"), "내 데이터 모두 삭제")
+        see(any(title, exact: true), "삭제 시트 제목")
+        tap(button("모두 삭제"), "모두 삭제(재인증 취소)")
+        // 취소하면 시트가 그대로 있고 처음 화면으로 가지 않는다.
+        see(button("모두 삭제"), "취소 뒤 시트 유지")
+        gone(any("삭제를 접수했어요"), "접수 안내 없음")
+        gone(button("시작하기"), "처음 화면으로 가지 않음")
+        tap(button("취소"), "시트 닫기")
+        see(any("연결과 보안"), "설정에 그대로 남음")
+    }
+}
+
+// 119. 테스터 출시 리허설(D-119): 새 계정 체험 흐름을 한 줄로.
+// 시작 -> 둘러보기(체험) -> 대화 질문·답 -> 이번 주 체험 자료 -> 녹음 동의(v3-rec, 문구까지만)
+// -> 설정(체험 표시·의견 보내기) -> AI 데이터 공유 동의(v2-beta) -> 내 데이터 모두 삭제 -> 첫 화면.
+// EXPO_PUBLIC_TESTER=1 + 두 주소를 준 QA 빌드가 필요하다. 캡처는 "d119-*" 이름으로 xcresult에 붙는다.
+final class F119_TesterRehearsal: QABase {
+    private func keep(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func testFlow() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let title = env["QA_ERASE_TITLE"], !title.isEmpty else {
+            throw XCTSkip("DECISIONS 삭제 문구 환경변수 없음(qa-flows.sh로 실행)")
+        }
+        launch(nil, onboarded: false)
+        // 로그인은 QA 목 제공자가 대신한다(실제 Apple 로그인은 카나리 단계). 시작 화면부터 체험 모드로.
+        tap(button("시작하기"), "시작 화면에서 시작하기")
+        see(any("HY-ON 계정을"), "LMS 연결 화면 도착")
+        tap(button("한양대 계정 없이 둘러보기"), "둘러보기")
+        see(any("실제 학교 사이트에는 접속하지 않아요"), "체험 확인 시트")
+        keep("d119-2-demo-sheet")
+        tap(button("체험으로 둘러보기"), "시트에서 확인")
+        see(any("학과와 학년을"), "학과·학년 화면 도착")
+        tap(button("전자공학부, 공과대학"), "학과 선택")
+        tap(any("2학년", exact: true), "학년 선택")
+        tap(button("다음"), "학과 다음")
+        see(any("알림을 켜 주세요"), "알림 화면 도착")
+        tap(button("알림 허용하기"), "알림 허용하기")
+        allowSystemAlert()
+        tap(button("Labre 시작하기"), "Labre 시작하기", timeout: 10)
+        see(chatInput(), "대화 화면 도착")
+        see(any("AI 비서 · 체험 자료"), "대화 부제에 체험 자료")
+        // 대화: 마감 질문 -> 답(목 응답)
+        let field = chatInput()
+        tap(field, "입력칸")
+        field.typeText("이번 주 마감 뭐 있어?")
+        tap(button("보내기"), "보내기")
+        see(any("이번 주 마감 뭐 있어?"), "보낸 말풍선")
+        Thread.sleep(forTimeInterval: 2.5)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        see(any("이번 주 남은 마감 3건이에요"), "마감 답 말풍선")
+        keep("d119-3-chat")
+        // 이번 주
+        tap(tab("이번 주"), "이번 주 탭")
+        see(any("체험 자료예요"), "이번 주 머리에 체험 자료 한 줄")
+        keep("d119-4-week")
+        // 녹음: 동의 문구(v3-rec)까지만
+        tap(tab("녹음"), "녹음 탭")
+        tap(button("녹음 시작"), "녹음 시작")
+        see(any("수업 녹음 허락"), "녹음 동의 문구")
+        see(any("다글로가 받아쓰려고 가진 사본"), "v3-rec 넷째 줄")
+        keep("d119-5-rec-consent")
+        tap(button("취소"), "녹음 동의 취소")
+        gone(any("수업 녹음 허락"), "문구 닫힘")
+        // 설정
+        tap(tab("설정"), "설정 탭")
+        see(any("체험 자료로 보는 중"), "설정에 체험 표시")
+        reveal(button("의견 보내기"), "의견 보내기 줄 도달", older: false)
+        keep("d119-6-settings-feedback")
+        // 테스트 안내(첫 로그인 뒤 자동 표시는 목 로그인에서 못 본다 -> 설정의 다시 보기로 같은 화면)
+        tap(button("테스트 안내 다시 보기"), "테스트 안내 다시 보기")
+        see(any("이렇게 써 보세요"), "테스트 안내 화면")
+        keep("d119-1-notice")
+        tap(button("시작하기"), "안내 닫기")
+        see(any("체험 자료로 보는 중"), "설정으로 돌아옴")
+        let sw = app.switches["AI 데이터 공유"]
+        reveal(sw, "AI 데이터 공유 토글 도달", older: false)
+        tap(sw, "토글 켜기")
+        see(any("AI에게 맡기기 전에 확인해 주세요"), "동의 화면 표시")
+        keep("d119-7-ai-consent")
+        tap(button("동의하고 계속"), "동의하고 계속")
+        see(any("동의함 · v2-beta"), "설정에 동의 v2-beta 표시")
+        // 삭제
+        reveal(button("내 데이터 모두 삭제"), "삭제 버튼 도달", older: false)
+        tap(button("내 데이터 모두 삭제"), "내 데이터 모두 삭제")
+        see(any(title, exact: true), "삭제 시트 제목")
+        see(any("그리고 계정 자체예요"), "삭제 시트에 계정 자체")
+        keep("d119-8-delete-sheet")
+        tap(button("모두 삭제"), "모두 삭제(가짜 재인증)")
+        see(button("시작하기"), "삭제 뒤 처음 화면")
+        see(any("삭제를 접수했어요. 몇 분 안에 모두 지워져요."), "접수 안내 한 줄")
+        keep("d119-9-after-delete")
     }
 }
 
@@ -634,7 +750,7 @@ final class F7d_Tabs: QABase {
 
     func testRecordTab() {
         launch("/record")
-        see(staticText("강의 녹음"), "녹음 대기 화면 제목")
+        see(staticText("수업 녹음"), "녹음 대기 화면 제목")
         check(tab("녹음").isSelected, "녹음 칸 선택")
         gone(button("수업 끝"), "대기에는 수업 끝 없음")
         tap(button("녹음 시작"), "녹음 시작")
@@ -645,7 +761,7 @@ final class F7d_Tabs: QABase {
         }
         see(button("수업 끝"), "녹음 중 화면")
         see(button("일시정지"), "일시정지 버튼")
-        see(button("방금 표시"), "방금 표시 버튼")
+        see(button("중요 표시"), "중요 표시 버튼(D-238)")
         // 탭을 옮겼다 와도 녹음 상태가 유지된다
         tap(tab("대화"), "대화 탭")
         see(chatInput(), "대화 화면")

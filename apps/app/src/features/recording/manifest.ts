@@ -10,6 +10,8 @@ export interface FsPort {
   move(fromRel: string, toRel: string): void;
   /** 하위 폴더 이름들. 폴더가 없으면 []. */
   dirs(rel: string): string[];
+  /** 폴더와 그 안의 파일을 모두 지운다. 없으면 아무 일도 없다. */
+  removeDir(rel: string): void;
 }
 
 export const RECORDINGS_DIR = 'recordings';
@@ -97,6 +99,10 @@ export function memoryFs(): FsPort & { files: Map<string, string> } {
       if (t === undefined) throw new Error(`없는 파일: ${from}`);
       files.set(to, t);
       files.delete(from);
+    },
+    removeDir: (rel) => {
+      const pre = `${rel}/`;
+      for (const k of [...files.keys()]) if (k.startsWith(pre)) files.delete(k);
     },
     dirs: (rel) => {
       const pre = `${rel}/`;

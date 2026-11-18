@@ -348,3 +348,49 @@ export function isRich(blocks: Block[]): boolean {
     b.type === 'paragraph' ? paragraphLines(b.children).length >= 3 : true,
   );
 }
+
+function inlineText(nodes: Inline[]): string | null {
+  let out = '';
+  for (const n of nodes) {
+    if (n.type === 'link') return null;
+    if (n.type === 'text' || n.type === 'code') out += n.text;
+    else {
+      const inner = inlineText(n.children);
+      if (inner === null) return null;
+      out += inner;
+    }
+  }
+  return out;
+}
+
+function blockLines(blocks: Block[]): string[] | null {
+  const lines: string[] = [];
+  for (const b of blocks) {
+    if (b.type === 'list') {
+      for (const item of b.items) {
+        const inner = blockLines(item);
+        if (inner === null) return null;
+        lines.push(...inner);
+      }
+      continue;
+    }
+    const text =
+      b.type === 'paragraph' || b.type === 'heading'
+        ? inlineText(b.children)
+        : b.type === 'code'
+          ? b.text
+          : b.label;
+    if (text === null) return null;
+    lines.push(text);
+  }
+  return lines;
+}
+
+/**
+ * 말풍선을 VoiceOver가 한 번에 읽을 글(D-236: 묶은 말풍선도 한 덩어리로). 링크가 있으면 null이라
+ * 문단별 요소로 두어 링크를 따로 누를 수 있게 한다.
+ */
+export function a11yText(blocks: Block[]): string | null {
+  const lines = blockLines(blocks);
+  return lines && lines.length > 0 ? lines.join('\n') : null;
+}

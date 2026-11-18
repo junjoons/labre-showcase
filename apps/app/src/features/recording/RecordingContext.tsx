@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Settings } from 'react-native';
 import { MockProvider, useData } from '../../data';
-import type { RecordingRow } from '../../data/recordings';
+import type { RecordingApi, RecordingRow } from '../../data/recordings';
 import type { BytesFs } from './chunks';
-import { listStopped, readManifest, type FsPort } from './manifest';
+import { RECORDINGS_DIR, listStopped, readManifest, type FsPort } from './manifest';
 import { readRecConsent, saveRecConsent, type RecConsent } from './recConsent';
 import { HEALTH_MS, RecordingController, type StartResult } from './recordingController';
 import {
@@ -41,10 +41,20 @@ type Value = {
   resumeUpload: (id: string) => void;
   retryUpload: (id: string, row: RecordingRow | null) => Promise<void>;
   setCourse: (id: string, course: string | null) => void;
+  /** 계정 삭제: 녹음 중이면 닫고, 이 폰의 녹음 파일과 manifest를 모두 지운다. */
+  eraseAll: () => Promise<void>;
 };
 
-/** 녹음기·파일 포트 묶음. 기본은 실제(expo-audio·expo-file-system), QA는 가짜 녹음기와 메모리 파일. */
-export type RecRuntime = { controller: RecordingController; fs: FsPort; bytes: BytesFs };
+/**
+ * 녹음기·파일 포트 묶음. 기본은 실제(expo-audio·expo-file-system), QA는 가짜 녹음기와 메모리 파일.
+ * api는 QA 장면이 올리기 실패를 재현할 때만 데이터 제공자를 감싼다(일반 번들에는 없다).
+ */
+export type RecRuntime = {
+  controller: RecordingController;
+  fs: FsPort;
+  bytes: BytesFs;
+  api?: (base: RecordingApi) => RecordingApi;
+};
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면을 뺀다.
 declare const process: { env: { EXPO_PUBLIC_QA?: string } };
@@ -85,7 +95,7 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
       new RecordingUploader({
         fs: rt.fs,
         bytes: rt.bytes,
-        api: data,
+        api: rt.api ? rt.api(data) : data,
         put: data instanceof MockProvider ? fakePut : nativePut,
         now: Date.now,
       }),
@@ -181,6 +191,10 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     resumeUpload: (id) => void up.resume(id).catch(() => undefined),
     retryUpload: (id, row) => up.retry(id, row).catch(() => undefined),
     setCourse: (id, course) => void up.setCourse(id, course).catch(() => undefined),
+    eraseAll: async () => {
+      if (c.session) await c.end().catch(() => null);
+      rt.fs.removeDir(RECORDINGS_DIR);
+    },
   };
   // 탭 바는 녹음 중인지만 본다(1초 화면 갱신마다 탭 바를 다시 그리지 않게 따로 둔다).
   return (

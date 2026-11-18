@@ -4,6 +4,7 @@ import { Button, Card } from '../../components/display';
 import { Text, useTheme } from '../../theme';
 import { Logo } from '../../components/Logo';
 import { Screen } from '../../components/Screen';
+import { DeletionNotice } from '../auth/DeletionNotice';
 
 // S-01 온보딩 시작 (Onboarding-1). 정적 화면이라 데이터 의존이 없다.
 const VALUE_ROWS: { title: string; sub: string }[] = [
@@ -24,6 +25,8 @@ export function Start({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 24, paddingTop: 24, gap: 24 }}
       >
+        <DeletionNotice />
+
         <ProgressBar step={1} total={3} />
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

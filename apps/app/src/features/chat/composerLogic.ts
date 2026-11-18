@@ -52,6 +52,16 @@ export function composerCapsuleHeight(lines: number, m: ComposerMetrics): number
 }
 
 /**
+ * 빈 입력칸 높이(D-237). 빈 칸이면 한 줄 높이(min)로 못 박고, 글이 있으면 undefined(입력칸이 글 높이만큼 스스로 큼).
+ * 이유: 보내기로 글을 JS에서 비우면 RN Fabric(0.88) iOS 입력칸은 같은 레이아웃 계산 안에서 이전 글(여러 줄)의 상태로 먼저 재고
+ * 상태는 그 뒤에 바뀐다. 네이티브 쪽은 JS가 바꾼 글이라 상태를 다시 올리지 않아(textInputDidChange의 _comingFromJS) 재측정이 없다.
+ * 그래서 빈 칸은 두세 줄 높이로 남았다. 키보드로 지우는 경우는 네이티브가 상태를 올려 바로 다시 잰다.
+ */
+export function composerEmptyHeight(text: string, m: ComposerMetrics): number | undefined {
+  return text === '' ? m.min : undefined;
+}
+
+/**
  * 입력창 묶음의 세로 이동(translateY, 위가 음수). 입력창 아래 여백이 홈 인디케이터 영역을 이미 포함하므로
  * 키보드 높이에서 그만큼을 빼고 올린다. 키보드가 그 영역을 넘으면 입력창 아래 가장자리는 키보드 위 가장자리에서 항상 12pt 위다.
  * 레이아웃이 아니라 변환이라 UI 스레드에서 가볍다.

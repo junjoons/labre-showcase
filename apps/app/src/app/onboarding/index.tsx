@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { deletionNotice } from '../../features/auth/deletionNoticeStore';
 import { useOnboarding } from '../../features/onboarding/OnboardingContext';
 import { Start } from '../../features/onboarding/Start';
 
@@ -8,8 +9,12 @@ export default function Screen() {
   const { finish } = useOnboarding();
   return (
     <Start
-      onStart={() => router.push('/onboarding/connect')}
+      onStart={() => {
+        deletionNotice.clear();
+        router.push('/onboarding/connect');
+      }}
       onSkip={() => {
+        deletionNotice.clear();
         finish();
         router.replace('/');
       }}

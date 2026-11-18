@@ -33,10 +33,13 @@ export type MarkdownSpacing = {
   line: number;
 };
 
-/** Markdown 말풍선 간격. 큰 글자에서는 글자 배율(1~1.6)을 곱한다. */
+/**
+ * Markdown 말풍선 간격. 큰 글자에서는 글자 배율(1~1.6)을 곱한다.
+ * 문단 사이(block)는 13(D-236): 묶은 말풍선의 문단이 줄바꿈(line 4)·목록 항목(item 10)보다 뚜렷이 떨어지되 빈 줄 하나보다는 좁게.
+ */
 export function markdownSpacing(fontScale: number): MarkdownSpacing {
   const k = scaleOf(fontScale);
-  return { block: 10 * k, item: 10 * k, head: 18 * k, afterChip: 8 * k, line: 4 * k };
+  return { block: 13 * k, item: 10 * k, head: 18 * k, afterChip: 8 * k, line: 4 * k };
 }
 
 /** 블록 앞 간격: 첫 블록 0, 칩·제목 앞 head, 칩 바로 아래 afterChip, 그 밖 block */

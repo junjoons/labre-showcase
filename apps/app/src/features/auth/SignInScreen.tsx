@@ -4,6 +4,8 @@ import { ActivityIndicator, View } from 'react-native';
 import { TOUCH_MIN } from '../../components/display';
 import { Text, useTheme } from '../../theme';
 import { useAuth } from './AuthContext';
+import { DeletionNotice } from './DeletionNotice';
+import { deletionNotice } from './deletionNoticeStore';
 import { createNonce } from './nonce';
 import { signInErrorText } from './signInModel';
 import { Screen } from '../../components/Screen';
@@ -28,6 +30,7 @@ export function SignInScreen() {
 
   const signIn = async () => {
     if (busy || !auth.signInWithApple) return;
+    deletionNotice.clear();
     setBusy(true);
     setError(null);
     try {
@@ -87,6 +90,8 @@ export function SignInScreen() {
         ) : (
           <Text style={{ color: colors.fg2 }}>이 기기에서는 Apple로 로그인을 쓸 수 없어요.</Text>
         )}
+
+        <DeletionNotice />
 
         {error ? (
           <Text variant="subhead" style={{ color: colors.fg2 }} accessibilityLiveRegion="polite">

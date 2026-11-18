@@ -180,12 +180,17 @@ export function BottomSheet({
   children,
   actionLabel,
   onAction,
+  secondaryLabel,
+  onSecondary,
 }: {
   visible: boolean;
   title: string;
   children: ReactNode;
   actionLabel: string;
   onAction: () => void;
+  /** 주 버튼 아래 보조 버튼(취소 등, D-239). 없으면 그리지 않는다. */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -229,6 +234,26 @@ export function BottomSheet({
                 {actionLabel}
               </Text>
             </Pressable>
+            {secondaryLabel && onSecondary ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={secondaryLabel}
+                onPress={onSecondary}
+                style={{
+                  minHeight: 52,
+                  paddingVertical: 8,
+                  borderRadius: 26,
+                  marginTop: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.fill,
+                }}
+              >
+                <Text variant="headline" style={{ color: colors.fg, fontWeight: '600' }}>
+                  {secondaryLabel}
+                </Text>
+              </Pressable>
+            ) : null}
           </Glass>
         </View>
       </View>

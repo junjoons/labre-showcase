@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Settings, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { inputTextProps, useTheme } from '../../theme';
 import { Glass } from '../../components/glass';
 import { Icon } from '../../components/icons';
-import { composerControls, composerMetrics, textToSend } from './composerLogic';
+import {
+  composerControls,
+  composerEmptyHeight,
+  composerMetrics,
+  textToSend,
+} from './composerLogic';
 
 const BTN = 34;
 const BTN_INSET = 8;
@@ -16,6 +21,7 @@ const GAP_BELOW = 12;
 // 전송은 버튼으로만 한다. 멀티라인 입력의 엔터는 줄바꿈이라, 한글 IME 조합 확정 엔터가 전송되지 않는다.
 // 높이(D-159, 주인 11/14): 빈 칸·한 줄은 늘 한 줄 높이(50)이고, 줄이 늘 때만 입력칸이 글 높이만큼 스스로 한 줄씩 커진다(최대 6줄, 그 뒤는 안에서 스크롤).
 //   포커스·키보드로 높이를 바꾸지 않는다(예전에는 키보드가 오르면 빈 칸도 3줄로 펼쳤다).
+//   빈 칸은 높이를 한 줄로 못 박는다(D-237, composerEmptyHeight): JS로 비우면 Fabric이 이전 글 높이를 그대로 쓴다.
 // 유리 규칙(D-88): GlassView에 opacity 애니메이션·overflow hidden을 걸지 않는다.
 // 모양(D-159, 피클 레퍼런스): 가로로 긴 유리 캡슐 하나. 왼쪽 안에 +(파일 첨부를 바로 연다, 늘 보임), 오른쪽 안 아래에 보내기 원.
 //   캡슐은 화면 좌우 여백이 같다. 묶음 전체는 투명해서 뒤로 대화가 지나간다(ChatScreen이 목록 위에 띄운다).
@@ -50,6 +56,16 @@ export function Composer({
     onSend(textToSend(text));
     setText('');
   };
+  // QA 장면 sent(D-237): 미리 채운 두 줄 글을 스스로 보내 '보낸 직후 빈 입력창' 높이를 캡처한다.
+  useEffect(() => {
+    if (!qa?.autoSend) return;
+    const t = setTimeout(() => {
+      onSend(textToSend(qa.text));
+      setText('');
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, []);
   // + 와 보내기는 한 줄 캡슐의 세로 가운데. 여러 줄이면 아래에 붙어 있다.
   const btnBottom = (metrics.min - BTN) / 2;
   return (
@@ -82,6 +98,8 @@ export function Composer({
               paddingBottom: metrics.pad,
               minHeight: metrics.min,
               maxHeight: metrics.max,
+              // 빈 칸은 한 줄로 못 박는다(D-237): 보낸 뒤 이전 글의 측정값이 남아 두 줄 높이로 뜨던 버그.
+              height: composerEmptyHeight(text, metrics),
               color: colors.fg,
             },
           ]}

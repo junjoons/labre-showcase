@@ -155,6 +155,10 @@ export const documentFs: FsPort = {
   move: (from, to) => {
     new File(Paths.document, from).moveSync(new File(Paths.document, to), { overwrite: true });
   },
+  removeDir: (rel) => {
+    const d = new Directory(Paths.document, rel);
+    if (d.exists) d.delete();
+  },
   dirs: (rel) => {
     const d = new Directory(Paths.document, rel);
     if (!d.exists) return [];

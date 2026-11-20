@@ -9,7 +9,11 @@ import {
   taskDailyCapText,
   taskStageSay,
   webTaskLine,
+  orderDoneLine,
+  orderDoneText,
+  offerSentence,
 } from './task';
+import { OFFER_KINDS } from '../policy';
 
 describe('일 맡김 확인 템플릿 (D-52)', () => {
   it('짧은 해요체 문장 하나이고 목표를 되풀이하지 않는다', () => {
@@ -87,5 +91,62 @@ describe('맡긴 일 진행의 말 (D-166)', () => {
       '토론 게시판을 보고 있어요.',
     );
     expect(taskStageSay({ kind: 'entered', place: 'site' })).toBe('학교 사이트까지 들어갔어요.');
+  });
+});
+
+describe('카드 없이 한 일 목록 (결정 10, D-242)', () => {
+  const at = new Date('2026-11-20T05:03:00Z');
+  it('무엇·어디·대상·넣은 값·서울 시각을 한 줄에 적는다', () => {
+    expect(
+      orderDoneText([
+        {
+          what: 'submit',
+          site: 'learning.hanyang.ac.kr',
+          target: '제출',
+          values: [{ label: '제목', value: '3주차 보고서' }],
+          at,
+          ok: true,
+        },
+      ]),
+    ).toBe(
+      '시키신 대로 승인 카드 없이 한 일:\n- 과제 제출 · learning.hanyang.ac.kr · "제출" · 넣은 값: 제목 3주차 보고서 · 11/20 14:03',
+    );
+  });
+  it('끝나지 않은 일은 그대로 적고, 페이지 글의 제어 문자는 지우고 줄인다', () => {
+    const line = orderDoneLine({
+      what: 'send',
+      site: null,
+      target: '보내‮기'.padEnd(60, '가'),
+      values: [],
+      at,
+      ok: false,
+    });
+    expect(line).toMatch(/^보내기 · "보내 기가+…" · 11\/20 14:03 · 끝나지 않음$/);
+    expect(line).not.toContain('‮');
+  });
+  it('값은 세 개까지 보이고 나머지는 수로 적는다. 목록이 비면 빈 글이다', () => {
+    const values = ['a', 'b', 'c', 'd'].map((v) => ({ label: v, value: v }));
+    expect(
+      orderDoneLine({ what: 'apply', site: 's.example', target: null, values, at, ok: true }),
+    ).toContain('넣은 값: a a, b b, c c 외 1개');
+    expect(orderDoneText([])).toBe('');
+  });
+});
+
+describe('제안 문장(결정 10 제안 수락, D-244)', () => {
+  it('항목이 있으면 그 자리 하나와 행동으로 묻는다', () => {
+    expect(offerSentence('submit', 'dab2c')).toBe('{{item:dab2c}} 제출해 드릴까요?');
+    expect(offerSentence('withdraw', 'dab2c')).toBe('{{item:dab2c}} 수강 철회해 드릴까요?');
+  });
+
+  it('항목이 없으면 학교 사이트에서 하는 일로 묻는다', () => {
+    expect(offerSentence('apply', null)).toBe('학교 사이트에서 신청해 드릴까요?');
+  });
+
+  it('종류마다 문장이 있고 모두 물음으로 끝난다', () => {
+    for (const kind of OFFER_KINDS) {
+      expect(offerSentence(kind, null)).toMatch(/드릴까요\?$/);
+      expect(offerSentence(kind, 'dab2c')).toMatch(/^\{\{item:dab2c\}\} \S/);
+    }
   });
 });

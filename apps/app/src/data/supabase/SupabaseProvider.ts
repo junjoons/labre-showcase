@@ -359,14 +359,22 @@ export class SupabaseProvider implements DataProvider {
 
   /** 대화 화면의 첫 상태. 재연결 때도 이걸로 놓친 행을 다시 읽는다. */
   async loadChat(): Promise<ChatSnapshot> {
-    const [messages, tasks, approvals, steps, state] = await Promise.all([
+    const [messages, tasks, approvals, orders, steps, state] = await Promise.all([
       this.call(
         'messages?select=id,direction,body,card,card_ref,created_at,read_at&order=created_at.desc&limit=50',
       ),
       this.call(
         'tasks?select=id,goal,status,created_at,finished_at&order=created_at.desc&limit=20',
       ),
-      this.call('approvals?select=id,task_id,tier,action,summary,status&status=eq.pending'),
+      // 카드 줄에 쓰는 evidence 조각만 json 경로로 읽는다(D-243). 화면 캡처 id·identity·grants는 안 읽는다.
+      // fields는 배열이라 PostgREST가 원소 안을 고르지 못해 칸마다 해시가 같이 오고, 앱은 쓰지 않고 버린다
+      this.call(
+        'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission&status=eq.pending',
+      ),
+      // 지시 허가로 카드 없이 실행한 기록(036, 결정 10). 열이 없는 DB면 비운다(대기 승인은 그대로)
+      this.call(
+        'approvals?select=id,task_id,tier,action,summary,status,basis,decided_at,order:evidence->order&basis=eq.order&order=decided_at.desc&limit=50',
+      ).catch(() => []),
       this.call(
         'task_steps?select=id,task_id,action,target,result,created_at&order=id.desc&limit=200',
       ),
@@ -375,7 +383,10 @@ export class SupabaseProvider implements DataProvider {
     return {
       messages: (messages as ChatSnapshot['messages']).reverse(),
       tasks: (tasks as ChatSnapshot['tasks']).reverse(),
-      approvals: approvals as ChatSnapshot['approvals'],
+      approvals: [
+        ...(approvals as ChatSnapshot['approvals']),
+        ...((orders ?? []) as ChatSnapshot['approvals']),
+      ],
       steps: (steps as ChatSnapshot['steps']).reverse(),
       typingUntil: (state as { typing_until: string | null }[] | null)?.[0]?.typing_until ?? null,
     };

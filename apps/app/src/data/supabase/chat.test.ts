@@ -98,10 +98,52 @@ describe('loadChat / watchChat', () => {
       url.includes('/messages?') ? [{ id: 'm2' }, { id: 'm1' }] : [],
     );
     const s = await p.loadChat();
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(6);
     expect(calls.some((c) => c.url.includes('/conversation_state?'))).toBe(true);
     expect(s.typingUntil).toBeNull();
     expect(s.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
+  });
+  it('승인은 evidence의 카드 조각만 json 경로로 읽는다(화면 캡처 id·identity는 안 읽음, D-243)', async () => {
+    const { p, calls } = make(() => []);
+    await p.loadChat();
+    const pending = calls.find(
+      (c) => c.url.includes('/approvals?') && c.url.includes('status=eq.pending'),
+    );
+    expect(pending!.url).toContain(
+      'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission&status=eq.pending',
+    );
+    expect(pending!.url).not.toContain('screenshot_id');
+    expect(pending!.url).not.toContain('identity');
+    const order = calls.find((c) => c.url.includes('basis=eq.order'));
+    expect(order!.url).toContain(
+      'approvals?select=id,task_id,tier,action,summary,status,basis,decided_at,order:evidence->order&basis=eq.order',
+    );
+  });
+  it('지시 허가 기록을 못 읽어도(036 전 DB) 대기 승인은 그대로', async () => {
+    const pendingRow = {
+      id: 'a1',
+      task_id: 't1',
+      tier: 'approve',
+      action: 'x',
+      summary: null,
+      status: 'pending',
+    };
+    const calls: string[] = [];
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => TOKEN,
+      fetch: (async (url: string) => {
+        calls.push(url);
+        if (url.includes('basis=eq.order'))
+          return { ok: false, status: 400, text: async () => '{"code":"42703"}' };
+        const body = url.includes('status=eq.pending') ? [pendingRow] : [];
+        return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+      }) as unknown as typeof fetch,
+      sha256: async () => 'a'.repeat(64),
+    });
+    const s = await p.loadChat();
+    expect(s.approvals).toEqual([pendingRow]);
   });
   it('네 표를 한 채널로 구독하고 변경을 전달하며 끊기면 알린다', async () => {
     const sent: string[] = [];

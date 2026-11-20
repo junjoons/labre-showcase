@@ -121,7 +121,87 @@ describe('buildLive', () => {
     const items = buildLive(snap({ approvals: [row('a1', 'ai_submit'), row('a2', 'left_click')] }));
     expect(items).toMatchObject([
       { kind: 'approval', approvalId: 'a1', what: '과제 제출', aiUse: true },
-      { kind: 'approval', approvalId: 'a2', what: 'left_click', aiUse: false },
+      { kind: 'approval', approvalId: 'a2', what: '웹에서 진행할 일', where: '', aiUse: false },
+    ]);
+  });
+  it('승인 카드 줄은 evidence 조각에서 만들고 도구 이름은 내보내지 않는다(D-243)', () => {
+    const items = buildLive(
+      snap({
+        approvals: [
+          {
+            id: 'a1',
+            task_id: 't1',
+            tier: 'approve',
+            action: 'left_click',
+            summary: null,
+            status: 'pending',
+            kinds: ['click'],
+            fields: [
+              { key: 'site', label: '어디에', value: 'learning.hanyang.ac.kr', hash: 'h' },
+              { key: 'target', label: '대상', value: '제출', hash: 'h' },
+              { key: 'value:e1', label: '제목', value: '3주차 보고서', hash: 'h' },
+            ],
+            changed: null,
+            ai_submission: false,
+          },
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'approval-a1',
+        kind: 'approval',
+        taskId: 't1',
+        approvalId: 'a1',
+        what: '제출 · "제출"',
+        where: 'learning.hanyang.ac.kr',
+        values: [{ label: '제목', value: '3주차 보고서' }],
+        reason: null,
+        aiUse: false,
+      },
+    ]);
+  });
+  it('지시 허가 기록 행(basis order)은 승인 카드가 아니다', () => {
+    const items = buildLive(
+      snap({
+        approvals: [
+          {
+            id: 'o1',
+            task_id: 't1',
+            tier: 'approve',
+            action: 'left_click',
+            summary: null,
+            status: 'approved',
+            basis: 'order',
+          },
+        ],
+      }),
+    );
+    expect(items).toEqual([]);
+  });
+  it('결과 글 끝의 한 일 목록은 보고문과 따로 싣는다(D-243)', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '냈어요.\n\n시키신 대로 승인 카드 없이 한 일:\n- 과제 제출 · x.ac.kr · 11/20 14:03',
+            card: { order_done: [{ what: 'submit', site: 'x.ac.kr', at: 'z', ok: true }] },
+            card_ref: 'result:t1',
+            created_at: '2026-03-04T01:00:00Z',
+          },
+        ],
+        tasks: [{ id: 't1', goal: 'g', status: 'done', created_at: '2026-03-04T00:00:00Z' }],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'result',
+        title: '냈어요.',
+        done: [{ text: '과제 제출 · x.ac.kr · 11/20 14:03', ok: true }],
+      },
     ]);
   });
   it('인증번호와 간편인증 행은 라이브 뷰 카드가 아니라 채팅 카드가 된다', () => {
@@ -801,6 +881,67 @@ describe('taskSteps', () => {
     expect(steps).toEqual([
       { label: 'a', state: 'done', time: undefined },
       { label: '단계', state: 'active', time: undefined },
+    ]);
+  });
+  it('지시 허가로 카드 없이 지난 단계를 시각 순서에 끼운다(D-243)', () => {
+    const steps = taskSteps(
+      {
+        steps: [
+          {
+            id: 1,
+            task_id: 't1',
+            action: '작성',
+            target: null,
+            result: null,
+            created_at: '2026-03-04T01:00:00Z',
+          },
+          {
+            id: 2,
+            task_id: 't1',
+            action: '확인',
+            target: null,
+            result: null,
+            created_at: '2026-03-04T01:10:00Z',
+          },
+        ],
+        approvals: [
+          {
+            id: 'o1',
+            task_id: 't1',
+            tier: 'approve',
+            action: 'left_click',
+            summary: null,
+            status: 'approved',
+            basis: 'order',
+            decided_at: '2026-03-04T01:05:00Z',
+            order: { families: ['submit'], ok: true },
+          },
+          {
+            id: 'o2',
+            task_id: 't2',
+            tier: 'approve',
+            action: 'x',
+            summary: null,
+            status: 'approved',
+            basis: 'order',
+            decided_at: '2026-03-04T01:06:00Z',
+          },
+          {
+            id: 'a1',
+            task_id: 't1',
+            tier: 'approve',
+            action: 'x',
+            summary: null,
+            status: 'pending',
+          },
+        ],
+      },
+      't1',
+    );
+    expect(steps).toEqual([
+      { label: '작성', state: 'done', time: '10:00' },
+      { label: '지시하신 대로 진행 · 과제 제출', state: 'done', time: '10:05' },
+      { label: '확인', state: 'active', time: '10:10' },
     ]);
   });
 });

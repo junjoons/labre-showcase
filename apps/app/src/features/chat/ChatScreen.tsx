@@ -159,7 +159,10 @@ const MOCK_TASK: { title: string; steps: TaskStep[] } = {
 const MOCK_APPROVAL = {
   what: '교내장학 신청서 제출',
   where: '학과 장학 신청 페이지',
-  value: '융합전자공학부 1학년 · 성적우수',
+  values: [
+    { label: '학과', value: '융합전자공학부' },
+    { label: '구분', value: '성적우수' },
+  ],
 };
 const MOCK_HANDOFF = { reason: '보안 문자는 직접 입력해 주세요', remainingSec: 272 };
 const MOCK_RESULT = {
@@ -590,6 +593,8 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                         key={docked.id}
                         what={docked.what}
                         where={docked.where}
+                        values={docked.values}
+                        reason={docked.reason}
                         aiUse={docked.aiUse}
                         onApprove={(scope) => respond(docked.approvalId, 'approved', scope)}
                         onDeny={() => respond(docked.approvalId, 'denied')}

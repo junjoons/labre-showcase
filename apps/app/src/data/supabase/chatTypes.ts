@@ -25,6 +25,16 @@ export interface ApprovalRow {
   action: string;
   summary: string | null;
   status: string;
+  /** card(기본) | order: 지시 허가로 카드 없이 실행한 기록(036, 결정 10) */
+  basis?: string;
+  decided_at?: string | null;
+  /** Realtime 행은 evidence가 통째로 온다. loadChat은 아래 조각만 같은 이름의 열로 읽는다(D-243) */
+  evidence?: unknown;
+  kinds?: unknown;
+  fields?: unknown;
+  changed?: unknown;
+  ai_submission?: unknown;
+  order?: unknown;
 }
 export interface StepRow {
   id: number;

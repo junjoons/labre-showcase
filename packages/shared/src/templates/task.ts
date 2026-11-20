@@ -1,3 +1,5 @@
+import type { OfferKind } from '../policy';
+
 // 대화 담당이 일을 맡았을 때 워커가 올리는 확인 말풍선 하나(D-52). 목표는 진행 카드가 보여 주므로 되풀이하지 않는다.
 // 모델 글이 아니라 내부 id가 끼지 않는다. D-103부터 같은 응답에 모델의 시작 줄이 없을 때(또는 그 말이 검사에서 버려졌을 때)만 쓴다.
 
@@ -109,4 +111,92 @@ export function taskStageSay(stage: TaskStage): string {
       return `${word}${josa} 보고 있어요.`;
     }
   }
+}
+
+// ── 카드 없이 한 일(결정 10 지시 허가, D-242) ─────────────────────────────────────
+// 학생이 시킨 되돌릴 수 없는 일을 승인 카드 없이 했으면 결과 카드에 이 목록을 코드로 붙인다. 모델이 쓴 보고문과 별개다.
+// 사이트·시각·값은 실행 기록에서, 대상 이름은 페이지 글이라 제어 문자를 지우고 줄인다(규칙 6: 모델 문장에 맡기지 않는다)
+
+export type OrderDoneWhat = 'submit' | 'send' | 'apply' | 'upload' | 'settings';
+
+export interface OrderDoneLine {
+  what: OrderDoneWhat;
+  /** 실행한 페이지의 호스트 */
+  site: string | null;
+  /** 누른 대상 이름(페이지 글). 없으면 null */
+  target: string | null;
+  /** 넣은 글자 값(출처를 확인한 값만, 비밀 칸 없음) */
+  values: { label: string; value: string }[];
+  at: Date;
+  ok: boolean;
+}
+
+const ORDER_WHAT_SAY: Record<OrderDoneWhat, string> = {
+  submit: '과제 제출',
+  send: '보내기',
+  apply: '신청',
+  upload: '파일 올리기',
+  settings: '설정 변경',
+};
+const ORDER_SHOWN = 30;
+const ORDER_VALUES_SHOWN = 3;
+
+function orderShown(text: string): string {
+  const plain = text
+    .replace(/[\p{Cc}\p{Cf}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length > ORDER_SHOWN ? `${plain.slice(0, ORDER_SHOWN)}…` : plain;
+}
+
+function orderAt(at: Date): string {
+  const s = new Date(at.getTime() + 9 * 3_600_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${s.getUTCMonth() + 1}/${s.getUTCDate()} ${pad(s.getUTCHours())}:${pad(s.getUTCMinutes())}`;
+}
+
+/** 한 일 한 줄: '과제 제출 · learning.hanyang.ac.kr · "제출" · 넣은 값: 제목 3주차 보고서 · 11/20 14:03' */
+export function orderDoneLine(line: OrderDoneLine): string {
+  const values = line.values
+    .slice(0, ORDER_VALUES_SHOWN)
+    .map((v) => `${orderShown(v.label)} ${orderShown(v.value)}`.trim());
+  const more = line.values.length - values.length;
+  const parts = [
+    ORDER_WHAT_SAY[line.what] ?? '되돌릴 수 없는 일',
+    ...(line.site ? [line.site] : []),
+    ...(line.target && orderShown(line.target) ? [`"${orderShown(line.target)}"`] : []),
+    ...(values.length > 0
+      ? [`넣은 값: ${values.join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`]
+      : []),
+    orderAt(line.at),
+  ];
+  return `${parts.join(' · ')}${line.ok ? '' : ' · 끝나지 않음'}`;
+}
+
+/** 결과 카드에 붙이는 목록. 비었으면 빈 글. 끝나지 않은 줄은 그 사실을 그대로 적는다 */
+export function orderDoneText(lines: readonly OrderDoneLine[]): string {
+  if (lines.length === 0) return '';
+  return ['시키신 대로 승인 카드 없이 한 일:', ...lines.map((l) => `- ${orderDoneLine(l)}`)].join(
+    '\n',
+  );
+}
+
+// 제안 수락(결정 10 제안 수락, D-244). Labre가 먼저 해 주겠다고 묻는 말은 모델 글이 아니라 제안 필드(행동 종류·항목)에서 이 템플릿이 만든다:
+// 학생이 본 문장과 수락으로 열리는 범위가 같아야 한다. 항목은 자리({{item:번호}})로 두고 자리 엔진이 LMS 제목으로 채운다.
+
+const OFFER_VERBS: Record<OfferKind, string> = {
+  submit: '제출해',
+  send: '메시지 보내',
+  apply: '신청해',
+  upload: '파일 올려',
+  settings: '설정 바꿔',
+  withdraw: '수강 철회해',
+  pay: '결제해',
+  delete: '삭제해',
+};
+
+/** 제안 문장(자리 문장). 항목이 없으면 학교 사이트에서 하는 일로 묻는다 */
+export function offerSentence(kind: OfferKind, itemRef: string | null): string {
+  const verb = OFFER_VERBS[kind];
+  return itemRef ? `{{item:${itemRef}}} ${verb} 드릴까요?` : `학교 사이트에서 ${verb} 드릴까요?`;
 }

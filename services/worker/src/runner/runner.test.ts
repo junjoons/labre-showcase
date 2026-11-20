@@ -25,7 +25,7 @@
 //   it: credentials가 없으면 도구를 열지 않는다
 //   it: 봇 확인 화면을 만나면 학생과 호스트만 siteBlocks에 보내고, 기록이 실패해도 끝낸다
 //   it: 승인되면 대기를 거쳐 그 호출을 실행하고 이어 간다
-// describe: 앱이 쓴 항상 승인 (D-95)
+// describe: 앱이 쓴 항상 승인 (D-95, LABRE_APPROVAL_SCOPE=always일 때만)
 //   it: 제출을 항상으로 승인하면 permissions가 생기고 다음 작업의 같은 제출은 승인 카드 없이 나간다
 //   it: 결제를 항상으로 승인해도 그 호출만 실행하고 넓히지 않으며 사유 코드를 남긴다
 // describe: LMS 본문 칸에 쓴 뒤의 제출

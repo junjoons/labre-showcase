@@ -397,6 +397,142 @@ SNAPSHOTS.aiApproval = {
   approvals: [agentApproval('ai_submit', '회로이론 과제 1 보고서 제출')],
   steps: agentSteps(3),
 };
+// D-243 새 모양 승인 카드: evidence 조각(워커 fieldsOf와 같은 칸)으로 무엇을·어디에·어떤 값으로를 채운다. 지어낸 값이다.
+const evField = (key: string, label: string, value: string) => ({ key, label, value, hash: 'qa' });
+SNAPSHOTS.approvalNew = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_approval')],
+  approvals: [
+    {
+      ...agentApproval('left_click', ''),
+      summary: null,
+      kinds: ['click'],
+      fields: [
+        evField('site', '어디에', 'scholarship.example.ac.kr'),
+        evField('destination', '주소', 'https://scholarship.example.ac.kr/apply/2'),
+        evField('target', '대상', '신청서 제출'),
+        evField('value:e1', '학과', '융합전자공학부'),
+        evField(
+          'value:e2',
+          '신청 사유',
+          '가계 곤란으로 2학기 등록금 일부 지원을 신청합니다. 성적 증명서를 첨부했습니다.',
+        ),
+        evField('value:e3', '계좌 비밀번호', '••••'),
+      ],
+      changed: null,
+      ai_submission: false,
+    },
+  ],
+  steps: agentSteps(3),
+};
+// 시켜도 항상 묻는 일: 왜 묻는지 한 줄이 카드 위쪽에 보인다
+SNAPSHOTS.approvalAsk = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_approval')],
+  approvals: [
+    {
+      ...agentApproval('left_click', ''),
+      summary: null,
+      kinds: ['click'],
+      fields: [
+        evField('site', '어디에', 'portal.example.ac.kr'),
+        evField('target', '대상', '휴학 신청'),
+        evField('value:e1', '휴학 학기', '2027년 1학기'),
+        evField('value:e2', '사유', '군 입대'),
+      ],
+      changed: null,
+      ai_submission: false,
+    },
+  ],
+  steps: agentSteps(3),
+};
+// 지시 허가로 카드 없이 한 일: 결과 카드 아래 코드 목록 + 진행 중 작업의 '지시하신 대로 진행' 단계
+SNAPSHOTS.orderDone = {
+  messages: [
+    ...agentMessages,
+    {
+      id: 'g3',
+      direction: 'out',
+      body: [
+        '교내장학 신청서를 냈어요. 접수 확인 메일은 내일 온대요.',
+        '',
+        '시키신 대로 승인 카드 없이 한 일:',
+        '- 신청 · scholarship.example.ac.kr · "신청서 제출" · 넣은 값: 학과 융합전자공학부 · 3/4 10:07',
+        '- 보내기 · mail.example.ac.kr · "보내기" · 3/4 10:09 · 끝나지 않음',
+      ].join('\n'),
+      card: {
+        order_done: [
+          {
+            what: 'apply',
+            site: 'scholarship.example.ac.kr',
+            at: '2026-03-04T01:07:00Z',
+            ok: true,
+            values: 1,
+          },
+          {
+            what: 'send',
+            site: 'mail.example.ac.kr',
+            at: '2026-03-04T01:09:00Z',
+            ok: false,
+            values: 0,
+          },
+        ],
+      },
+      card_ref: 'result:t1',
+      created_at: '2026-03-04T01:10:00Z',
+    },
+    {
+      id: 'g4',
+      direction: 'in',
+      body: '과제 3 보고서도 제출해 줘',
+      ...base,
+      created_at: '2026-03-04T01:20:00Z',
+    },
+  ],
+  tasks: [
+    { ...agentTask('done'), finished_at: '2026-03-04T01:10:00Z' },
+    { id: 't2', goal: '과제 3 보고서 제출', status: 'running', created_at: '2026-03-04T01:20:05Z' },
+  ],
+  approvals: [
+    {
+      id: 'o1',
+      task_id: 't2',
+      tier: 'approve',
+      action: 'left_click',
+      summary: null,
+      status: 'approved',
+      basis: 'order',
+      decided_at: '2026-03-04T01:23:00Z',
+      order: { families: ['upload', 'submit'], ok: true },
+    },
+  ],
+  steps: [
+    {
+      id: 11,
+      task_id: 't2',
+      action: '과제 페이지 열기',
+      target: null,
+      result: null,
+      created_at: '2026-03-04T01:21:00Z',
+    },
+    {
+      id: 12,
+      task_id: 't2',
+      action: '보고서 파일 올리기',
+      target: null,
+      result: null,
+      created_at: '2026-03-04T01:22:00Z',
+    },
+    {
+      id: 13,
+      task_id: 't2',
+      action: '제출 확인 화면 읽기',
+      target: null,
+      result: null,
+      created_at: '2026-03-04T01:24:00Z',
+    },
+  ],
+};
 // 결정 뒤: 대기 승인이 빠지고(입력창 위 카드와 탭 바 내림이 풀림) 단계 기록이 이어진다.
 SNAPSHOTS.approved = {
   messages: agentMessages,

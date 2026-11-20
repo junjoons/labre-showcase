@@ -1,5 +1,11 @@
-import { AI_SUBMIT_ACTION } from '../../../../../packages/shared/src/policy';
 import type { ChatSnapshot, TaskRow } from '../../data/supabase/chatTypes';
+import {
+  approvalView,
+  orderDoneOf,
+  orderStepLabel,
+  type ApprovalValue,
+  type OrderDoneLine,
+} from './approvalView';
 import { stepTime, type TaskStep } from './cards/taskCardModel';
 import { parseMarkdown } from './markdown';
 
@@ -16,6 +22,10 @@ export type LiveItem =
       approvalId: string;
       what: string;
       where: string;
+      /** 넣을 값(evidence의 value:* 칸, 비밀 칸은 가려진 그대로). 페이지 글이라 글자 그대로 그린다 */
+      values?: ApprovalValue[];
+      /** 왜 묻는지 한 줄. 모르면 null */
+      reason?: string | null;
       /** AI가 쓴 과제의 제출이라 AI 사용 허용과 표기 확인이 필요하다 */
       aiUse: boolean;
     }
@@ -27,7 +37,14 @@ export type LiveItem =
       approvalId: string;
       reason: string;
     }
-  | { id: string; kind: 'result'; title: string; plain?: boolean }
+  | {
+      id: string;
+      kind: 'result';
+      title: string;
+      plain?: boolean;
+      /** 지시 허가로 카드 없이 한 일(결정 10). 워커가 코드로 만든 줄이라 보고문과 따로 글자 그대로 그린다 */
+      done?: OrderDoneLine[];
+    }
   /** 기억 도구가 올린 카드(D-57). 작은 칩이다 */
   | { id: string; kind: 'memory_saved'; ref: string; body: string }
   | { id: string; kind: 'memory_forgotten'; refs: string[]; undo: boolean }
@@ -132,6 +149,14 @@ function textOf(m: ChatSnapshot['messages'][number]): string | null {
   return typeof card?.text === 'string' && card.text ? card.text : null;
 }
 
+/** 끝난 작업의 결과 카드. 글 끝에 코드가 붙인 '한 일 목록'이 있으면 보고문과 떼어 따로 싣는다 */
+function resultItem(id: string, text: string, card: unknown): LiveItem {
+  const split = orderDoneOf(text, card);
+  return split
+    ? { id, kind: 'result', title: split.report, done: split.lines }
+    : { id, kind: 'result', title: text };
+}
+
 /**
  * 실제 행을 대화 항목으로. 메시지와 작업·승인 카드를 생성 시각 하나로 합친 단일 타임라인이다(같은 시각이면 id 순).
  * 워커 방향은 in/out이다. 승인 행에는 시각이 없어 자기 작업의 생성 시각 바로 뒤에 두고, 작업을 못 찾으면 끝에 둔다.
@@ -156,7 +181,7 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
         memoryChip(m.id, m.card) ??
         routineCard(m.id, m.card) ??
         (taskId && done.has(taskId)
-          ? { id: m.id, kind: 'result', title: text }
+          ? resultItem(m.id, text, m.card)
           : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text }),
     });
     // 수업 정리 알림 말풍선은 바로 아래에 그 녹음의 작은 카드가 붙는다(녹음 id 꼴이 아니면 말풍선만)
@@ -203,7 +228,7 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
     }
   }
   for (const a of s.approvals) {
-    if (a.status !== 'pending') continue;
+    if (a.status !== 'pending' || a.basis === 'order') continue;
     const reason = a.summary ?? '직접 해 주세요';
     // 인증번호와 간편인증은 라이브 뷰 대신 채팅 카드로 받는다. 워커가 쓰는 action 값이다.
     const chatKind = a.action === 'otp' || a.action === 'easy_auth' ? a.action : null;
@@ -217,9 +242,7 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
               kind: 'approval',
               taskId: a.task_id,
               approvalId: a.id,
-              what: a.summary ?? (a.action === AI_SUBMIT_ACTION ? '과제 제출' : a.action),
-              where: a.action,
-              aiUse: a.action === AI_SUBMIT_ACTION,
+              ...approvalView(a),
             };
     const created = a.task_id ? taskAt.get(a.task_id) : undefined;
     entries.push({ at: created === undefined ? Number.POSITIVE_INFINITY : created + 0.001, item });
@@ -307,14 +330,36 @@ export function focusTarget(items: LiveItem[], taskId: string): string | null {
   return (mine.find((i) => i.kind === 'approval') ?? mine[mine.length - 1])?.id ?? null;
 }
 
-/** 한 작업의 단계 기록. 마지막 단계만 진행 중이고, 시각은 task_steps.created_at만 쓴다. 대화 카드와 라이브 뷰 시트가 같이 쓴다 */
-export function taskSteps(s: Pick<ChatSnapshot, 'steps'>, taskId: string): TaskStep[] {
+/**
+ * 한 작업의 단계 기록. 마지막 단계만 진행 중이고, 시각은 task_steps.created_at만 쓴다. 대화 카드와 라이브 뷰 시트가 같이 쓴다.
+ * 지시 허가로 카드 없이 실행한 기록(approvals basis order)은 '지시하신 대로 진행' 줄로 결정 시각 자리에 끼운다(D-243)
+ */
+export function taskSteps(
+  s: Pick<ChatSnapshot, 'steps'> & Partial<Pick<ChatSnapshot, 'approvals'>>,
+  taskId: string,
+): TaskStep[] {
   const rows = s.steps.filter((x) => x.task_id === taskId);
-  return rows.map((x, i) => ({
-    label: x.action ?? '단계',
-    state: i === rows.length - 1 ? 'active' : 'done',
-    time: stepTime(x.created_at),
+  const steps: { at: number; step: TaskStep }[] = rows.map((x, i) => ({
+    at: timeOf(x.created_at),
+    step: {
+      label: x.action ?? '단계',
+      state: i === rows.length - 1 ? 'active' : 'done',
+      time: stepTime(x.created_at),
+    },
   }));
+  for (const a of s.approvals ?? []) {
+    if (a.basis !== 'order' || a.task_id !== taskId) continue;
+    const at = timeOf(a.decided_at);
+    const step: TaskStep = {
+      label: orderStepLabel(a),
+      state: 'done',
+      time: stepTime(a.decided_at),
+    };
+    // 같은 시각이면 단계 기록 뒤. 시각을 모르면 끝
+    const k = steps.findIndex((x) => x.at > at);
+    steps.splice(k < 0 ? steps.length : k, 0, { at, step });
+  }
+  return steps.map((x) => x.step);
 }
 
 export type ApprovalItem = Extract<LiveItem, { kind: 'approval' }>;

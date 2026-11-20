@@ -67,6 +67,8 @@ function Content({
         <ApprovalCard
           what={item.what}
           where={item.where}
+          values={item.values}
+          reason={item.reason}
           aiUse={item.aiUse}
           onApprove={(scope) => respond(item.approvalId, 'approved', scope)}
           onDeny={() => respond(item.approvalId, 'denied')}
@@ -97,7 +99,7 @@ function Content({
         />
       );
     case 'result':
-      return <ResultCard title={item.title} plain={item.plain} />;
+      return <ResultCard title={item.title} plain={item.plain} done={item.done} />;
     case 'memory_saved':
       return <MemorySavedChip body={item.body} />;
     case 'memory_forgotten':

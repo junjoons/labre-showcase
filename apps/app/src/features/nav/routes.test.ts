@@ -14,6 +14,7 @@ import {
   TAB_ICON_PT,
   TAB_TINT,
   TABS,
+  tabBarHiddenAt,
   tabMinimizeBehavior,
 } from './routes';
 
@@ -98,12 +99,34 @@ describe('탭 바 모양', () => {
   });
 });
 
-describe('탭 바 위로 띄우는 바', () => {
-  it('되돌리기 바는 탭 바 높이만큼 올라와 있다', () => {
+// D-258: 기억·알림 루틴은 설정 아래 하위 화면이라 탭 바가 내려간다. 되돌리기 띠는 탭 바 위가 아니라 홈 표시줄 위에 뜨는
+// 공용 UndoBand가 되었다(예전 시험 '탭 바 높이만큼 올라와 있다'를 아래로 바꿨다).
+describe('하위 화면에서는 탭 바를 내린다(D-258)', () => {
+  it('설정 아래 하위 화면(기억·알림 루틴·금고)에서 내린다', () => {
+    for (const p of ['/settings/memory', '/settings/routines', '/settings/vault'])
+      expect(tabBarHiddenAt(p)).toBe(true);
+  });
+  it('뒤로 가서 탭 첫 화면으로 돌아오면 다시 보인다', () => {
+    for (const p of ['/', '/week', '/record', '/settings']) expect(tabBarHiddenAt(p)).toBe(false);
+  });
+  it('경로 표의 settings 항목 전부가 내려가는 경로다(새 하위 화면도 표에 넣으면 따라온다)', () => {
+    for (const r of ROUTES.filter((x) => x.kind === 'settings'))
+      expect(tabBarHiddenAt(r.path)).toBe(true);
+    for (const r of ROUTES.filter((x) => x.kind === 'tab'))
+      expect(tabBarHiddenAt(r.path)).toBe(false);
+  });
+  it('탭 묶음이 지금 경로로 탭 바를 내린다(대화 승인 카드의 내림과 함께)', () => {
+    const tabs = readFileSync(join(APP_DIR, '(tabs)', '_layout.tsx'), 'utf8');
+    expect(tabs).toMatch(/tabBarHiddenAt\(usePathname\(\)\)/);
+    expect(tabs).toMatch(/hidden=\{hidden \|\| sub\}/);
+  });
+  it('되돌리기 띠는 공용 UndoBand이고 탭 바 높이만큼 띄우지 않는다', () => {
     expect(TAB_BAR_CLEARANCE).toBeGreaterThanOrEqual(84);
     for (const f of ['../memory/MemoryScreen.tsx', '../routines/RoutinesScreen.tsx']) {
       const src = readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
-      expect(src).toContain('bottom: TAB_BAR_CLEARANCE');
+      expect(src).toContain('<UndoBand onUndo={restore} />');
+      expect(src).toContain('paddingBottom: listEndPadding(!!undo)');
+      expect(src).not.toContain('TAB_BAR_CLEARANCE');
     }
   });
 });
@@ -130,12 +153,10 @@ describe('지금 URL이 그대로 열린다', () => {
     ['/live', '/live'],
     ['/consent', '/consent'],
     ['/tester-notice', '/tester-notice'],
-    ['/plan', '/plan'],
     ['/exam', '/exam'],
     ['/pad', '/pad'],
     ['/record-done', '/record-done'],
     ['/onboarding', '/onboarding'],
-    ['/onboarding/connect', '/onboarding/connect'],
     ['/onboarding/department', '/onboarding/department'],
     ['/onboarding/notify', '/onboarding/notify'],
   ];
@@ -190,16 +211,8 @@ describe('설정 하위 화면', () => {
 });
 
 describe('탭 위에 덮는 화면과 탭 밖', () => {
-  it('마감 상세·브리핑·라이브·동의·플랜·시험·녹음 끝은 탭 바가 없다', () => {
-    for (const href of [
-      '/deadline/x',
-      '/briefing',
-      '/live',
-      '/consent',
-      '/plan',
-      '/exam',
-      '/record-done',
-    ]) {
+  it('마감 상세·브리핑·라이브·동의·시험·녹음 끝은 탭 바가 없다', () => {
+    for (const href of ['/deadline/x', '/briefing', '/live', '/consent', '/exam', '/record-done']) {
       expect(resolveRoute(href)?.kind).toBe('cover');
       expect(selectedTab(href)).toBeNull();
     }

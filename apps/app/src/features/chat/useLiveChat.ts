@@ -8,7 +8,6 @@ const KEY = {
   messages: 'messages',
   tasks: 'tasks',
   approvals: 'approvals',
-  task_steps: 'steps',
 } as const;
 const RETRY_MS = 3000;
 

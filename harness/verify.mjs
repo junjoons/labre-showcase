@@ -20,7 +20,8 @@ const finish = (ok) => { mark(id, process.env.LABRE_TIMING_PHASE || 'verify', { 
 const shim = mkdtempSync(join(tmpdir(), 'labre-pnpm-'));
 writeFileSync(join(shim, 'pnpm'), '#!/bin/sh\nexec corepack pnpm "$@"\n');
 chmodSync(join(shim, 'pnpm'), 0o755);
-const env = { ...process.env, PATH: `${shim}:${process.env.PATH}`, FORCE_COLOR: '0', NO_COLOR: '1', TURBO_TELEMETRY_DISABLED: '1' };
+// LABRE_DASH=0: 시험이 부르는 하네스 스크립트가 개발 대시보드로 보내지 않게 한다(verify 자신의 단계 알림은 그대로)
+const env = { ...process.env, PATH: `${shim}:${process.env.PATH}`, FORCE_COLOR: '0', NO_COLOR: '1', TURBO_TELEMETRY_DISABLED: '1', LABRE_DASH: '0' };
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 28 });
 
 // 포맷은 자동 수정만 하고 판정에 넣지 않는다.

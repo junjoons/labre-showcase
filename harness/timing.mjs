@@ -5,6 +5,7 @@
 // 사용: node harness/timing.mjs --round N | --since ISO   ·   node harness/timing.mjs mark <id> <phase>
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { onPhase } from './dash.mjs';
 import { ROOT, appendJsonl, readJsonl } from './lock.mjs';
 
 export const timingFile = (root = ROOT) => join(root, 'harness/timing.jsonl');
@@ -14,6 +15,7 @@ export function mark(id, phase, extra = {}, { root = ROOT, now = new Date() } = 
   try {
     appendJsonl('timing', timingFile(root), { t: now.toISOString(), id, phase, ...extra }, { root, timeoutMs: 10_000 });
   } catch {}
+  onPhase(id, phase, { root }); // 대시보드 카드 단계(실시간). 꺼져 있거나 실패해도 던지지 않는다
 }
 
 /** risk high pass(review_required) 뒤에 review_end가 없는 슬라이스. 보안 수정 뒤의 두 번째 pass는 첫 표시 기준이라 다시 세지 않는다 */

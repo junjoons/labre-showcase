@@ -11,9 +11,16 @@ export const MOCK_LIVE_FIELDS = [
   { label: '비밀번호', value: '••••••••' },
 ];
 
-/** 목 라이브 뷰 시트의 진행 기록. 목 데이터라 task_steps 시각이 없어 시각 칸은 비운다 */
-export const MOCK_LIVE_STEPS: { label: string; state: 'done' | 'active' | 'todo' }[] = [
-  { label: '학과 공지 확인', state: 'done' },
-  { label: 'HY-ON 로그인', state: 'active' },
-  { label: '신청서 작성', state: 'todo' },
-];
+/**
+ * 라이브 뷰에 무엇을 그릴지(D-262). 화면(세션)이 없으면 빈 상자와 '내가 할게'를 그리지 않고,
+ * 진행 중이 아니면 '중지'도 숨긴다. 버튼이 하나도 없으면 아래 시트도 없다.
+ */
+export function liveControls(s: { screen: boolean; running: boolean }): {
+  box: boolean;
+  takeOver: boolean;
+  stop: boolean;
+  sheet: boolean;
+} {
+  const stop = s.screen || s.running;
+  return { box: s.screen, takeOver: s.screen, stop, sheet: s.screen || stop };
+}

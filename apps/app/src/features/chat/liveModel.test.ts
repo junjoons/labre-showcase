@@ -8,16 +8,18 @@ import {
   dockApproval,
   tabBarHidden,
   taskActionsVisible,
-  taskSteps,
+  taskRunning,
+  taskScreen,
+  taskStatusLine,
   typingChange,
   type ChatSnapshot,
 } from './liveModel';
+import { readQaChatFixture } from './qaChatFixture';
 
 const snap = (over: Partial<ChatSnapshot> = {}): ChatSnapshot => ({
   messages: [],
   tasks: [],
   approvals: [],
-  steps: [],
   ...over,
 });
 
@@ -48,15 +50,11 @@ describe('buildLive', () => {
       ['labre', '네'],
     ]);
   });
-  it('진행 중 작업은 단계 타임라인, 마지막 단계만 active', () => {
+  it('진행 중 작업 카드에는 단계 목록이 없고, 볼 화면이 없으면 라이브 뷰도 없다(D-262)', () => {
     const items = buildLive(
       snap({
         tasks: [
           { id: 't1', goal: '장학 신청', status: 'running', created_at: '2026-03-04T01:00:00Z' },
-        ],
-        steps: [
-          { id: 1, task_id: 't1', action: '공지 확인', target: null, result: null },
-          { id: 2, task_id: 't1', action: '작성', target: null, result: null },
         ],
       }),
     );
@@ -66,12 +64,11 @@ describe('buildLive', () => {
         kind: 'task',
         taskId: 't1',
         title: '장학 신청',
-        steps: [
-          { label: '공지 확인', state: 'done' },
-          { label: '작성', state: 'active' },
-        ],
+        live: false,
+        stalled: false,
       },
     ]);
+    expect(JSON.stringify(items)).not.toMatch(/screenshot|read_page|navigate|steps/);
   });
   it('승인 대기는 승인 카드, 사람 몫은 넘겨받기 카드, 결정된 건은 숨긴다', () => {
     const items = buildLive(
@@ -764,29 +761,6 @@ describe('buildLive 루틴 카드(D-60)', () => {
   });
 });
 
-describe('buildLive 단계 시각', () => {
-  it('task_steps.created_at이 있으면 서울 시각, 없으면 비운다', () => {
-    const items = buildLive(
-      snap({
-        tasks: [{ id: 't1', goal: '장학', status: 'running', created_at: '2026-03-04T01:00:00Z' }],
-        steps: [
-          {
-            id: 1,
-            task_id: 't1',
-            action: '확인',
-            target: null,
-            result: null,
-            created_at: '2026-03-04T01:02:00Z',
-          },
-          { id: 2, task_id: 't1', action: '작성', target: null, result: null },
-        ],
-      }),
-    );
-    const task = items[0] as Extract<(typeof items)[number], { kind: 'task' }>;
-    expect(task.steps.map((s) => s.time)).toEqual(['10:02', undefined]);
-  });
-});
-
 describe('dockApproval', () => {
   const ap = (id: string, taskId: string | null) =>
     ({
@@ -812,7 +786,9 @@ describe('dockApproval', () => {
     expect(r.list).toBe(items);
   });
   it('넘겨받기·인증번호 카드는 옮기지 않는다', () => {
-    const items = [{ id: 'h', kind: 'handoff', taskId: 't1', reason: 'r' } as const];
+    const items = [
+      { id: 'h', kind: 'handoff', taskId: 't1', reason: 'r', stalled: false } as const,
+    ];
     expect(dockApproval(items).docked).toBeNull();
   });
 });
@@ -866,83 +842,115 @@ describe('activeTaskId', () => {
   });
 });
 
-describe('taskSteps', () => {
-  it('그 작업의 단계만, 마지막이 진행 중', () => {
-    const steps = taskSteps(
-      {
-        steps: [
-          { id: 1, task_id: 't1', action: 'a', target: null, result: null },
-          { id: 2, task_id: 't2', action: 'x', target: null, result: null },
-          { id: 3, task_id: 't1', action: null, target: null, result: null },
-        ],
-      },
-      't1',
-    );
-    expect(steps).toEqual([
-      { label: 'a', state: 'done', time: undefined },
-      { label: '단계', state: 'active', time: undefined },
-    ]);
+describe('넘겨받기 화면 상태(D-262)', () => {
+  const NOW = Date.parse('2026-03-04T01:10:00Z');
+  const task = (status: string) => ({
+    id: 't1',
+    goal: '장학 신청',
+    status,
+    created_at: '2026-03-04T01:00:00Z',
   });
-  it('지시 허가로 카드 없이 지난 단계를 시각 순서에 끼운다(D-243)', () => {
-    const steps = taskSteps(
-      {
-        steps: [
-          {
-            id: 1,
-            task_id: 't1',
-            action: '작성',
-            target: null,
-            result: null,
-            created_at: '2026-03-04T01:00:00Z',
-          },
-          {
-            id: 2,
-            task_id: 't1',
-            action: '확인',
-            target: null,
-            result: null,
-            created_at: '2026-03-04T01:10:00Z',
-          },
-        ],
-        approvals: [
-          {
-            id: 'o1',
-            task_id: 't1',
-            tier: 'approve',
-            action: 'left_click',
-            summary: null,
-            status: 'approved',
-            basis: 'order',
-            decided_at: '2026-03-04T01:05:00Z',
-            order: { families: ['submit'], ok: true },
-          },
-          {
-            id: 'o2',
-            task_id: 't2',
-            tier: 'approve',
-            action: 'x',
-            summary: null,
-            status: 'approved',
-            basis: 'order',
-            decided_at: '2026-03-04T01:06:00Z',
-          },
-          {
-            id: 'a1',
-            task_id: 't1',
-            tier: 'approve',
-            action: 'x',
-            summary: null,
-            status: 'pending',
-          },
-        ],
-      },
-      't1',
-    );
-    expect(steps).toEqual([
-      { label: '작성', state: 'done', time: '10:00' },
-      { label: '지시하신 대로 진행 · 과제 제출', state: 'done', time: '10:05' },
-      { label: '확인', state: 'active', time: '10:10' },
-    ]);
+  const human = (over: Record<string, unknown> = {}) => ({
+    id: 'h1',
+    task_id: 't1',
+    tier: 'human',
+    action: 'handoff',
+    summary: '학생이 직접 해야 하는 단계입니다.',
+    status: 'pending',
+    ...over,
+  });
+  const handoffOf = (s: ChatSnapshot) =>
+    buildLive(s, NOW).find((i) => i.kind === 'handoff') as Extract<
+      ReturnType<typeof buildLive>[number],
+      { kind: 'handoff' }
+    >;
+  const taskOf = (s: ChatSnapshot) =>
+    buildLive(s, NOW).find((i) => i.kind === 'task') as Extract<
+      ReturnType<typeof buildLive>[number],
+      { kind: 'task' }
+    >;
+
+  it('진짜 손이 필요한 단계 + 살아 있는 세션이면 직접 필요(멈춤 아님)와 라이브 뷰', () => {
+    const s = snap({
+      tasks: [task('waiting_human')],
+      approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' })],
+    });
+    expect(handoffOf(s).stalled).toBe(false);
+    expect(taskOf(s)).toMatchObject({ live: true, stalled: false });
+    expect(taskRunning(s, 't1', NOW)).toBe(true);
+  });
+  it('학생이 먼저 넘겨받아 deadline_at이 없는 조작 중도 살아 있다', () => {
+    const s = snap({
+      tasks: [task('waiting_human')],
+      approvals: [human({ phase: 'controlling', deadline_at: null })],
+    });
+    expect(handoffOf(s).stalled).toBe(false);
+  });
+  it('Realtime 행처럼 evidence 통째로 와도 읽는다', () => {
+    const s = snap({
+      tasks: [task('waiting_human')],
+      approvals: [human({ evidence: { phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' } })],
+    });
+    expect(handoffOf(s).stalled).toBe(false);
+  });
+  it('시간이 지나 대기 상태(parked)면 멈춤, 라이브 뷰 없음, 진행 중 아님', () => {
+    const s = snap({
+      tasks: [task('waiting_human')],
+      approvals: [human({ phase: 'parked', deadline_at: '2026-03-04T01:08:00Z' })],
+    });
+    expect(handoffOf(s).stalled).toBe(true);
+    expect(taskOf(s)).toMatchObject({ live: false, stalled: true });
+    expect(taskRunning(s, 't1', NOW)).toBe(false);
+  });
+  it('워커가 아직 parked로 안 옮겼어도 deadline_at이 지났으면 멈춤', () => {
+    const s = snap({
+      tasks: [task('waiting_human')],
+      approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:09:59Z' })],
+    });
+    expect(handoffOf(s).stalled).toBe(true);
+  });
+  it('구분할 값이 없으면 세션 없음으로 본다', () => {
+    const s = snap({ tasks: [task('waiting_human')], approvals: [human()] });
+    expect(handoffOf(s).stalled).toBe(true);
+  });
+  it('작업이 waiting_human이 아니면 화면이 없다', () => {
+    const s = snap({
+      tasks: [task('running')],
+      approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' })],
+    });
+    expect(handoffOf(s).stalled).toBe(true);
+  });
+  it('넘겨받기가 없는 진행 중 작업은 멈춤도 화면도 아니고 진행 중', () => {
+    const s = snap({ tasks: [task('running')] });
+    expect(taskScreen(s, 't1', NOW)).toEqual({ live: false, stalled: false });
+    expect(taskRunning(s, 't1', NOW)).toBe(true);
+  });
+  it('인증번호·간편인증 카드는 넘겨받기 화면 판단에 넣지 않는다', () => {
+    const s = snap({ tasks: [task('waiting_human')], approvals: [human({ action: 'otp' })] });
+    expect(taskScreen(s, 't1', NOW)).toEqual({ live: false, stalled: false });
+  });
+  it('끝난 작업은 진행 중이 아니다', () => {
+    expect(taskRunning(snap({ tasks: [task('done')] }), 't1', NOW)).toBe(false);
+    expect(taskRunning(snap(), 't1', NOW)).toBe(false);
+  });
+  it('작업 카드 한 줄 상태', () => {
+    expect(taskStatusLine(false)).toBe('작업하고 있어요');
+    expect(taskStatusLine(true)).toBe('멈춰 있어요');
+  });
+});
+
+describe('QA 장면(D-262)', () => {
+  const scene = (name: string) =>
+    buildLive(readQaChatFixture((k) => (k === 'qaChatFixture' ? name : undefined))!);
+  it('handoffStalled: 시간 초과로 멈춘 작업은 멈춤 안내, 라이브 뷰 없음', () => {
+    const items = scene('handoffStalled');
+    expect(items.find((i) => i.kind === 'handoff')).toMatchObject({ stalled: true });
+    expect(items.find((i) => i.kind === 'task')).toMatchObject({ live: false, stalled: true });
+  });
+  it('handoff: 살아 있는 넘겨받기는 직접 필요와 라이브 뷰', () => {
+    const items = scene('handoff');
+    expect(items.find((i) => i.kind === 'handoff')).toMatchObject({ stalled: false });
+    expect(items.find((i) => i.kind === 'task')).toMatchObject({ live: true, stalled: false });
   });
 });
 

@@ -133,11 +133,18 @@ describe('doneSections: 정리 구역 순서와 빈 구역', () => {
   });
 });
 
-describe('doneActions: 아래 떠 있는 조작(지금 있는 행동만)', () => {
-  it('다시 올릴 수 있으면 다시 올리기가 주 행동, 늘 대화로 돌아가기', () => {
+describe('doneActions: 본문 끝 일반 버튼(지금 있는 행동만, D-247)', () => {
+  it('다시 올릴 수 있으면 다시 올리기가 주 버튼, 대화로 돌아가기는 보조', () => {
     const f = row({ status: 'failed', errorCode: 'upload_incomplete' });
-    expect(doneActions(statusLine(undefined, f))).toEqual(['retry', 'chat']);
-    expect(doneActions(statusLine(undefined, row({})))).toEqual(['chat']);
+    expect(doneActions(statusLine(undefined, f))).toEqual([
+      { key: 'retry', title: '다시 올리기', variant: 'primary' },
+      { key: 'chat', title: '대화로 돌아가기', variant: 'secondary' },
+    ]);
+  });
+  it('행동이 대화로 돌아가기 하나면 그것이 주 버튼', () => {
+    expect(doneActions(statusLine(undefined, row({})))).toEqual([
+      { key: 'chat', title: '대화로 돌아가기', variant: 'primary' },
+    ]);
   });
 });
 

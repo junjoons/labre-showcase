@@ -317,12 +317,16 @@ describe('SupabaseProvider', () => {
     expect(body.scope).toBe('once');
     expect(body.scope).not.toBe('always');
   });
-  it('단계 기록은 task_steps 시각을 같이 읽는다', async () => {
+  it('대화는 단계 기록(task_steps)을 읽지 않고, 넘겨받기 phase·deadline_at을 읽는다(D-262)', async () => {
     const { p, calls } = provider(() => []);
-    await p.loadChat();
+    const snap = await p.loadChat();
+    expect(calls.some((c) => c.url.includes('task_steps'))).toBe(false);
+    expect('steps' in snap).toBe(false);
     expect(
-      calls.some((c) =>
-        c.url.includes('task_steps?select=id,task_id,action,target,result,created_at'),
+      calls.some(
+        (c) =>
+          c.url.includes('approvals?select=') &&
+          c.url.includes('phase:evidence->phase,deadline_at:evidence->deadline_at'),
       ),
     ).toBe(true);
   });
@@ -610,6 +614,29 @@ describe('SupabaseProvider 체험·서비스 상태(D-118)', () => {
     const { p } = provider(() => [{ department: null, grade: null, demo: true }]);
     expect((await p.getProfile()).demo).toBe(true);
   });
+  it('D-250: 학과·학년 저장은 내 profiles 행 하나에 고른 열만 PATCH한다(새 표·RPC 없음)', async () => {
+    const tok = `${btoa(JSON.stringify({ alg: 'HS256' }))}.${btoa(JSON.stringify({ sub: 'u-1' }))}.sig`;
+    const calls: { url: string; init: RequestInit }[] = [];
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => tok,
+      fetch: (async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return { ok: true, status: 204, text: async () => '' };
+      }) as unknown as typeof fetch,
+    });
+    await p.saveProfile({ department: '전자공학부', grade: 2 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('https://<가림:supabase-주소>/rest/v1/profiles?id=eq.u-1');
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({
+      department: '전자공학부',
+      grade: 2,
+    });
+    await p.saveProfile({ grade: 1 });
+    expect(JSON.parse(calls[1]!.init.body as string)).toEqual({ grade: 1 });
+  });
 });
 
 describe('SupabaseProvider 계정 삭제(D-229)', () => {
@@ -639,5 +666,79 @@ describe('SupabaseProvider 계정 삭제(D-229)', () => {
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toContain('500');
     expect(err.message).not.toContain(CODE);
+  });
+});
+
+describe('SupabaseProvider 오늘 사용량(D-252)', () => {
+  const path = (u: string) => decodeURIComponent(u.split('/rest/v1/')[1]!);
+  const respond = (usage: unknown, tasks: unknown) => (url: string) =>
+    url.includes('/student_usage_daily?') ? usage : tasks;
+
+  it('오늘(서울) 행의 정해진 열만 읽고 웹 작업은 tasks 표에서 센다', async () => {
+    const { p, calls } = provider(
+      respond(
+        [{ anthropic_usd: 1.2, stt_seconds: '600.5', notes_usd: 0.4 }],
+        [{ id: 'a' }, { id: 'b' }],
+      ),
+    );
+    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-12-01T03:00:00Z'));
+    expect(await p.getUsageToday()).toEqual({
+      aiUsd: 1.2,
+      sttSeconds: 600.5,
+      notesUsd: 0.4,
+      webTasks: 2,
+    });
+    const urls = calls.map((c) => path(c.url)).sort();
+    expect(urls).toEqual([
+      'student_usage_daily?select=anthropic_usd,stt_seconds,notes_usd&day=eq.2026-12-01&limit=1',
+      'tasks?select=id&kind=eq.agent&created_at=gte.2026-11-30T15:00:00.000Z',
+    ]);
+    expect(urls.join(' ')).not.toMatch(/last_error|cap_notice|select=\*|tasks&|,tasks/);
+  });
+
+  it('기기 시간대가 달라도 서울 날짜로 오늘을 구한다', async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/Los_Angeles';
+    try {
+      const { p, calls } = provider(respond([], []));
+      // LA로는 11/30 저녁, 서울로는 12/1 오후
+      vi.spyOn(p, 'now').mockReturnValue(new Date('2026-12-01T05:30:00Z'));
+      await p.getUsageToday();
+      const urls = calls.map((c) => path(c.url)).join(' ');
+      expect(urls).toContain('day=eq.2026-12-01');
+      expect(urls).toContain('created_at=gte.2026-11-30T15:00:00.000Z');
+    } finally {
+      process.env.TZ = tz;
+    }
+  });
+
+  it('서울 자정 직후는 새 날이다', async () => {
+    const { p, calls } = provider(respond([], []));
+    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-11-30T15:00:01Z'));
+    await p.getUsageToday();
+    expect(calls.map((c) => path(c.url)).join(' ')).toContain('day=eq.2026-12-01');
+  });
+
+  it('행이 없으면 전부 0', async () => {
+    const { p } = provider(respond([], []));
+    expect(await p.getUsageToday()).toEqual({ aiUsd: 0, sttSeconds: 0, notesUsd: 0, webTasks: 0 });
+  });
+
+  it('읽기 실패·모양이 다르면 던지지 않고 null', async () => {
+    const failing = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => 'user-jwt',
+      fetch: (async () => ({
+        ok: false,
+        status: 500,
+        text: async () => '',
+      })) as unknown as typeof fetch,
+    });
+    expect(await failing.getUsageToday()).toBeNull();
+    const { p } = provider(respond({ nope: 1 }, []));
+    expect(await p.getUsageToday()).toBeNull();
+    const { p: p2 } = provider(respond([], null));
+    expect(await p2.getUsageToday()).toBeNull();
   });
 });

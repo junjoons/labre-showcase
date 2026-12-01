@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, SourceChip, StatusTag, TOUCH_MIN } from '../../components/display';
+import { Button, Card, SourceChip, StatusTag, TOUCH_MIN } from '../../components/display';
 import { Icon } from '../../components/icons';
 import { Text, useTheme } from '../../theme';
 import type { ItemView } from './lectureModel';
-import { CardButton, Panel, QuoteBlock } from './recordingParts';
+import { QuoteBlock } from './recordingParts';
 
 /**
  * 말로 한 공지 카드(S-10). 글은 모두 lectureModel이 DB 칸에서 만든 것이고, 들은 문장만 받아쓴 원문 인용이다.
@@ -39,7 +39,7 @@ export function LectureItemCard({
     }
   };
   return (
-    <Panel>
+    <Card kind="panel">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <StatusTag tone={view.tag.tone}>{view.tag.label}</StatusTag>
         <SourceChip>구두 공지</SourceChip>
@@ -108,13 +108,16 @@ export function LectureItemCard({
 
       {view.stage === 'decide' ? (
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
-          <CardButton
-            primary
+          <Button
+            variant="primary"
+            layout="card"
             title="등록"
             disabled={busy || !view.canApprove}
             onPress={() => void run(() => onDecide('approve'))}
           />
-          <CardButton
+          <Button
+            variant="secondary"
+            layout="card"
             title="무시"
             disabled={busy}
             onPress={() => void run(() => onDecide('ignore'))}
@@ -166,6 +169,6 @@ export function LectureItemCard({
           저장하지 못했어요. 다시 시도해 주세요.
         </Text>
       ) : null}
-    </Panel>
+    </Card>
   );
 }

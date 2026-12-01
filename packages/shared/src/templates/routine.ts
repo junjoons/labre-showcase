@@ -111,11 +111,17 @@ export function describeRoutine(r: RoutineView): string {
   return `${whenText(r)} · ${whatText(r)}`;
 }
 
-/** 시스템 기본 알림(학생이 만든 것이 아니라 끄거나 바꿀 수 없다). ARCH 4.9 */
+/**
+ * 시스템 기본 알림(학생이 만든 것이 아니라 끄거나 바꿀 수 없다). ARCH 4.9. system:weekly는 보내는 코드가 없어(D-254)
+ * 앱 기본 알림 행(apps/app routineModel, 앱 레인)이 지워질 때까지만 남긴다. 서버 문구와 모델에는 SENT_SYSTEM_ROUTINES만 쓴다
+ */
 export const SYSTEM_ROUTINES = [
   { ref: 'system:d1', description: '마감 전날 18:00 · 다음 날 마감 묶음' },
   { ref: 'system:weekly', description: '매주 월 08:30 · 이번 주 마감 브리핑' },
 ] as const;
+
+/** 실제로 보내는 기본 알림(D-254). 마감 전날 묶음은 auto-sync가 d1Text로 보낸다 */
+export const SENT_SYSTEM_ROUTINES = [SYSTEM_ROUTINES[0]] as const;
 
 function nextLine(nextRuns: Date[], event: boolean): string | null {
   if (nextRuns.length > 0) return `다음: ${nextRuns.slice(0, 3).map(shortWhen).join(', ')}`;
@@ -193,7 +199,7 @@ export function routineListText(
     const next = r.next && r.view.status === 'active' ? ` (다음 ${shortWhen(r.next)})` : '';
     lines.push(`- ${describeRoutine(r.view)}${status ? ` · ${status}` : ''}${next}`);
   }
-  lines.push('', '기본 알림', ...SYSTEM_ROUTINES.map((s) => `- ${s.description}`));
+  lines.push('', '기본 알림', ...SENT_SYSTEM_ROUTINES.map((s) => `- ${s.description}`));
   return lines.join('\n');
 }
 

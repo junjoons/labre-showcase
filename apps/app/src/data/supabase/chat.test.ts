@@ -93,12 +93,12 @@ describe('submitOtp', () => {
 });
 
 describe('loadChat / watchChat', () => {
-  it('다섯 표를 읽어 오래된 순으로 돌려준다', async () => {
+  it('네 표를 읽어 오래된 순으로 돌려준다(단계 기록은 읽지 않음, D-262)', async () => {
     const { p, calls } = make((url) =>
       url.includes('/messages?') ? [{ id: 'm2' }, { id: 'm1' }] : [],
     );
     const s = await p.loadChat();
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(5);
     expect(calls.some((c) => c.url.includes('/conversation_state?'))).toBe(true);
     expect(s.typingUntil).toBeNull();
     expect(s.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
@@ -110,8 +110,9 @@ describe('loadChat / watchChat', () => {
       (c) => c.url.includes('/approvals?') && c.url.includes('status=eq.pending'),
     );
     expect(pending!.url).toContain(
-      'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission&status=eq.pending',
+      'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission,phase:evidence->phase,deadline_at:evidence->deadline_at&status=eq.pending',
     );
+    expect(pending!.url).not.toContain('evidence->url');
     expect(pending!.url).not.toContain('screenshot_id');
     expect(pending!.url).not.toContain('identity');
     const order = calls.find((c) => c.url.includes('basis=eq.order'));

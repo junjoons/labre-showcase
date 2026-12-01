@@ -185,24 +185,3 @@ export function orderDoneOf(
     })),
   };
 }
-
-/** 지시 허가 묶음 → 쉬운 말(packages/shared/src/templates/task.ts의 ORDER_WHAT_SAY와 같은 말) */
-const FAMILY_SAY: Record<string, string> = {
-  submit: '과제 제출',
-  send: '보내기',
-  apply: '신청',
-  upload: '파일 올리기',
-  settings: '설정 변경',
-};
-
-/** 지시 허가로 카드 없이 실행한 기록(approvals basis order) → 작업 진행 줄 */
-export function orderStepLabel(row: object): string {
-  const order = evidenceOf(row).order;
-  const families = isObject(order) && Array.isArray(order.families) ? order.families : [];
-  const last = families.at(-1);
-  const say = typeof last === 'string' ? FAMILY_SAY[last] : undefined;
-  const failed = isObject(order) && order.ok === false;
-  return ['지시하신 대로 진행', ...(say ? [say] : []), ...(failed ? ['끝나지 않음'] : [])].join(
-    ' · ',
-  );
-}

@@ -2,7 +2,7 @@
 // 라운드 준비와 마무리. Workflow 스크립트는 파일을 못 읽으므로 메인 세션이 이 출력(JSON)을 args로 넘긴다.
 // 사용:
 //   node harness/round.mjs compile --round N [--ids A,B | --from-queue] [--per-lane K]   → Workflow args JSON
-//   node harness/round.mjs finish --round N --result '<Workflow 반환 JSON>'
+//   node harness/round.mjs finish --round N --result '<Workflow 반환 JSON>' [--journal <Workflow journal.jsonl>]   (없으면 라운드 시작 뒤 journal을 찾는다)
 //   node harness/round.mjs integration-verify --round N <id...>   (처리량 모드 라운드 끝 통합 확인)
 //   node harness/round.mjs release --round N | <id...>
 //   node harness/round.mjs queue add <id...> | remove <id...> | show
@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, readJson, updateJson, withLock, writeAtomic } from './lock.mjs';
 import { check, readMode, record } from './mode.mjs';
 import { LANE_DIRS, activeClaims, claimsPath, isPackageKey, packageDirs, sliceKeys, superseded } from './scope.mjs';
+import { onIntegration, onRoundFinish, onRoundStart } from './dash.mjs';
 import { mark } from './timing.mjs';
 
 const queuePath = (root) => join(root, 'harness/queue.json');
@@ -117,6 +118,7 @@ export function compile(root = ROOT, { round, ids, fromQueue = false, perLane, n
   const taken = new Set(plan.slices.map((s) => s.id));
   if (fromQueue && taken.size) updateJson('queue', queuePath(root), (q) => ({ lanes: Object.fromEntries(Object.entries(q.lanes ?? {}).map(([l, list]) => [l, list.filter((x) => !taken.has(x))])), updatedAt: now.toISOString() }), { root, fallback: { lanes: {} } });
   mark('-', 'round_start', { round, ids: [...taken], mode: mode.mode, wip: mode.wip }, { root, now });
+  onRoundStart(round, [...taken], { root });
   return { round, mode: mode.mode, wip: mode.wip, slices: plan.slices, deferred: plan.deferred, notes };
 }
 
@@ -133,7 +135,7 @@ export function release(root = ROOT, { round, ids } = {}) {
   return n;
 }
 
-export function finish(root = ROOT, { round, result = {}, now = new Date() } = {}) {
+export function finish(root = ROOT, { round, result = {}, now = new Date(), journal } = {}) {
   const lines = [];
   for (const id of result.securityBlocks ?? []) record(root, { kind: 'security_block', id, round }, { now });
   if (result.securityBlocks?.length) lines.push(`보안 BLOCK ${result.securityBlocks.length}건 기록`);
@@ -141,6 +143,7 @@ export function finish(root = ROOT, { round, result = {}, now = new Date() } = {
   mark('-', 'round_end', { round }, { root, now });
   const c = check(root, { now });
   lines.push(c.changed ? `처리량 모드 자동 해제: ${c.reasons.join(', ')}. 다음 라운드부터 normal.` : `모드 ${c.mode}`);
+  lines.push(...onRoundFinish(round, result, { root, journal })); // 에이전트 시작·끝은 여기서 몰아 보낸다(Workflow 스크립트는 셸을 못 부른다)
   return lines;
 }
 
@@ -162,6 +165,7 @@ export function integrationVerify(root = ROOT, { round, ids, runVerify = default
     }
   }
   record(root, { kind: 'integration_verify', ok: !failed.length, round, failed }, { now });
+  onIntegration(round, !failed.length, failed, { root });
   return { ok: !failed.length, failed, text: failed.length ? `FAIL 통합 ${failed.join(' ')}\n${shown.slice(0, 38).join('\n')}` : `PASS 통합 ${ids.join(' ')}` };
 }
 
@@ -202,7 +206,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const arg = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const round = arg('--round') ? Number(arg('--round')) : undefined;
-  const flagVals = new Set(['--round', '--ids', '--per-lane', '--result'].map(arg));
+  const flagVals = new Set(['--round', '--ids', '--per-lane', '--result', '--journal'].map(arg));
   const rest = argv.slice(1).filter((a) => !a.startsWith('--') && !flagVals.has(a));
   try {
     switch (argv[0]) {
@@ -215,7 +219,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }
       case 'finish': {
         const result = arg('--result') ? JSON.parse(arg('--result')) : {};
-        console.log(finish(root, { round, result }).join('\n'));
+        console.log(finish(root, { round, result, journal: arg('--journal') }).join('\n'));
         break;
       }
       case 'integration-verify': {

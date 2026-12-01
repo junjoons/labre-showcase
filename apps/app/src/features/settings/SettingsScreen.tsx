@@ -1,7 +1,7 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, SectionLabel, TOUCH_MIN } from '../../components/display';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Linking, Pressable, ScrollView, Settings, View } from 'react-native';
+import { Group, TAB_TITLE_VARIANT, TOUCH_MIN } from '../../components/display';
 import { TopScrim } from '../../components/TopScrim';
 import { GroupRow, Segment, Switch } from '../../components/input';
 import { useData, useSyncTime } from '../../data';
@@ -9,53 +9,44 @@ import type { Profile } from '../../data';
 import { useAuth } from '../auth/AuthContext';
 import { useConsent } from '../onboarding/ConsentContext';
 import { isTester, noticeLinks, TESTER_NOTICE } from '../onboarding/testerNotice';
-import { DEMO } from '../onboarding/demo';
-import { usePlan } from '../plan/PlanContext';
 import { Text, useTheme } from '../../theme';
 import {
-  INTERESTS,
+  aiShareNote,
+  DEMO_NOTE,
   memoryHint,
   profileView,
   routinesHint,
   settingsConnectMode,
   SETTINGS_GROUP_ORDER,
+  SETTINGS_ROWS as R,
   type SettingsGroup,
-  QUIET_HOURS,
   THEME_LABELS,
   lmsSyncRow,
-  subscriptionLine,
   themeAt,
   themeIndex,
+  vaultHint,
 } from './sections/model';
-import { CancelPlusSheet } from './sheets/CancelPlusSheet';
+import type { VaultItemRecord } from '../../data/vault';
+import { useVault } from '../vault/vaultRuntime';
 import { EraseDataSheet } from './sheets/EraseDataSheet';
+import { UsageCard } from './UsageCard';
 import { useAccountDeletion } from './useAccountDeletion';
-import { Icon } from '../../components/icons';
 import { activeCount } from '../routines/routineModel';
-
-function Section({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
-  const { colors } = useTheme();
-  return (
-    <View>
-      <SectionLabel>{label}</SectionLabel>
-      <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
-        {/* 행마다 아래 구분선을 그리므로 마지막 선은 카드 밖으로 밀어 잘라 낸다 */}
-        <View style={{ marginBottom: -1 }}>{children}</View>
-      </Card>
-      {note ? (
-        <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8, paddingHorizontal: 4 }}>
-          {note}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
+import { TAB_BAR_CLEARANCE } from '../nav/routes';
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면 코드를 뺀다.
 declare const process: { env: { EXPO_PUBLIC_QA?: string } };
 const readQaScroll: () => boolean =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('./qaSettingsScene') as typeof import('./qaSettingsScene')).readQaSettingsScroll
+    : () => false;
+// QA 빌드 전용 -qaSheet erase: '내 데이터 모두 삭제' 시트를 연 채로 연다(D-257).
+const qaEraseOpen: () => boolean =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? () =>
+        (require('../../qa/qaScenes') as typeof import('../../qa/qaScenes')).readQaSheet((k) =>
+          Settings.get(k),
+        ) === 'erase'
     : () => false;
 
 export function SettingsScreen() {
@@ -67,10 +58,10 @@ export function SettingsScreen() {
   // 행 보조 문구용 수. 모르면 null이라 보조 문구가 없다.
   const [memoryCount, setMemoryCount] = useState<number | null>(null);
   const [routinesOn, setRoutinesOn] = useState<number | null>(null);
-  const [interests, setInterests] = useState([false, false, false, false]);
-  const { plan, cancelled, cancel, resume } = usePlan();
-  const [talk, setTalk] = useState(plan === 'plus');
-  const [sheet, setSheet] = useState<'cancel' | 'erase' | null>(null);
+  // 금고 행 보조 문구용 목록. 금고가 묶이지 않았거나 읽지 못하면 null이라 보조 문구가 없다(D-263).
+  const bound = useVault();
+  const [vaultItems, setVaultItems] = useState<VaultItemRecord[] | null>(null);
+  const [sheet, setSheet] = useState<'erase' | null>(() => (qaEraseOpen() ? 'erase' : null));
   const auth = useAuth();
   const deletion = useAccountDeletion();
   const { consent, save: saveConsent } = useConsent();
@@ -98,6 +89,21 @@ export function SettingsScreen() {
     };
   }, [data]);
 
+  // 금고 화면에서 계정을 넣고 돌아오면 바로 보이도록 화면에 들어올 때마다 다시 읽는다.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      if (!bound) setVaultItems(null);
+      bound?.service.listItems().then(
+        (items) => alive && setVaultItems(items),
+        () => alive && setVaultItems(null),
+      );
+      return () => {
+        alive = false;
+      };
+    }, [bound]),
+  );
+
   // QA 빌드 전용 장면(-qaSettingsScroll 1): 맨 아래로 내린 캡처. 일반 번들에서는 항상 false다.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const qaScroll = useRef(readQaScroll()).current;
@@ -110,184 +116,124 @@ export function SettingsScreen() {
   const view = profileView(profile);
   const lms = lmsSyncRow(syncedAt);
 
-  const cancelPlus = () => {
-    cancel();
-    setTalk(false);
-    setSheet(null);
-  };
   const erase = () => void deletion.run().then((ok) => ok && setSheet(null));
 
+  // 시안 settings-v1의 설정 첫 화면(D-259). 줄마다 선 아이콘, 빨강은 내 데이터 모두 삭제 줄뿐.
   const groupsByKey: Record<SettingsGroup, ReactNode> = {
     profile: (
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View
           style={{
-            width: 48,
-            height: 48,
-            borderRadius: 24,
+            width: view.named ? 52 : 42,
+            height: view.named ? 52 : 42,
+            borderRadius: 26,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: colors.accent,
           }}
         >
-          <Text variant="headline" style={{ color: colors.accentFg, fontWeight: '700' }}>
+          <Text
+            variant={view.named ? 'title2' : 'statusLine'}
+            style={{ color: colors.accentFg, fontWeight: '700' }}
+          >
             {view.initial}
           </Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="headline" style={{ fontWeight: '600' }}>
-            {view.name}
-          </Text>
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            {view.line}
-          </Text>
+          <Text variant="bodyStrong">{view.name}</Text>
+          {view.line ? (
+            <Text variant="meta" style={{ color: colors.fg2 }}>
+              {view.line}
+            </Text>
+          ) : null}
         </View>
-      </Card>
+      </View>
     ),
+    usage: <UsageCard />,
     connect:
       settingsConnectMode(profile) === 'demo' ? (
-        <Section label="체험 모드" note={DEMO.settingsLine}>
-          <GroupRow label="체험 자료로 보는 중" right={<View />} />
-        </Section>
+        <Group label="체험 모드" note={DEMO_NOTE}>
+          <GroupRow {...R.demo[0]} />
+        </Group>
       ) : (
-        <Section label="연결과 보안" note="읽기만 해요.">
-          <GroupRow label={lms.name} value={lms.value} stackValue right={<View />} />
-          <GroupRow label="금고" onPress={() => router.push('/settings/vault')} />
-        </Section>
+        <Group label="연결과 보안">
+          <GroupRow {...R.connect[0]} value={lms.value} stackValue />
+          <GroupRow
+            {...R.connect[1]}
+            value={vaultHint(vaultItems)}
+            onPress={() => router.push('/settings/vault')}
+          />
+        </Group>
       ),
-    notify: (
-      <Section label="알림" note="주 5건을 넘기지 않아요. 같은 날 마감은 한 번에 묶어 보내요.">
+    notifyMemory: (
+      <Group label="알림과 기억">
         <GroupRow
-          label="알림 루틴"
+          {...R.notifyMemory[0]}
           value={routinesHint(routinesOn)}
           onPress={() => router.push('/settings/routines')}
         />
         <GroupRow
-          label="하루 전 알림 시각"
-          value="18:00"
-          right={<Icon name="chevron-right" size={18} color={colors.fg3} />}
-        />
-        <GroupRow label="변경 알림" value="확인 즉시 · 8–21시" right={<View />} />
-        <GroupRow label="조용한 시간" value={QUIET_HOURS} right={<View />} />
-        <GroupRow
-          label="카카오 알림톡 Plus"
-          right={<Switch label="카카오 알림톡" value={talk} onChange={setTalk} />}
-        />
-      </Section>
-    ),
-    memory: (
-      <Section label="내 정보">
-        <GroupRow
-          label="Labre가 기억하는 것"
+          {...R.notifyMemory[1]}
           value={memoryHint(memoryCount)}
           onPress={() => router.push('/settings/memory')}
         />
-      </Section>
-    ),
-    interests: (
-      <Section
-        label="관심 항목"
-        note="기본으로는 LMS와 학과 필수 공지만 알려드려요. 켠 항목은 브리핑에 먼저 넣고, 마감이 있을 때만 알림을 보내요."
-      >
-        {INTERESTS.map((name, i) => (
-          <GroupRow
-            key={name}
-            label={name}
-            right={
-              <Switch
-                label={name}
-                value={!!interests[i]}
-                onChange={(v) => setInterests((a) => a.map((x, j) => (j === i ? v : x)))}
-              />
-            }
-          />
-        ))}
-      </Section>
+      </Group>
     ),
     display: (
-      <Section label="화면">
-        <View style={{ padding: 12 }}>
-          <Segment
-            label="화면 설정"
-            options={THEME_LABELS}
-            value={themeIndex(mode)}
-            onChange={(i) => setMode(themeAt(i))}
-          />
-        </View>
-      </Section>
+      <Group label="화면">
+        <GroupRow
+          {...R.display[0]}
+          right={
+            <View style={{ width: 196 }}>
+              <Segment
+                label="테마"
+                options={THEME_LABELS}
+                value={themeIndex(mode)}
+                onChange={(i) => setMode(themeAt(i))}
+              />
+            </View>
+          }
+        />
+      </Group>
     ),
-    permissions: (
-      <Section label="행동 허용 범위" note="미리 허락해 둔 작업만 물어보지 않고 해요.">
-        <GroupRow label="LMS 과제 제출은 항상 허용" right={<View />} />
-      </Section>
-    ),
-    usage: (
-      <Section label="일일 사용량">
-        <GroupRow label="오늘 사용량" value="0회" right={<View />} />
-      </Section>
-    ),
-    aiShare: (
-      <Section
-        label="AI 데이터 공유"
+    data: (
+      <Group
+        label="데이터"
         note={
           consentError
             ? '철회를 저장하지 못했어요. 다시 시도해 주세요.'
-            : '켜 두면 대화와 작업 지시를 Anthropic(Claude)이, 웹 페이지 조작을 내 클라우드 브라우저(Kernel, 미국)가 처리해요. 끄면 새 작업을 보내지 않아요.'
+            : aiShareNote(consent !== null)
         }
       >
         <GroupRow
-          label="AI 데이터 공유"
-          value={consent ? `동의함 · ${consent.version}` : '꺼짐'}
+          {...R.data[0]}
           right={
             <Switch label="AI 데이터 공유" value={consent !== null} onChange={toggleConsent} />
           }
         />
-      </Section>
+      </Group>
     ),
     tester: isTester() ? (
-      <Section label="테스트" note={TESTER_NOTICE.feedbackHint}>
+      <Group label="테스트" note={TESTER_NOTICE.feedbackHint}>
         {noticeLinks().feedback ? (
           <GroupRow
-            label={TESTER_NOTICE.feedbackLink}
+            {...R.tester[0]}
             onPress={() => void Linking.openURL(noticeLinks().feedback as string)}
           />
         ) : null}
-        <GroupRow label="테스트 안내 다시 보기" onPress={() => router.push('/tester-notice')} />
-      </Section>
+        <GroupRow {...R.tester[1]} onPress={() => router.push('/tester-notice')} />
+      </Group>
     ) : null,
-    subscription: (
-      <Section label="구독" note="해지는 여기서 한 번에 할 수 있어요. 위약금은 없어요.">
-        <GroupRow
-          label="Labre Plus"
-          value={plan === 'plus' ? subscriptionLine(cancelled) : '무료'}
-          right={<View />}
-        />
-        <GroupRow label="무료·Plus 비교" onPress={() => router.push('/plan')} />
-        <View style={{ padding: 8 }}>
-          {plan === 'free' ? (
-            <Button title="Plus 시작하기" onPress={() => router.push('/plan')} />
-          ) : cancelled ? (
-            <Button title="다시 구독하기" onPress={resume} />
-          ) : (
-            <Button variant="destructive" title="구독 해지" onPress={() => setSheet('cancel')} />
-          )}
-        </View>
-      </Section>
+    // 목록 속 위험 동작은 빨간 글자 줄(D-258). 빨강 채움 버튼은 확인 시트의 마지막 한 번에만 쓴다.
+    // 로그아웃은 보통 글자 동작 줄이다(위험 동작이 아니다). 로그인이 필요 없는 빌드에는 로그아웃 줄이 없다.
+    account: (
+      <Group label="계정" note={auth.required ? '로그아웃은 이 기기에서만 돼요.' : undefined}>
+        {auth.required ? (
+          <GroupRow {...R.account[0]} action onPress={() => void auth.signOut()} />
+        ) : null}
+        <GroupRow {...R.account[1]} tone="danger" onPress={() => setSheet('erase')} />
+      </Group>
     ),
-    erase: (
-      <Card>
-        <Button
-          variant="destructive"
-          title="내 데이터 모두 삭제"
-          onPress={() => setSheet('erase')}
-        />
-      </Card>
-    ),
-    account: auth.required ? (
-      <Section label="계정" note="이 기기에서만 로그아웃해요. 다시 들어오려면 Apple로 로그인해요.">
-        <GroupRow label="로그아웃" destructive onPress={() => void auth.signOut()} />
-      </Section>
-    ) : null,
   };
 
   return (
@@ -296,16 +242,22 @@ export function SettingsScreen() {
         ref={scrollRef}
         style={{ flex: 1, backgroundColor: colors.grouped }}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: 20, paddingTop: 6, gap: 24 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: 6,
+          paddingBottom: TAB_BAR_CLEARANCE + 4,
+          gap: 28,
+        }}
       >
-        <View style={{ gap: 4 }}>
-          <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
+        <View style={{ gap: 18 }}>
+          <Text variant={TAB_TITLE_VARIANT} accessibilityRole="header">
             설정
           </Text>
+          {groupsByKey.profile}
         </View>
 
         {SETTINGS_GROUP_ORDER.map((g) =>
-          groupsByKey[g] ? <View key={g}>{groupsByKey[g]}</View> : null,
+          g !== 'profile' && groupsByKey[g] ? <View key={g}>{groupsByKey[g]}</View> : null,
         )}
 
         <Pressable
@@ -313,17 +265,12 @@ export function SettingsScreen() {
           onPress={() => Linking.openURL('mailto:<가림:이메일>')}
           style={{ minHeight: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text variant="subhead" style={{ color: colors.fg3 }}>
+          <Text variant="meta" style={{ color: colors.fg3 }}>
             Labre 0.1 · 문의하기
           </Text>
         </Pressable>
       </ScrollView>
 
-      <CancelPlusSheet
-        visible={sheet === 'cancel'}
-        onConfirm={cancelPlus}
-        onClose={() => setSheet(null)}
-      />
       <EraseDataSheet
         visible={sheet === 'erase'}
         busy={deletion.busy}

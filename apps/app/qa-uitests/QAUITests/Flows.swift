@@ -9,21 +9,9 @@ final class F1_Onboarding: QABase {
     func testFlow() {
         launch(nil, onboarded: false)
         tap(button("시작하기"), "시작 화면에서 시작하기")
-        see(any("HY-ON 계정을"), "LMS 연결 화면 도착")
-        let next = button("다음")
-        see(next, "다음 버튼")
-        check(!next.isEnabled, "빈 입력일 때 다음 비활성")
-        tap(app.textFields["아이디"], "아이디 입력칸")
-        app.textFields["아이디"].typeText("qa-user")
-        tap(app.secureTextFields["비밀번호"], "비밀번호 입력칸")
-        app.secureTextFields["비밀번호"].typeText("qa-pass")
-        tap(any("보안 로그인"), "키보드 닫기")
-        check(next.isEnabled, "입력 후 다음 활성")
-        tap(next, "LMS 다음")
-        // iOS 비밀번호 저장 제안(앱 접근성 트리에 "지금 안 함"으로 뜬다)은 닫는다. 앱과 무관한 시스템 창.
-        let notNow = app.buttons["지금 안 함"]
-        if notNow.waitForExistence(timeout: 6) { notNow.tap() }
+        // D-250: 학교 계정 입력 단계는 없다(값을 버리던 단계). 시작 다음은 학과·학년이다.
         see(any("학과와 학년을"), "학과·학년 화면 도착")
+        gone(any("HY-ON 계정을"), "학교 계정 입력 단계 없음")
         tap(button("전자공학부, 공과대학"), "학과 선택")
         tap(any("2학년", exact: true), "학년 선택")
         tap(button("다음"), "학과 다음")
@@ -37,12 +25,13 @@ final class F1_Onboarding: QABase {
     }
 }
 
-// 1c. 체험 모드(D-118): 학교 연결 화면에서 둘러보기 -> 확인 시트(취소는 그대로) -> 확인 -> 온보딩 끝 -> 대화 부제 -> 이번 주 머리.
-// 목 제공자는 앱 안 메모리라 한 번의 실행 안에서 끝까지 간다. -qaRoute로 연결 화면에서 시작한다.
+// 1c. 체험 모드(D-118): 시작 화면에서 둘러보기(D-250에서 학교 연결 화면이 빠져 옮김) -> 확인 시트(취소는 그대로) -> 확인 -> 온보딩 끝 -> 대화 부제 -> 이번 주 머리.
+// 목 제공자는 앱 안 메모리라 한 번의 실행 안에서 끝까지 간다.
 final class F1c_Demo: QABase {
     func testFlow() {
-        launch("/onboarding/connect", onboarded: false)
-        see(any("HY-ON 계정을"), "LMS 연결 화면 도착")
+        launch(nil, onboarded: false)
+        see(button("시작하기"), "시작 화면 도착")
+        reveal(button("한양대 계정 없이 둘러보기"), "둘러보기 도달", older: false)
         tap(button("한양대 계정 없이 둘러보기"), "둘러보기")
         see(any("실제 학교 사이트에는 접속하지 않아요"), "확인 시트 문구")
         // 시각 확인용 캡처(d118). 경로는 TEST_RUNNER_QA_SHEET_SHOT로 받고 없으면 건너뛴다.
@@ -51,7 +40,7 @@ final class F1c_Demo: QABase {
         }
         tap(button("취소"), "시트 취소")
         gone(any("실제 학교 사이트에는 접속하지 않아요"), "시트 닫힘")
-        check(any("HY-ON 계정을").exists, "취소하면 연결 화면에 그대로")
+        check(button("시작하기").exists, "취소하면 시작 화면에 그대로")
         tap(button("한양대 계정 없이 둘러보기"), "둘러보기 다시")
         tap(button("체험으로 둘러보기"), "시트에서 확인")
         see(any("학과와 학년을"), "온보딩 다음 단계 도착")
@@ -308,7 +297,7 @@ final class F6_Week: QABase {
     }
 }
 
-// 7. 설정: 항목 진입, 구독 해지 취소, 데이터 삭제
+// 7. 설정: 항목 진입, 뺀 줄 없음(D-250), 데이터 삭제
 final class F7_Settings: QABase {
     func testFlow() throws {
         let env = ProcessInfo.processInfo.environment
@@ -325,16 +314,11 @@ final class F7_Settings: QABase {
         tap(button("뒤로"), "금고에서 뒤로")
         see(any("연결과 보안"), "금고에서 설정 복귀")
 
-        reveal(button("무료·Plus 비교"), "무료·Plus 비교 행 도달", older: false)
-        tap(button("무료·Plus 비교"), "무료·Plus 비교 진입")
-        tap(button("뒤로"), "플랜 화면에서 돌아가기")
-
-        reveal(button("구독 해지"), "구독 해지 버튼 도달", older: false)
-        tap(button("구독 해지"), "구독 해지")
-        see(any("구독을 해지할까요?"), "해지 시트 표시")
-        tap(button("취소"), "해지 시트 취소")
-        gone(any("구독을 해지할까요?"), "해지 시트 닫힘")
-        see(button("구독 해지"), "취소 뒤 구독 상태 유지")
+        // D-250: 실제 동작이 없던 구독·관심 항목·행동 허용 범위·일일 사용량·조용한 시간 줄은 없다.
+        reveal(button("내 데이터 모두 삭제"), "삭제 버튼 도달", older: false)
+        for gone_ in ["구독", "무료·Plus 비교", "관심 항목", "행동 허용 범위", "일일 사용량", "조용한 시간", "카카오 알림톡 Plus"] {
+            gone(any(gone_), "뺀 줄 없음: \(gone_)")
+        }
 
         reveal(button("내 데이터 모두 삭제"), "삭제 버튼 도달", older: false)
         tap(button("내 데이터 모두 삭제"), "내 데이터 모두 삭제")
@@ -397,8 +381,7 @@ final class F119_TesterRehearsal: QABase {
         }
         launch(nil, onboarded: false)
         // 로그인은 QA 목 제공자가 대신한다(실제 Apple 로그인은 카나리 단계). 시작 화면부터 체험 모드로.
-        tap(button("시작하기"), "시작 화면에서 시작하기")
-        see(any("HY-ON 계정을"), "LMS 연결 화면 도착")
+        reveal(button("한양대 계정 없이 둘러보기"), "시작 화면의 둘러보기 도달", older: false)
         tap(button("한양대 계정 없이 둘러보기"), "둘러보기")
         see(any("실제 학교 사이트에는 접속하지 않아요"), "체험 확인 시트")
         keep("d119-2-demo-sheet")
@@ -604,9 +587,9 @@ final class F1b_RealStudent: QABase {
         gone(button("해제"), "가짜 해제 버튼 없음")
         gone(button("다시 연결"), "가짜 다시 연결 버튼 없음")
         gone(any("1학년"), "1학년 대체값 없음")
-        reveal(button("Plus 시작하기"), "구독 중이 아닌 무료 상태", older: false)
+        reveal(button("내 데이터 모두 삭제"), "설정 끝까지", older: false)
         gone(any("다음 결제"), "구독 중 문구 없음")
-        gone(button("구독 해지"), "구독 해지 버튼 없음")
+        gone(button("Plus 시작하기"), "구독 묶음 없음(D-250)")
         keep("d46-settings-subscription")
     }
 }

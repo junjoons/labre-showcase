@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Text, useReduceMotion, useTheme } from '../../theme';
 import { SECRET_REPLY } from '../../../../../services/worker/src/interaction/secret';
-import { SecretBlockedError, SupabaseProvider, useData, useDemo } from '../../data';
+import { SecretBlockedError, SupabaseProvider, useData, useDemoState } from '../../data';
 import { MOCK_DONE_ID } from '../../data/mockLecture';
 import type { ChatFile } from '../../data/supabase/chatTypes';
 import {
@@ -21,10 +21,12 @@ import {
   focusTarget,
   isTyping,
   tabBarHidden,
+  taskStatusLine,
   type LiveItem,
 } from './liveModel';
 import { useHideTabBar } from './tabBarVisibility';
 import { useExpiryTick, useLiveChat } from './useLiveChat';
+import { useWelcomeWait, welcomeWaitOn } from './welcomeWait';
 import { answer } from './answer';
 import { ApprovalCard } from './cards/ApprovalCard';
 import { BriefingCard } from './cards/BriefingCard';
@@ -34,7 +36,7 @@ import { HandoffCard } from './cards/HandoffCard';
 import { LectureCard } from './cards/LectureCard';
 import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
-import { approvalReply, type ApprovalScope, type TaskStep } from './cards/taskCardModel';
+import { approvalReply, type ApprovalScope } from './cards/taskCardModel';
 import { Bubble, DateDivider, SystemChip } from './Bubble';
 import { Composer } from './Composer';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -147,15 +149,7 @@ export const INITIAL: ChatItem[] = [
 ];
 
 // 작업 카드 목 데이터. 에이전트 작업이 앱에 붙기 전까지 대화 스레드에서 흐름을 보여 준다.
-const MOCK_TASK: { title: string; steps: TaskStep[] } = {
-  title: '교내장학 신청',
-  steps: [
-    { label: '학과 공지 확인', state: 'done' },
-    { label: '신청서 작성', state: 'done' },
-    { label: '제출 전 승인', state: 'active' },
-    { label: '제출', state: 'todo' },
-  ],
-};
+const MOCK_TASK = { title: '교내장학 신청', line: taskStatusLine(false) };
 const MOCK_APPROVAL = {
   what: '교내장학 신청서 제출',
   where: '학과 장학 신청 페이지',
@@ -164,7 +158,11 @@ const MOCK_APPROVAL = {
     { label: '구분', value: '성적우수' },
   ],
 };
-const MOCK_HANDOFF = { reason: '보안 문자는 직접 입력해 주세요', remainingSec: 272 };
+const MOCK_HANDOFF = {
+  reason: '보안 문자는 직접 입력해 주세요',
+  stalled: false,
+  remainingSec: 272,
+};
 const MOCK_RESULT = {
   plain: true,
   title: '교내장학 신청을 접수했어요',
@@ -246,7 +244,8 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       : null,
   );
   const [headerH, setHeaderH] = useState(() => insets.top + HEADER_GUESS);
-  const demo = useDemo();
+  const demoState = useDemoState();
+  const demo = demoState === true;
   const chip = titleChipModel(subtitle, demo);
   // 목록은 화면 끝까지 깔리고 입력창·탭 바가 그 위에 뜬다(D-159). 뒤집힌 목록이라 paddingTop이 화면 아래쪽 여백:
   // 입력창 묶음 높이만큼 비워 마지막 말풍선이 캡슐 위 16pt에 선다.
@@ -308,7 +307,9 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
 
   // 입력 중은 타임라인 맨 아래. 만료 시각에 맞춘 타이머 하나로 숨긴다.
   useExpiryTick(snap?.typingUntil);
-  const typing = snap ? isTyping(snap, Date.now()) : false;
+  // D-250: 실계정 대화가 비어 있으면 Labre의 첫 말이 올 때까지 최대 8초 같은 입력 중 점을 보인다(목 모드·QA는 제외).
+  const welcomeWait = useWelcomeWait(welcomeWaitOn(live !== null, qa !== null, demoState), snap);
+  const typing = (snap ? isTyping(snap, Date.now()) : false) || welcomeWait;
 
   // 목록 항목: 서버 타임라인 + 보낸 직후 말풍선 + 입력 중. 키와 객체는 바뀐 부분만 바뀐다(chatMotion).
   const [pendings, setPendings] = useState<Pending[]>([]);

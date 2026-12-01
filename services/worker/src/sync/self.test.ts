@@ -16,6 +16,6 @@
 //   it: 지울 후보에서 실패한 과목의 기존 행은 빠지고 다른 과목은 남는다(그 과목 과제 행 유지, 다른 과목은 갱신)
 // describe: withLmsPage 실패 단계(D-63)
 //   it: 세션 열기의 네트워크 실패(깨어난 직후 DNS 없음)는 session_open·network, 붙지 않는다
-//   it: 비용 상한은 session_open·budget, Kernel 오류 상태는 session_open·http_5xx
+//   it: 비용 상한은 session_open·budget, Kernel 오류 상태는 session_open·http_503(세 자리, D-264)
 //   it: 비용 가드가 세션 열기 전에 동기로 던져도 session_open·budget(D-67, collect_budget 아님)
 //   it: CDP에 붙지 못하면 connect 단계이고 만든 세션을 지우고 사용 시간을 센다

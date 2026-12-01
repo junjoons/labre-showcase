@@ -9,6 +9,7 @@ import type {
   MemorySettings,
   Profile,
   ServiceStatus,
+  UsageToday,
   RoutineItem,
   RoutineSet,
   ReportReason,
@@ -116,6 +117,8 @@ export interface MockData {
   routines?: RoutineItem[];
   /** 서비스 상태. 없으면 켜져 있고 일시정지 아님. */
   status?: ServiceStatus;
+  /** 오늘 사용량(D-252). 없으면 보기 좋은 고정값, null이면 모름. */
+  usage?: UsageToday | null;
   /** 가짜 녹음 처리의 실제 경과 시계(ms). 없으면 Date.now. 화면 기준일(clock)과 따로다. */
   wall?: () => number;
 }
@@ -168,6 +171,10 @@ export class MockProvider implements DataProvider {
     return this.profile;
   }
 
+  async saveProfile(v: { department?: string; grade?: number }): Promise<void> {
+    this.profile = { ...this.profile, ...v };
+  }
+
   async startDemo(): Promise<void> {
     this.profile = { ...this.profile, demo: true };
   }
@@ -179,6 +186,11 @@ export class MockProvider implements DataProvider {
 
   async serviceStatus(): Promise<ServiceStatus> {
     return this.data.status ?? { online: true, paused: false };
+  }
+
+  async getUsageToday(): Promise<UsageToday | null> {
+    if (this.data.usage !== undefined) return this.data.usage;
+    return { aiUsd: 0.42, sttSeconds: 38 * 60, notesUsd: 0.3, webTasks: 2 };
   }
 
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {

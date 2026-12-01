@@ -9,7 +9,6 @@ import { ConfigErrorScreen } from '../features/auth/ConfigErrorScreen';
 import { ConsentProvider } from '../features/onboarding/ConsentContext';
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingContext';
 import { markNoticeSeen, shouldShowNotice } from '../features/onboarding/testerNotice';
-import { PlanProvider } from '../features/plan/PlanContext';
 import { RecordingProvider } from '../features/recording/RecordingContext';
 import { withPushCleanup } from '../features/push/pushAuth';
 import { unregisterDevicePush } from '../features/push/pushRuntime';
@@ -40,6 +39,14 @@ const qaRoutines =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('../data/qaRoutines') as typeof import('../data/qaRoutines'))
     : null;
+// QA 빌드 전용: 사용량 카드 상태·로그인 화면 장면(D-257, src/qa/qaScenes). 일반 번들에서는 빠진다.
+const qaScenes =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('../qa/qaScenes') as typeof import('../qa/qaScenes'))
+    : null;
+const qaGet = (k: string) => Settings.get(k);
+const qaUsage = qaScenes?.readQaUsage(qaGet);
+const qaSignedOut = qaScenes?.readQaSignedOut(qaGet) ?? false;
 const realStudentFixture = qaRealStudent?.readQaRealStudent((k) => Settings.get(k)) ?? false;
 // 데이터 연결 정보가 없는 일반 Release 빌드는 목 제공자를 만들지 않고 오류 화면만 보인다. QA 전용 -qaConfigError 1 은 그 화면을 강제로 연다.
 const misconfigured =
@@ -73,11 +80,11 @@ const provider = misconfigured
                 ...(String(Settings.get('qaRest')) === '1'
                   ? { status: { online: false, paused: false } }
                   : {}),
+                // QA 빌드 전용: -qaUsage 0|37|100|unknown 은 설정 사용량 카드 상태(D-257).
+                ...(qaUsage !== undefined ? { usage: qaUsage } : {}),
               }
             : undefined,
         );
-// 실학생(supabase)은 구독 중이 아닌 무료로 시작한다. 목 샘플(QA 화면 흐름)만 Plus 상태를 픽스처로 쓴다.
-const initialPlan = provider instanceof MockProvider && !realStudentFixture ? 'plus' : 'free';
 
 // QA 빌드 전용: launch arg -qaRoute <경로> [-qaOnboarded 1]. 일반 빌드는 EXPO_PUBLIC_QA 치환으로 제거된다.
 function QaRoute() {
@@ -97,7 +104,8 @@ function QaRoute() {
 // 세션이 없으면 로그인 화면만 남긴다. 새 라우트는 여기 보호 목록에 넣는다(wiring-check가 검사). (tabs) 그룹이 탭 4칸과 설정 하위 화면 전체를 지킨다.
 function AppStack() {
   const { required, status } = useAuth();
-  const signedIn = !required || status === 'signedIn';
+  // QA 빌드 전용: -qaSignedOut 1 은 세션 없이 로그인 화면을 연다(D-257). 일반 빌드에서 qaSignedOut은 항상 false.
+  const signedIn = !qaSignedOut && (!required || status === 'signedIn');
   usePushRegistration();
   const router = useRouter();
   // 테스터 빌드(EXPO_PUBLIC_TESTER=1)는 첫 로그인 뒤 안내 한 장을 한 번 연다.
@@ -111,13 +119,11 @@ function AppStack() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding/index" />
-        <Stack.Screen name="onboarding/connect" />
         <Stack.Screen name="onboarding/department" />
         <Stack.Screen name="onboarding/notify" />
         <Stack.Screen name="briefing" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="deadline/[id]" />
         <Stack.Screen name="record-done" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="plan" />
         <Stack.Screen name="exam" />
         <Stack.Screen name="pad" />
         <Stack.Screen name="vault" />
@@ -151,12 +157,10 @@ export default function RootLayout() {
           <DataProviderRoot provider={provider}>
             <ConsentProvider>
               <OnboardingProvider>
-                <PlanProvider initial={initialPlan}>
-                  <RecordingProvider>
-                    {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
-                    <AppStack />
-                  </RecordingProvider>
-                </PlanProvider>
+                <RecordingProvider>
+                  {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
+                  <AppStack />
+                </RecordingProvider>
               </OnboardingProvider>
             </ConsentProvider>
           </DataProviderRoot>

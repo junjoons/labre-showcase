@@ -1,8 +1,8 @@
 import { seoulYmd } from '../../../../../packages/shared/src/date/seoul';
 import type { MemoryItem } from '../../data/types';
 
-/** 지운 뒤 하단 바가 떠 있는 시간. 서버는 24시간 안이면 되돌린다(017). */
-export const UNDO_BAR_MS = 6000;
+/** 지운 뒤 하단 바가 떠 있는 시간. 서버는 24시간 안이면 되돌린다(017). 값은 공용 되돌리기 띠 하나(D-258). */
+export { UNDO_BAND_MS as UNDO_BAR_MS } from '../../components/display/partStyles';
 
 export const MEMORY_INTRO = '대화에서 알게 된 것만 기억해요. 마음에 안 들면 지울 수 있어요.';
 export const MEMORY_FOOTNOTE = '비밀번호나 민감한 내용은 기억하지 않아요.';

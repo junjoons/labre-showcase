@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Fragment } from 'react';
 import { ScrollView, Settings, View } from 'react-native';
-import { Card, SectionLabel } from '../../components/display';
+import { Card, SectionLabel, TAB_TITLE_VARIANT } from '../../components/display';
 import { Segment } from '../../components/input';
 import { useData, useDemo, useSyncLabel } from '../../data';
 import { DEMO } from '../onboarding/demo';
@@ -87,7 +87,7 @@ export function WeekScreen() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32, gap: 22 }}
       >
         <View style={{ gap: 4, paddingHorizontal: 16 }}>
-          <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
+          <Text variant={TAB_TITLE_VARIANT} accessibilityRole="header">
             {seg === 'this' ? '이번 주' : '다음 주'}
           </Text>
           <Text variant="subhead" style={{ color: colors.fg2 }}>

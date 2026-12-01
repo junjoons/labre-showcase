@@ -10,6 +10,8 @@ import {
   ROUTINE_LIMIT,
   withStatus,
   mineLabel,
+  DEFAULT_NOTE,
+  DEFAULT_ROWS,
 } from './routineModel';
 
 const base = {
@@ -129,5 +131,16 @@ describe('대화 카드 도우미', () => {
     expect(parseRoutineRef('m12')).toBeNull();
     expect(parseRoutineRef('r0')).toBeNull();
     expect(parseRoutineRef('r1; drop')).toBeNull();
+  });
+});
+
+describe('기본 알림 묶음(D-253)', () => {
+  it('보내지 않는 월요일 주간 브리핑은 화면에 없다', () => {
+    expect(DEFAULT_ROWS.map((r) => r.key)).toEqual(['system:d1']);
+    expect(JSON.stringify(DEFAULT_ROWS)).not.toMatch(/주간 브리핑|월요일|매주 월/);
+  });
+  it('발송 경로에 없는 주 5건 예산·묶어 보내기를 약속하지 않는다', () => {
+    expect(DEFAULT_NOTE).not.toContain('주 5건');
+    expect(DEFAULT_NOTE).not.toContain('묶어 보내요');
   });
 });

@@ -12,7 +12,7 @@ import { RoutineCancelledCard, RoutineSavedCard } from './cards/RoutineCards';
 import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
 import { Bubble, TypingBubble } from './Bubble';
-import { taskActionsVisible, type LiveItem } from './liveModel';
+import { taskActionsVisible, taskStatusLine, type LiveItem } from './liveModel';
 import type { ApprovalScope } from './cards/taskCardModel';
 import { MotionRow } from './motion';
 
@@ -55,9 +55,9 @@ function Content({
       return (
         <TaskCard
           title={item.title}
-          steps={item.steps}
+          line={taskStatusLine(item.stalled)}
           actions={taskActionsVisible(item.taskId, actions.docked)}
-          onOpenLive={() => openLive(item.taskId)}
+          onOpenLive={item.live ? () => openLive(item.taskId) : undefined}
           onStop={() => actions.cancelTask(item.taskId)}
         />
       );
@@ -78,7 +78,7 @@ function Content({
       return (
         <HandoffCard
           reason={item.reason}
-          remainingSec={0}
+          stalled={item.stalled}
           onOpenLive={() => openLive(item.taskId)}
         />
       );

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { ROUTINE_LIMIT_TEXT } from '../../../../../packages/shared/src/templates/routine';
-import { Button, Card, SectionLabel, StatusTag, TOUCH_MIN } from '../../components/display';
-import { Icon } from '../../components/icons';
+import {
+  Card,
+  listEndPadding,
+  SectionLabel,
+  StatusTag,
+  UNDO_BAND_MS,
+  UndoBand,
+} from '../../components/display';
 import { BottomSheet, EmptyState, Switch } from '../../components/input';
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { TAB_BAR_CLEARANCE } from '../nav/routes';
 import { useData } from '../../data';
 import type { RoutineItem } from '../../data';
 import { Text, useTheme } from '../../theme';
@@ -23,7 +28,6 @@ import {
   ROUTINE_LIMIT,
   ROUTINE_RESTORE_FAILED,
   routineRows,
-  UNDO_BAR_MS,
   withStatus,
   type RoutineRowView,
 } from './routineModel';
@@ -99,7 +103,7 @@ export function RoutinesScreen() {
   // 되돌리기 바는 몇 초만 보인다. 지운 것은 서버에서 이미 지워졌고 24시간 안은 되돌릴 수 있다.
   useEffect(() => {
     if (!undo) return;
-    const t = setTimeout(() => setUndo(null), UNDO_BAR_MS);
+    const t = setTimeout(() => setUndo(null), UNDO_BAND_MS);
     return () => clearTimeout(t);
   }, [undo]);
 
@@ -163,14 +167,15 @@ export function RoutinesScreen() {
 
   return (
     <Screen tone="grouped">
-      <ScreenHeader />
+      <ScreenHeader title="알림 루틴" />
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingTop: 6, paddingBottom: 96, gap: 24 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: 12,
+          paddingBottom: listEndPadding(!!undo),
+          gap: 24,
+        }}
       >
-        <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
-          알림 루틴
-        </Text>
-
         <View>
           <SectionLabel>기본 알림</SectionLabel>
           <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
@@ -218,7 +223,8 @@ export function RoutinesScreen() {
 
         {loadFailed ? (
           <EmptyState
-            icon={<Icon name="alert" size={32} color={colors.fg2} />}
+            icon="alert"
+            tone="muted"
             title="불러오지 못했어요"
             description="잠시 뒤에 다시 시도해 주세요."
             actionLabel="다시 불러오기"
@@ -259,47 +265,18 @@ export function RoutinesScreen() {
         ) : null}
       </ScrollView>
 
-      {undo ? (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{
-            position: 'absolute',
-            left: 16,
-            right: 16,
-            bottom: TAB_BAR_CLEARANCE,
-            minHeight: TOUCH_MIN + 8,
-            borderRadius: 22,
-            paddingLeft: 18,
-            paddingRight: 6,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: colors.surface2,
-            borderWidth: 1,
-            borderColor: colors.sep,
-          }}
-        >
-          <Text variant="body" style={{ fontWeight: '600' }}>
-            지웠어요
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="되돌리기"
-            onPress={restore}
-            style={{ minHeight: TOUCH_MIN, paddingHorizontal: 16, justifyContent: 'center' }}
-          >
-            <Text variant="headline" style={{ color: colors.accentText, fontWeight: '700' }}>
-              되돌리기
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {undo ? <UndoBand onUndo={restore} /> : null}
 
       <BottomSheet
         visible={detail !== null}
         title="이 루틴을 지울까요?"
-        actionLabel="닫기"
-        onAction={() => setDetail(null)}
+        action={{
+          label: '지우기',
+          tone: 'destructive',
+          onPress: () => detail && remove(detail.seq),
+        }}
+        cancelLabel="닫기"
+        onCancel={() => setDetail(null)}
       >
         <Text variant="body" style={{ marginBottom: 4 }}>
           {detail?.title}
@@ -309,7 +286,6 @@ export function RoutinesScreen() {
           {'\n'}
           지운 뒤 하루 안에는 되돌릴 수 있어요.
         </Text>
-        <Button variant="destructive" title="지우기" onPress={() => detail && remove(detail.seq)} />
       </BottomSheet>
     </Screen>
   );

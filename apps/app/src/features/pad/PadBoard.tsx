@@ -224,7 +224,7 @@ function Main({ week }: { week: WeekView | null }) {
         </View>
         <Pressable
           accessibilityRole="link"
-          onPress={() => router.push('/plan')}
+          onPress={() => router.push('/week')}
           style={{ minHeight: TOUCH_MIN, justifyContent: 'center' }}
         >
           <Text style={{ color: colors.accentText, fontWeight: '600' }}>주말까지 보기 ›</Text>

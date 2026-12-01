@@ -1,9 +1,10 @@
 import { useTheme, Text } from '../../../theme';
 import { BottomSheet } from '../../../components/input';
-import { Button } from '../../../components/display';
 
 // O-03 데이터 삭제 확인(계정 삭제 포함). 되돌릴 수 없다. 시트 바깥 탭으로 닫히지 않는다.
+// 행동 위계(D-258): 빨강 채움 '모두 삭제' 한 번 + 맨 아래 회색 '취소'.
 // 본문은 DECISIONS O-03 문구 그대로(QA가 비교한다). 지워지는 것 목록과 재인증 안내는 따로 한 줄씩 덧붙인다.
+// D-259: 본문 앞 굵은 한 줄 'Labre 계정도 함께 지워져요.' 이 버튼이 계정 삭제라는 것은 D-10(서버 계정 삭제 줄)·D-229(앱 흐름)에서 정해졌다.
 export function EraseDataSheet({
   visible,
   busy = false,
@@ -24,9 +25,18 @@ export function EraseDataSheet({
     <BottomSheet
       visible={visible}
       title="데이터를 모두 지울까요?"
-      actionLabel="취소"
-      onAction={() => !busy && onClose()}
+      action={{
+        label: busy ? '삭제하는 중…' : '모두 삭제',
+        tone: 'destructive',
+        disabled: busy,
+        onPress: onConfirm,
+      }}
+      cancelLabel="취소"
+      onCancel={() => !busy && onClose()}
     >
+      <Text variant="subhead" style={{ fontWeight: '600', marginBottom: 8 }}>
+        Labre 계정도 함께 지워져요.
+      </Text>
       <Text variant="subhead" style={{ color: colors.fg2, marginBottom: 8 }}>
         연결한 계정과 금고, 클라우드 브라우저 로그인, 학과·학년, 마감, 대화, 메모리, 알림 기록이
         지워지고 처음 화면으로 돌아가요. 비밀번호 사용 기록만 보안 확인을 위해 1년 보관한 뒤 지워요.
@@ -46,12 +56,6 @@ export function EraseDataSheet({
           {error}
         </Text>
       ) : null}
-      <Button
-        variant="destructive"
-        title={busy ? '삭제하는 중…' : '모두 삭제'}
-        disabled={busy}
-        onPress={onConfirm}
-      />
     </BottomSheet>
   );
 }

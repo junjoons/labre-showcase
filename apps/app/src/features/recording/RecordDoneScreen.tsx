@@ -2,9 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Settings, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomEdge } from '../../components/BottomEdge';
-import { GlassButton, TOUCH_MIN } from '../../components/display';
-import { GlassChip, GlassGroup } from '../../components/glass';
+import { Button, Card, GlassButton, Notice, TOUCH_MIN } from '../../components/display';
+import { GlassChip } from '../../components/glass';
 import { Icon } from '../../components/icons';
 import { Screen } from '../../components/Screen';
 import { TopEdge } from '../../components/TopEdge';
@@ -19,7 +18,7 @@ import { itemView, markLine, notesCaption, splitItems, doneSection } from './lec
 import { doneActions, doneChip, doneMeta, doneProgress, doneSections } from './recordDoneView';
 import { totalMs } from './recordingModel';
 import { useRecording } from './RecordingContext';
-import { FloatingButton, NoticeRow, Panel, Section, StatusChip } from './recordingParts';
+import { Section, StatusChip } from './recordingParts';
 import { useLecture } from './useLecture';
 import { useRecordingRows } from './useRecordingRows';
 
@@ -49,8 +48,9 @@ function qaSceneId(): string | null {
   return QA_DONE_SCENES[String(Settings.get('qaRecordScene') ?? '')] ?? MOCK_DONE_ID;
 }
 
-// S-10 수업 정리(D-239 리퀴드 글래스): 위에 떠 있는 유리 띠(닫기·과목·상태 칩), 그 아래로 스크롤되는 불투명 본문
-// (머리 → 요약 → 확인할 일정 → 중요 표시한 지점 → 그 밖), 아래에 떠 있는 유리 조작. 본문은 띠와 조작 뒤로 지나가며 흐려진다.
+// S-10 수업 정리(D-239 리퀴드 글래스, D-247 떠 있는 유리 층은 위 띠 하나): 위에 떠 있는 유리 띠(닫기·과목·상태 칩),
+// 그 아래로 스크롤되는 불투명 본문(머리 → 요약 → 확인할 일정 → 중요 표시한 지점 → 그 밖 → 본문 끝 일반 버튼).
+// 본문은 띠 뒤로 지나가며 흐려지고, 아래는 떠 있는 것 없이 화면 끝까지 내려간다.
 // 데이터: 서버 recordings(화면이 떠 있을 때만 10초마다), 정리가 끝나면 lecture_notes·lecture_items(RLS 자기 것만).
 export function RecordDoneScreen() {
   const { colors } = useTheme();
@@ -89,7 +89,6 @@ export function RecordDoneScreen() {
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [openUndated, setOpenUndated] = useState(false);
   const [headerH, setHeaderH] = useState(insets.top + 60);
-  const [barH, setBarH] = useState(insets.bottom + 68);
   const [heroEnd, setHeroEnd] = useState(Number.POSITIVE_INFINITY);
   const [scrolled, setScrolled] = useState(false);
 
@@ -121,7 +120,7 @@ export function RecordDoneScreen() {
   const waiting = !ready && status.tone === 'progress';
   const chip = found ? doneChip(status, row) : null;
   const ratio = doneProgress(row, uploading ? prog : null);
-  const actions = found && id ? doneActions(status) : ['chat' as const];
+  const actions = doneActions(found && id ? status : { ...status, canRetry: false });
   const blocks = ready ? doneSections(lecture.notes, split) : [];
   const title = course ?? '과목 없음';
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -153,7 +152,7 @@ export function RecordDoneScreen() {
     switch (key) {
       case 'summary':
         return (
-          <Panel>
+          <Card kind="panel">
             {lecture.notes!.quickReview.map((line, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
                 {/* 글머리는 같은 글자 크기의 글자라 큰 글자에서도 첫 줄에 맞는다 */}
@@ -165,7 +164,7 @@ export function RecordDoneScreen() {
                 </Text>
               </View>
             ))}
-          </Panel>
+          </Card>
         );
       case 'schedule':
         return split && split.dated.length > 0 ? (
@@ -193,7 +192,7 @@ export function RecordDoneScreen() {
         ) : null;
       case 'marks':
         return (
-          <Panel style={{ gap: 0, paddingVertical: 6 }}>
+          <Card kind="panel" style={{ gap: 0, paddingVertical: 6 }}>
             {lecture.notes!.marks.map((mk, i) => (
               <View
                 key={i}
@@ -214,11 +213,11 @@ export function RecordDoneScreen() {
                 </Text>
               </View>
             ))}
-          </Panel>
+          </Card>
         );
       case 'undated':
         return (
-          <Panel>
+          <Card kind="panel">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`일정 아닌 공지 ${split!.undated.length}건`}
@@ -251,13 +250,13 @@ export function RecordDoneScreen() {
                   </View>
                 ))
               : null}
-          </Panel>
+          </Card>
         );
       case 'detail':
         return (
-          <Panel>
+          <Card kind="panel">
             <MarkdownText blocks={parseMarkdown(lecture.notes!.detailedNotes)} color={colors.fg} />
-          </Panel>
+          </Card>
         );
     }
   };
@@ -273,7 +272,7 @@ export function RecordDoneScreen() {
         }}
         contentContainerStyle={{
           paddingTop: headerH + 8,
-          paddingBottom: barH + 24,
+          paddingBottom: insets.bottom + 24,
           paddingHorizontal: 16,
           gap: 24,
         }}
@@ -300,7 +299,7 @@ export function RecordDoneScreen() {
               </View>
 
               {waiting ? (
-                <Panel>
+                <Card kind="panel">
                   {ratio !== null ? (
                     <View
                       accessible
@@ -327,11 +326,11 @@ export function RecordDoneScreen() {
                   <Text variant="subhead" style={{ color: colors.fg2 }}>
                     정리가 끝나면 대화방에서 알려 드릴게요
                   </Text>
-                </Panel>
+                </Card>
               ) : null}
 
               {status.tone === 'warn' || status.tone === 'error' ? (
-                <NoticeRow notice={{ tone: status.tone, text: status.text, action: null }} />
+                <Notice tone={status.tone} text={status.text} />
               ) : null}
             </View>
 
@@ -350,26 +349,20 @@ export function RecordDoneScreen() {
             ) : null}
 
             {ready && lecture.failed ? (
-              <NoticeRow
-                notice={{
-                  tone: 'error',
-                  text: '정리를 읽지 못했어요. 잠시 뒤 다시 읽어요.',
-                  action: null,
-                }}
-              />
+              <Notice tone="error" text="정리를 읽지 못했어요. 잠시 뒤 다시 읽어요." />
             ) : null}
 
             {blocks.map((b) => (
               <Section key={b.key} title={b.title}>
                 {b.empty ? (
-                  <Panel>
+                  <Card kind="panel">
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Icon name="calendar" size={18} color={colors.fg3} />
                       <Text variant="subhead" style={{ color: colors.fg2, flex: 1 }}>
                         {b.empty}
                       </Text>
                     </View>
-                  </Panel>
+                  </Card>
                 ) : (
                   block(b.key)
                 )}
@@ -382,45 +375,26 @@ export function RecordDoneScreen() {
           </Text>
         )}
 
+        {/* 본문 끝 일반 버튼(떠 있지 않음, 유리 아님). 세로로 쌓아 큰 글자에서도 잘리지 않는다 */}
+        <View style={{ gap: 10 }}>
+          {actions.map((a) => (
+            <Button
+              key={a.key}
+              variant={a.variant}
+              title={a.title}
+              onPress={
+                a.key === 'retry'
+                  ? () => void rec.retryUpload(id!, row).then(refresh)
+                  : () => router.dismissTo('/')
+              }
+            />
+          ))}
+        </View>
+
         <Text variant="footnote" style={{ color: colors.fg3, paddingHorizontal: 4 }}>
           {ready ? notesCaption() : REC_DATA_NOTE}
         </Text>
       </ScrollView>
-
-      {/* 아래: 본문이 조작 뒤로 화면 끝까지 지나가고 맨 아래만 옅게 흐려진다(투명도 줄이기면 불투명 띠) */}
-      <BottomEdge overlayHeight={barH} color={colors.grouped} />
-      <View
-        pointerEvents="box-none"
-        onLayout={(e) => setBarH(Math.ceil(e.nativeEvent.layout.height))}
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          paddingHorizontal: 16,
-          paddingTop: 8,
-          paddingBottom: insets.bottom + 8,
-        }}
-      >
-        <GlassGroup style={{ flexDirection: 'row', gap: 10 }}>
-          {actions.map((a) =>
-            a === 'retry' ? (
-              <FloatingButton
-                key={a}
-                primary
-                title="다시 올리기"
-                onPress={() => void rec.retryUpload(id!, row).then(refresh)}
-              />
-            ) : (
-              <FloatingButton
-                key={a}
-                title="대화로 돌아가기"
-                onPress={() => router.dismissTo('/')}
-              />
-            ),
-          )}
-        </GlassGroup>
-      </View>
 
       {/* 위: 본문이 상태 표시줄·띠 뒤까지 지나가며 점진 블러로 흐려진다. 과목 칩은 머리가 띠 뒤로 지나간 뒤에만(같은 글 두 번 금지) */}
       <TopEdge height={headerH} color={colors.grouped} />

@@ -47,16 +47,22 @@ export const ROUTES: readonly RouteEntry[] = [
   { path: '/live', file: 'live', kind: 'cover' },
   { path: '/consent', file: 'consent', kind: 'cover' },
   { path: '/tester-notice', file: 'tester-notice', kind: 'cover' },
-  { path: '/plan', file: 'plan', kind: 'cover' },
   { path: '/exam', file: 'exam', kind: 'cover' },
   { path: '/pad', file: 'pad', kind: 'cover' },
   { path: '/record-done', file: 'record-done', kind: 'cover' },
   { path: '/onboarding', file: 'onboarding/index', kind: 'outside' },
-  { path: '/onboarding/connect', file: 'onboarding/connect', kind: 'outside' },
   { path: '/onboarding/department', file: 'onboarding/department', kind: 'outside' },
   { path: '/onboarding/notify', file: 'onboarding/notify', kind: 'outside' },
   { path: '/sign-in', file: 'sign-in', kind: 'outside' },
 ];
+
+/**
+ * 이 경로에서 아래 탭 바를 내리는지(D-258). 설정 탭 아래로 들어간 하위 화면(기억·알림 루틴·금고)은 내리고,
+ * 탭 첫 화면으로 돌아오면 다시 보인다. 내려간 화면에서는 위 뒤로 버튼이 유일한 유리 층이다.
+ */
+export function tabBarHiddenAt(pathname: string): boolean {
+  return ROUTES.some((r) => r.kind === 'settings' && r.path === pathname);
+}
 
 /** 탭 바 4칸의 순서와 겉모습. 아이콘은 SF Symbols, 선택하면 .fill(이번 주 달력은 .fill이 없는 모양이라 그대로).
  * 탭 바에는 글자 없이 아이콘만 보이고 label은 화면 낭독 이름이다(D-159). 아이콘 그림은 tabIcons.ts. */

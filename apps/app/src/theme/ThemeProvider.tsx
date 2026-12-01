@@ -1,8 +1,9 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { Settings, useColorScheme } from 'react-native';
 import type { A11yPrefs } from './a11yPrefs';
 import type { AppTheme } from './appColors';
 import { resolveTheme, type ColorScheme, type ThemeMode } from './resolveTheme';
+import { readThemeMode, writeThemeMode } from './themeStore';
 import { useA11yPrefs } from './useA11yPrefs';
 
 type Theme = {
@@ -17,12 +18,17 @@ type Theme = {
 const ThemeContext = createContext<Theme | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>('auto');
+  // 고른 테마는 기기에 남겨 앱을 다시 켜도 유지한다(D-250).
+  const [mode, setModeState] = useState<ThemeMode>(() => readThemeMode(Settings));
+  const setMode = useCallback((next: ThemeMode) => {
+    writeThemeMode(Settings, next);
+    setModeState(next);
+  }, []);
   const system = useColorScheme();
   const a11y = useA11yPrefs();
   const value = useMemo(
     () => ({ mode, setMode, a11y, ...resolveTheme(mode, system, a11y.increaseContrast) }),
-    [mode, system, a11y],
+    [mode, setMode, system, a11y],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

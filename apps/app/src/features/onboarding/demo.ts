@@ -11,7 +11,6 @@ export const DEMO = {
   failed: '체험 모드를 켜지 못했어요. 다시 시도해 주세요.',
   chatLabel: '체험 자료',
   weekLine: '체험 자료예요',
-  settingsLine: '체험 모드예요. 학교 연결과 금고는 쓰지 않아요.',
 } as const;
 
 /** 확인 시트의 결과로만 RPC를 부른다. 취소면 부르지 않는다. */

@@ -19,17 +19,12 @@ export const EMPTY_HINT = '대화에서 "마감 당일 아침에 알려줘"처�
 export const ROUTINE_FAILED = '바꾸지 못했어요. 다시 시도해 주세요.';
 export const ROUTINE_DELETE_FAILED = '지우지 못했어요. 다시 시도해 주세요.';
 export const ROUTINE_RESTORE_FAILED = '되돌리지 못했어요. 목록을 다시 불러왔어요.';
-export const DEFAULT_NOTE =
-  '기본 알림은 끄거나 바꿀 수 없어요. 주 5건을 넘기지 않고, 같은 날 마감은 한 번에 묶어 보내요.';
+export const DEFAULT_NOTE = '기본 알림은 끄거나 바꿀 수 없어요.';
 
-/** 기본 알림 행. 이름은 화면용, 설명은 서버 템플릿(SYSTEM_ROUTINES)과 같은 문자열 */
+/** 기본 알림 행. 이름은 화면용, 설명은 서버 템플릿(SYSTEM_ROUTINES)과 같은 문자열.
+ * 월요일 주간 브리핑(system:weekly)은 보내는 코드가 없어 화면에서 뺀다(D-253). 서버 목록은 다음 카드. */
 export const DEFAULT_ROWS = [
   { key: 'system:d1', title: '마감 전날 저녁 묶음', description: SYSTEM_ROUTINES[0].description },
-  {
-    key: 'system:weekly',
-    title: '월요일 주간 브리핑',
-    description: SYSTEM_ROUTINES[1].description,
-  },
 ] as const;
 
 export interface RoutineRowView {

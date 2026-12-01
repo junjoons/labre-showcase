@@ -1,5 +1,5 @@
 // QA 빌드(EXPO_PUBLIC_QA=1) 전용. 일반 번들에는 들어가지 않는다(ChatScreen이 정적 분기로 require).
-// launch arg `-qaChatFixture markdown|order|resultmd` 로 대화 화면에 고정 스냅샷을 그린다. 실제 학생 데이터 없음.
+// launch arg `-qaChatFixture markdown|order|resultmd|empty|emptytyping …` 로 대화 화면에 고정 스냅샷을 그린다. 실제 학생 데이터 없음.
 import { useEffect, useRef, useState } from 'react';
 import type { ChatSnapshot, MessageRow } from '../../data/supabase/chatTypes';
 
@@ -97,7 +97,6 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
     ],
     tasks: [],
     approvals: [],
-    steps: [],
   },
   deadlines: {
     messages: [
@@ -118,7 +117,6 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
     ],
     tasks: [],
     approvals: [],
-    steps: [],
   },
   // D-58: 기억 칩 둘('기억했어요'와 '잊었어요'). 번호는 data/qaMemories와 맞춘다.
   memory: {
@@ -164,7 +162,6 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
     ],
     tasks: [],
     approvals: [],
-    steps: [],
   },
   // D-60: 루틴 카드 둘('알림을 만들었어요'와 '취소했어요'). 번호는 data/qaRoutines와 맞춘다.
   routine: {
@@ -212,7 +209,6 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
     ],
     tasks: [],
     approvals: [],
-    steps: [],
   },
   // 어시스턴트가 쓴 Markdown 보고가 결과 카드로. 작업 제목이 Markdown 글자여도 템플릿 문구는 그대로 둔다.
   resultmd: {
@@ -250,16 +246,14 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
       },
     ],
     approvals: [],
-    steps: [],
   },
   // 마지막 학생 말풍선 아래에만 '읽음'
-  read: { messages: readThread, tasks: [], approvals: [], steps: [] },
+  read: { messages: readThread, tasks: [], approvals: [] },
   // 읽음 + 어시스턴트 쪽 '입력 중' 말풍선
   typing: {
     messages: readThread,
     tasks: [],
     approvals: [],
-    steps: [],
     typingUntil: farFuture,
   },
   // 앞서 끝난 작업의 결과·넘겨받기 카드가 먼저 있고, 그 뒤에 새 메시지를 보낸 대화.
@@ -327,11 +321,10 @@ const SNAPSHOTS: Record<string, ChatSnapshot> = {
         status: 'pending',
       },
     ],
-    steps: [],
   },
 };
 
-// D-91 작업 진행·승인 장면. 가짜 데이터(실제 학생 데이터 없음). 단계 시각은 task_steps.created_at 값이다.
+// D-91 작업 진행·승인 장면. 가짜 데이터(실제 학생 데이터 없음). 단계 목록은 그리지 않는다(D-262).
 const agentMessages: MessageRow[] = [
   {
     id: 'g1',
@@ -355,22 +348,6 @@ const agentTask = (status: string) => ({
   status,
   created_at: '2026-03-04T00:59:00Z',
 });
-const agentSteps = (n: number) =>
-  [
-    { action: '학과 공지 확인', at: '2026-03-04T01:00:00Z' },
-    { action: '신청서 작성', at: '2026-03-04T01:03:00Z' },
-    { action: '제출 전 승인', at: '2026-03-04T01:05:00Z' },
-    { action: '신청서 제출', at: '2026-03-04T01:07:00Z' },
-  ]
-    .slice(0, n)
-    .map((x, i) => ({
-      id: i + 1,
-      task_id: 't1',
-      action: x.action,
-      target: null,
-      result: null,
-      created_at: x.at,
-    }));
 const agentApproval = (action: string, summary: string) => ({
   id: 'a1',
   task_id: 't1',
@@ -383,19 +360,16 @@ SNAPSHOTS.task = {
   messages: agentMessages,
   tasks: [agentTask('running')],
   approvals: [],
-  steps: agentSteps(2),
 };
 SNAPSHOTS.approval = {
   messages: agentMessages,
   tasks: [agentTask('waiting_approval')],
   approvals: [agentApproval('submit', '교내장학 신청서 제출')],
-  steps: agentSteps(3),
 };
 SNAPSHOTS.aiApproval = {
   messages: agentMessages,
   tasks: [agentTask('waiting_approval')],
   approvals: [agentApproval('ai_submit', '회로이론 과제 1 보고서 제출')],
-  steps: agentSteps(3),
 };
 // D-243 새 모양 승인 카드: evidence 조각(워커 fieldsOf와 같은 칸)으로 무엇을·어디에·어떤 값으로를 채운다. 지어낸 값이다.
 const evField = (key: string, label: string, value: string) => ({ key, label, value, hash: 'qa' });
@@ -423,7 +397,6 @@ SNAPSHOTS.approvalNew = {
       ai_submission: false,
     },
   ],
-  steps: agentSteps(3),
 };
 // 시켜도 항상 묻는 일: 왜 묻는지 한 줄이 카드 위쪽에 보인다
 SNAPSHOTS.approvalAsk = {
@@ -444,7 +417,6 @@ SNAPSHOTS.approvalAsk = {
       ai_submission: false,
     },
   ],
-  steps: agentSteps(3),
 };
 // 지시 허가로 카드 없이 한 일: 결과 카드 아래 코드 목록 + 진행 중 작업의 '지시하신 대로 진행' 단계
 SNAPSHOTS.orderDone = {
@@ -506,39 +478,34 @@ SNAPSHOTS.orderDone = {
       order: { families: ['upload', 'submit'], ok: true },
     },
   ],
-  steps: [
-    {
-      id: 11,
-      task_id: 't2',
-      action: '과제 페이지 열기',
-      target: null,
-      result: null,
-      created_at: '2026-03-04T01:21:00Z',
-    },
-    {
-      id: 12,
-      task_id: 't2',
-      action: '보고서 파일 올리기',
-      target: null,
-      result: null,
-      created_at: '2026-03-04T01:22:00Z',
-    },
-    {
-      id: 13,
-      task_id: 't2',
-      action: '제출 확인 화면 읽기',
-      target: null,
-      result: null,
-      created_at: '2026-03-04T01:24:00Z',
-    },
-  ],
 };
-// 결정 뒤: 대기 승인이 빠지고(입력창 위 카드와 탭 바 내림이 풀림) 단계 기록이 이어진다.
+// 결정 뒤: 대기 승인이 빠지고(입력창 위 카드와 탭 바 내림이 풀림) 작업 카드가 이어진다.
 SNAPSHOTS.approved = {
   messages: agentMessages,
   tasks: [agentTask('running')],
   approvals: [],
-  steps: agentSteps(4),
+};
+// D-262 넘겨받기 장면. handoff: 손댈 화면이 살아 있음(직접 필요 + 라이브 뷰).
+// handoffStalled: 시간이 지나 대기 상태(phase parked)라 '작업이 중간에 멈췄어요.' 안내만. 지어낸 값이다.
+const humanApproval = (phase: string, deadline_at: string | null) => ({
+  id: 'h1',
+  task_id: 't1',
+  tier: 'human',
+  action: 'handoff',
+  summary: '학생이 직접 해야 하는 단계입니다.',
+  status: 'pending',
+  phase,
+  deadline_at,
+});
+SNAPSHOTS.handoff = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_human')],
+  approvals: [humanApproval('requested', farFuture)],
+};
+SNAPSHOTS.handoffStalled = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_human')],
+  approvals: [humanApproval('parked', '2026-03-04T01:08:00Z')],
 };
 
 // D-194 답변 가독성 장면. 지어낸 과목·제목(실제 학생 데이터 없음).
@@ -602,7 +569,6 @@ SNAPSHOTS.ui2 = {
   ],
   tasks: [],
   approvals: [],
-  steps: [],
 };
 SNAPSHOTS.ui2old = {
   messages: [
@@ -613,7 +579,6 @@ SNAPSHOTS.ui2old = {
   ],
   tasks: [],
   approvals: [],
-  steps: [],
 };
 SNAPSHOTS.ui2model = {
   messages: [
@@ -624,7 +589,6 @@ SNAPSHOTS.ui2model = {
   ],
   tasks: [],
   approvals: [],
-  steps: [],
 };
 
 // D-236 말풍선 묶기 장면(두 답). 한 답의 말풍선 행이 0.2초 간격으로 저장된 모양이다.
@@ -644,8 +608,11 @@ SNAPSHOTS.group = {
   ],
   tasks: [],
   approvals: [],
-  steps: [],
 };
+
+// D-257 실계정의 빈 대화(첫 말이 오기 전). empty는 점 없이, emptytyping은 입력 중 점을 띄운 채.
+SNAPSHOTS.empty = { messages: [], tasks: [], approvals: [] };
+SNAPSHOTS.emptytyping = { ...SNAPSHOTS.empty, typingUntil: farFuture };
 
 export function readQaChatFixture(get: (key: string) => unknown): ChatSnapshot | null {
   const name = get('qaChatFixture');
@@ -696,7 +663,7 @@ const longThread: MessageRow[] = LONG_TEXTS.map((body, i) => ({
   created_at: `2026-03-04T01:${String(10 + i).padStart(2, '0')}:00Z`,
   read_at: i % 2 === 0 ? `2026-03-04T01:${String(10 + i).padStart(2, '0')}:02Z` : null,
 }));
-SNAPSHOTS.long = { messages: longThread, tasks: [], approvals: [], steps: [] };
+SNAPSHOTS.long = { messages: longThread, tasks: [], approvals: [] };
 // D-90 위쪽 페이드 캡처용: 긴 대화 끝에 긴 Markdown 답이 와서, 앞 메시지들이 위쪽 가장자리 뒤로 지나간다.
 SNAPSHOTS.scroll = {
   messages: [
@@ -712,7 +679,6 @@ SNAPSHOTS.scroll = {
   ],
   tasks: [],
   approvals: [],
-  steps: [],
 };
 
 const SCENE_AT = 2500;
@@ -768,7 +734,6 @@ export function useQaChat(get: (key: string) => unknown): QaChat | null {
         at(SCENE_AT, (s) => ({
           ...s,
           tasks: [{ id: 't1', goal: '교내장학 신청', status: 'running', created_at: nowIso() }],
-          steps: [{ id: 1, task_id: 't1', action: '학과 공지 확인', target: null, result: null }],
           approvals: [
             {
               id: 'a1',

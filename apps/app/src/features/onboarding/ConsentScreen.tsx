@@ -88,7 +88,7 @@ export function Consent({
         ) : null}
 
         <View style={{ gap: 8 }}>
-          <Button large title={AI_CONSENT.agree} disabled={busy} onPress={() => void agree()} />
+          <Button title={AI_CONSENT.agree} disabled={busy} onPress={() => void agree()} />
           <Button variant="ghost" title={AI_CONSENT.later} onPress={onLater} />
         </View>
         <Text variant="footnote" style={{ color: colors.fg3, textAlign: 'center' }}>

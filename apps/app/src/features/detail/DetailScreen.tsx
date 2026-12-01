@@ -236,8 +236,8 @@ export function DetailScreen() {
       <BottomSheet
         visible={sheet}
         title="어떤 점이 안 맞나요?"
-        actionLabel="취소"
-        onAction={() => setSheet(false)}
+        cancelLabel="취소"
+        onCancel={() => setSheet(false)}
       >
         <Text variant="subhead" style={{ color: colors.fg2, marginBottom: 8 }}>
           알려주시면 비슷한 공지를 다음부터 빼 드릴게요.

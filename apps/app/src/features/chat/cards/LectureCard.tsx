@@ -1,13 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Button } from '../../../components/display';
+import { Button, Card } from '../../../components/display';
 import { Icon } from '../../../components/icons';
 import { useData } from '../../../data';
 import { Text, useTheme } from '../../../theme';
 import { lectureCardView, type LectureCardView } from '../../recording/lectureModel';
 import { lectureCardTone } from '../../recording/recordDoneView';
-import { Panel } from '../../recording/recordingParts';
 
 /**
  * 대화방 수업 정리 카드(말풍선 card_ref lecture:<녹음 id> 아래, D-220).
@@ -46,7 +45,7 @@ export function LectureCard({ recordingId }: { recordingId: string }) {
   const tint =
     view.tone === 'check' ? colors.chkFg : view.tone === 'done' ? colors.accentText : colors.fg2;
   return (
-    <Panel tone="bubble">
+    <Card kind="bubble">
       <View style={{ gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon name="mic" size={14} color={colors.recFg} strokeWidth={2.2} />
@@ -86,6 +85,6 @@ export function LectureCard({ recordingId }: { recordingId: string }) {
           onPress={() => router.push({ pathname: '/record-done', params: { id: recordingId } })}
         />
       </View>
-    </Panel>
+    </Card>
   );
 }

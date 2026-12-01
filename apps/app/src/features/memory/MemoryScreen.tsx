@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, TOUCH_MIN } from '../../components/display';
-import { Icon } from '../../components/icons';
+import { Card, listEndPadding, TOUCH_MIN, UNDO_BAND_MS, UndoBand } from '../../components/display';
 import { BottomSheet, EmptyState } from '../../components/input';
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { TAB_BAR_CLEARANCE } from '../nav/routes';
 import { useData } from '../../data';
 import type { MemoryOverview } from '../../data';
 import { Text, useTheme } from '../../theme';
@@ -14,7 +12,6 @@ import {
   MEMORY_FOOTNOTE,
   MEMORY_INTRO,
   memoryRows,
-  UNDO_BAR_MS,
   type MemoryRowView,
 } from './memoryModel';
 
@@ -98,7 +95,7 @@ export function MemoryScreen() {
   // 되돌리기 바는 몇 초만 보인다. 지운 것은 서버에서 이미 지워졌고 24시간 안은 되돌릴 수 있다.
   useEffect(() => {
     if (!undo) return;
-    const t = setTimeout(() => setUndo(null), UNDO_BAR_MS);
+    const t = setTimeout(() => setUndo(null), UNDO_BAND_MS);
     return () => clearTimeout(t);
   }, [undo]);
 
@@ -153,18 +150,18 @@ export function MemoryScreen() {
 
   return (
     <Screen tone="grouped">
-      <ScreenHeader />
+      <ScreenHeader title="Labre가 기억하는 것" />
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingTop: 6, paddingBottom: 96, gap: 24 }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: 12,
+          paddingBottom: listEndPadding(!!undo),
+          gap: 24,
+        }}
       >
-        <View style={{ gap: 6 }}>
-          <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
-            Labre가 기억하는 것
-          </Text>
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            {MEMORY_INTRO}
-          </Text>
-        </View>
+        <Text variant="subhead" style={{ color: colors.fg2, paddingHorizontal: 4 }}>
+          {MEMORY_INTRO}
+        </Text>
 
         {error ? (
           <Text variant="subhead" accessibilityRole="alert" style={{ color: colors.destructive }}>
@@ -174,7 +171,8 @@ export function MemoryScreen() {
 
         {loadFailed ? (
           <EmptyState
-            icon={<Icon name="alert" size={32} color={colors.fg2} />}
+            icon="alert"
+            tone="muted"
             title="불러오지 못했어요"
             description="잠시 뒤에 다시 시도해 주세요."
             actionLabel="다시 불러오기"
@@ -184,7 +182,7 @@ export function MemoryScreen() {
 
         {overview && items.length === 0 ? (
           <EmptyState
-            icon={<Icon name="check" size={32} color={colors.fg2} />}
+            icon="check"
             title="아직 기억한 게 없어요"
             description={`대화에서 "앞으로 답은 짧게 해 줘"처럼 말씀해 보세요.`}
           />
@@ -218,52 +216,18 @@ export function MemoryScreen() {
         </Text>
       </ScrollView>
 
-      {undo ? (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{
-            position: 'absolute',
-            left: 16,
-            right: 16,
-            bottom: TAB_BAR_CLEARANCE,
-            minHeight: TOUCH_MIN + 8,
-            borderRadius: 22,
-            paddingLeft: 18,
-            paddingRight: 6,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: colors.surface2,
-            borderWidth: 1,
-            borderColor: colors.sep,
-          }}
-        >
-          <Text variant="body" style={{ fontWeight: '600' }}>
-            지웠어요
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="되돌리기"
-            onPress={restore}
-            style={{ minHeight: TOUCH_MIN, paddingHorizontal: 16, justifyContent: 'center' }}
-          >
-            <Text variant="headline" style={{ color: colors.accentText, fontWeight: '700' }}>
-              되돌리기
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {undo ? <UndoBand onUndo={restore} /> : null}
 
       <BottomSheet
         visible={eraseAll}
         title="기억을 모두 지울까요?"
-        actionLabel="취소"
-        onAction={() => setEraseAll(false)}
+        action={{ label: '모두 지우기', tone: 'destructive', onPress: removeAll }}
+        cancelLabel="취소"
+        onCancel={() => setEraseAll(false)}
       >
         <Text variant="subhead" style={{ color: colors.fg2, marginBottom: 8 }}>
           {`기억 ${items.length}개가 모두 지워져요. 되돌릴 수 없어요. ${DELETE_NOTE}`}
         </Text>
-        <Button variant="destructive" title="모두 지우기" onPress={removeAll} />
       </BottomSheet>
     </Screen>
   );

@@ -1,4 +1,4 @@
-import { weekStart } from '../../../../../packages/shared/src/date/seoul';
+import { seoulYmd, weekStart } from '../../../../../packages/shared/src/date/seoul';
 import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
 import type {
   AiConsent,
@@ -9,6 +9,7 @@ import type {
   MemoryOverview,
   Profile,
   ServiceStatus,
+  UsageToday,
   ReportReason,
   RoutineItem,
   RoutineSet,
@@ -225,6 +226,12 @@ export class SupabaseProvider implements DataProvider {
     };
   }
 
+  /** profiles own 정책(001)으로 내 행만 바뀐다. demo 열은 보내지 않는다(026 트리거가 막는다). */
+  async saveProfile(v: { department?: string; grade?: number }): Promise<void> {
+    const uid = await this.userId();
+    await this.call(`profiles?id=eq.${encodeURIComponent(uid)}`, { method: 'PATCH', body: v });
+  }
+
   async startDemo(): Promise<void> {
     await this.rpc('start_demo');
   }
@@ -239,6 +246,35 @@ export class SupabaseProvider implements DataProvider {
       throw new Error('service_status: unexpected shape');
     }
     return { online: r.online, paused: r.paused };
+  }
+
+  /**
+   * 오늘(서울 날짜, 기기 시간대 무관) 내 사용량. student_usage_daily는 필요한 열만 읽는다(last_error 등은 읽지 않는다).
+   * 웹 작업 수는 그 표의 tasks 열(브라우저를 연 횟수)이 아니라 워커가 하루 한도를 세는 방식대로
+   * tasks 표의 kind=agent·오늘 00:00(+09:00) 이후 행 수다. 둘 다 RLS로 내 행만 보인다. 실패하면 null.
+   */
+  async getUsageToday(): Promise<UsageToday | null> {
+    const day = seoulYmd(this.now());
+    const from = new Date(`${day}T00:00:00+09:00`).toISOString();
+    try {
+      const [rows, tasks] = await Promise.all([
+        this.call(
+          `student_usage_daily?select=anthropic_usd,stt_seconds,notes_usd&day=eq.${day}&limit=1`,
+        ),
+        this.call(`tasks?select=id&kind=eq.agent&created_at=gte.${from}`),
+      ]);
+      if (!Array.isArray(rows) || !Array.isArray(tasks)) return null;
+      const r = (rows[0] ?? {}) as Record<string, unknown>;
+      const n = (v: unknown) => Number(v ?? 0);
+      return {
+        aiUsd: n(r.anthropic_usd),
+        sttSeconds: n(r.stt_seconds),
+        notesUsd: n(r.notes_usd),
+        webTasks: tasks.length,
+      };
+    } catch {
+      return null;
+    }
   }
 
   async getWeek(start: string = weekStart(new Date())): Promise<WeekView> {
@@ -359,7 +395,7 @@ export class SupabaseProvider implements DataProvider {
 
   /** 대화 화면의 첫 상태. 재연결 때도 이걸로 놓친 행을 다시 읽는다. */
   async loadChat(): Promise<ChatSnapshot> {
-    const [messages, tasks, approvals, orders, steps, state] = await Promise.all([
+    const [messages, tasks, approvals, orders, state] = await Promise.all([
       this.call(
         'messages?select=id,direction,body,card,card_ref,created_at,read_at&order=created_at.desc&limit=50',
       ),
@@ -367,17 +403,15 @@ export class SupabaseProvider implements DataProvider {
         'tasks?select=id,goal,status,created_at,finished_at&order=created_at.desc&limit=20',
       ),
       // 카드 줄에 쓰는 evidence 조각만 json 경로로 읽는다(D-243). 화면 캡처 id·identity·grants는 안 읽는다.
+      // 넘겨받기 행의 phase·deadline_at은 손댈 화면이 살아 있는지 가르는 데 쓴다(D-262)
       // fields는 배열이라 PostgREST가 원소 안을 고르지 못해 칸마다 해시가 같이 오고, 앱은 쓰지 않고 버린다
       this.call(
-        'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission&status=eq.pending',
+        'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission,phase:evidence->phase,deadline_at:evidence->deadline_at&status=eq.pending',
       ),
       // 지시 허가로 카드 없이 실행한 기록(036, 결정 10). 열이 없는 DB면 비운다(대기 승인은 그대로)
       this.call(
         'approvals?select=id,task_id,tier,action,summary,status,basis,decided_at,order:evidence->order&basis=eq.order&order=decided_at.desc&limit=50',
       ).catch(() => []),
-      this.call(
-        'task_steps?select=id,task_id,action,target,result,created_at&order=id.desc&limit=200',
-      ),
       this.call('conversation_state?select=typing_until&limit=1'),
     ]);
     return {
@@ -387,12 +421,11 @@ export class SupabaseProvider implements DataProvider {
         ...(approvals as ChatSnapshot['approvals']),
         ...((orders ?? []) as ChatSnapshot['approvals']),
       ],
-      steps: (steps as ChatSnapshot['steps']).reverse(),
       typingUntil: (state as { typing_until: string | null }[] | null)?.[0]?.typing_until ?? null,
     };
   }
 
-  /** messages/tasks/approvals/task_steps/conversation_state 변경을 받는다. 돌려주는 함수가 구독 해제다. */
+  /** messages/tasks/approvals/conversation_state 변경을 받는다. 돌려주는 함수가 구독 해제다. */
   watchChat(
     onChange: (c: TableChange & { table: ChatTable }) => void,
     onOpen?: () => void,
@@ -407,7 +440,7 @@ export class SupabaseProvider implements DataProvider {
         onOpen,
         onClose,
       },
-      ['messages', 'tasks', 'approvals', 'task_steps', 'conversation_state'],
+      ['messages', 'tasks', 'approvals', 'conversation_state'],
       (c) => onChange(c as TableChange & { table: ChatTable }),
     );
   }

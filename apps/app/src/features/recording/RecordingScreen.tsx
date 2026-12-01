@@ -12,9 +12,10 @@ import {
 import { BottomEdge } from '../../components/BottomEdge';
 import { Glass, GlassChip } from '../../components/glass';
 import { Icon } from '../../components/icons';
+import { Button, Notice, TAB_TITLE_VARIANT } from '../../components/display';
 import { BottomSheet } from '../../components/input';
 import { Screen } from '../../components/Screen';
-import { Text, useReduceMotion, useTheme } from '../../theme';
+import { RADIUS, SPACE, Text, useReduceMotion, useTheme } from '../../theme';
 import { TAB_BAR_CLEARANCE } from '../nav/routes';
 import { REC_CONSENT } from './recConsent';
 import type { StartResult } from './recordingController';
@@ -34,9 +35,9 @@ import {
   SCREEN_TITLE,
   startNotice,
   type Control,
-  type Notice,
+  type Notice as NoticeData,
 } from './recordingView';
-import { CARD_PAD, CARD_RADIUS, NoticeRow, SmallAction, StatusChip } from './recordingParts';
+import { StatusChip } from './recordingParts';
 import { useRecordingRows } from './useRecordingRows';
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 분기를 뺀다.
@@ -87,7 +88,7 @@ function Shell({
   return (
     <Screen bottom={false}>
       <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
-        <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
+        <Text variant={TAB_TITLE_VARIANT} accessibilityRole="header">
           {SCREEN_TITLE}
         </Text>
         <Text variant="subhead" plain style={{ color: colors.fg2, marginTop: 4 }}>
@@ -282,10 +283,12 @@ function PairControls({
 
 /** 상태 칸의 시작 실패 알림과 그 행동(설정 열기·다시 시도). */
 function useStartNotice(retry: () => void) {
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<NoticeData | null>(null);
   const node = notice ? (
-    <NoticeRow
-      notice={notice}
+    <Notice
+      tone={notice.tone}
+      text={notice.text}
+      actionLabel={notice.action?.label}
       onAction={() => (notice.action?.kind === 'settings' ? void Linking.openSettings() : retry())}
     />
   ) : null;
@@ -340,7 +343,7 @@ function RecordingIdle() {
           </Text>
         </View>
         {err.node}
-        {lowSpace ? <NoticeRow notice={LOW_SPACE_NOTICE} /> : null}
+        {lowSpace ? <Notice tone={LOW_SPACE_NOTICE.tone} text={LOW_SPACE_NOTICE.text} /> : null}
         {has ? (
           <View style={{ gap: 8, marginTop: 8 }}>
             <Text variant="headline" accessibilityRole="header">
@@ -360,14 +363,16 @@ function RecordingIdle() {
       <BottomSheet
         visible={asking}
         title={REC_CONSENT.title}
-        actionLabel={REC_CONSENT.agree}
-        onAction={() => {
-          agree();
-          setAsking(false);
-          void begin();
+        action={{
+          label: REC_CONSENT.agree,
+          onPress: () => {
+            agree();
+            setAsking(false);
+            void begin();
+          },
         }}
-        secondaryLabel={REC_CONSENT.cancel}
-        onSecondary={() => setAsking(false)}
+        cancelLabel={REC_CONSENT.cancel}
+        onCancel={() => setAsking(false)}
       >
         <ConsentLines />
       </BottomSheet>
@@ -393,7 +398,7 @@ function RecentCard({
     st.tone === 'error' ? colors.destructive : st.tone === 'warn' ? colors.chkFg : colors.fg2;
   return (
     <View
-      style={{ borderRadius: CARD_RADIUS, backgroundColor: colors.bubbleIn, overflow: 'hidden' }}
+      style={{ borderRadius: RADIUS.card, backgroundColor: colors.bubbleIn, overflow: 'hidden' }}
     >
       <Pressable
         accessibilityRole="button"
@@ -401,7 +406,7 @@ function RecentCard({
         accessibilityHint="정리 보기"
         onPress={() => router.push({ pathname: '/record-done', params: { id: m.id } })}
         style={({ pressed }) => ({
-          paddingHorizontal: CARD_PAD,
+          paddingHorizontal: SPACE.l,
           paddingTop: 14,
           paddingBottom: st.canRetry ? 8 : 14,
           gap: 4,
@@ -430,8 +435,13 @@ function RecentCard({
         </View>
       </Pressable>
       {st.canRetry ? (
-        <View style={{ paddingHorizontal: CARD_PAD, paddingBottom: 14 }}>
-          <SmallAction label="다시 올리기" onPress={() => onRetry(row)} />
+        <View style={{ paddingHorizontal: SPACE.l, paddingBottom: 14 }}>
+          <Button
+            variant="secondary"
+            layout="inline"
+            title="다시 올리기"
+            onPress={() => onRetry(row)}
+          />
         </View>
       ) : null}
     </View>
@@ -600,7 +610,7 @@ function RecordingActive({ rec }: { rec: Recording }) {
         ) : null}
       </View>
 
-      {warned ? <NoticeRow notice={LONG_NOTICE} /> : null}
+      {warned ? <Notice tone={LONG_NOTICE.tone} text={LONG_NOTICE.text} /> : null}
 
       <View style={{ alignItems: 'center', gap: 10, marginTop: 4 }}>
         {marks.length ? (

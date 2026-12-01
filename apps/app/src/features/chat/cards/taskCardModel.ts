@@ -35,52 +35,21 @@ export function formatRemaining(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export type StepState = 'done' | 'active' | 'todo';
-
-export interface TaskStep {
-  label: string;
-  state: StepState;
-  /** task_steps.created_at을 서울 시각 HH:MM으로. 없으면 시각 칸을 비운다 */
-  time?: string;
-}
-
-const SEOUL_MS = 9 * 3600_000;
-
-/** task_steps 시각을 서울(UTC+9, 서머타임 없음) HH:MM으로. 없거나 읽지 못하면 undefined. */
-export function stepTime(iso: string | null | undefined): string | undefined {
-  if (!iso) return undefined;
-  const ms = Date.parse(iso.replace(/\.\d+/, ''));
-  if (Number.isNaN(ms)) return undefined;
-  const d = new Date(ms + SEOUL_MS);
-  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-}
-
-export type TimelineDot = 'done' | 'current' | 'next';
-
-export interface TimelineRow {
-  key: string;
-  time: string;
-  label: string;
-  dot: TimelineDot;
-  bold: boolean;
-  dim: boolean;
-}
-
-const DOT: Record<StepState, TimelineDot> = { done: 'done', active: 'current', todo: 'next' };
-
-/** 단계 기록 한 줄씩(시각 46 · 점 18 · 내용). 대화 작업 카드와 라이브 뷰 시트가 같이 쓴다. */
-export function timelineRows(steps: TaskStep[]): TimelineRow[] {
-  return steps.map((s, i) => ({
-    key: `${i}-${s.label}`,
-    time: s.time ?? '',
-    label: s.label,
-    dot: DOT[s.state],
-    bold: s.state === 'active',
-    dim: s.state === 'todo',
-  }));
-}
-
-/** 현재 단계 점등. 150ms, 동작 줄이기면 크기 변화 없이 크로스페이드만. */
-export function stepMotion(reduce: boolean): { kind: 'pop' | 'fade'; ms: 150 } {
-  return { kind: reduce ? 'fade' : 'pop', ms: 150 };
+/**
+ * 넘겨받기 카드 문구(D-262). 학생이 손댈 화면이 살아 있을 때만 '직접 필요'다.
+ * 시간이 지나 대기 상태가 됐으면(stalled) 딱지 없이 멈춤 안내만 하고 라이브 뷰 버튼을 두지 않는다.
+ * 서버 사유 문구('학생이 직접 해야 하는 단계입니다.')는 그때 쓰지 않는다. 서버 문구 자체는 다음 카드 몫이다.
+ */
+export function handoffCopy(
+  reason: string,
+  stalled: boolean,
+): { tag: string | null; title: string; body: string; openLive: boolean } {
+  return stalled
+    ? {
+        tag: null,
+        title: '작업이 중간에 멈췄어요.',
+        body: '시간이 오래 걸려서 멈췄어요. 다시 시키려면 대화에서 한 번 더 말씀해 주세요.',
+        openLive: false,
+      }
+    : { tag: '직접 필요', title: reason, body: '끝내면 Labre가 이어서 진행해요.', openLive: true };
 }

@@ -1,22 +1,21 @@
 import { View } from 'react-native';
 import { Button } from '../../../components/display';
 import { Text, useTheme } from '../../../theme';
-import type { TaskStep } from './taskCardModel';
-import { TaskTimeline } from './TaskTimeline';
 
 /**
- * 작업 진행 카드(받은 말풍선 색, 모서리 22). 단계 기록 + 라이브 뷰·중지.
+ * 작업 진행 카드(받은 말풍선 색, 모서리 22). 제목 + 한 줄 상태 + 라이브 뷰·중지.
+ * 단계 목록은 그리지 않는다(D-262, 내부 도구 이름이 보이지 않게). 라이브 뷰는 볼 화면이 있을 때만(onOpenLive).
  * 그 작업의 승인이 대기 중이면 버튼을 숨긴다(actions=false): 위쪽 '작업 중' 칩과 승인 카드의 취소가 맡는다.
  */
 export function TaskCard({
   title,
-  steps,
+  line,
   actions = true,
   onOpenLive,
   onStop,
 }: {
   title: string;
-  steps: TaskStep[];
+  line: string;
   actions?: boolean;
   onOpenLive?: () => void;
   onStop: () => void;
@@ -31,8 +30,10 @@ export function TaskCard({
         <Text variant="bodyStrong" style={{ fontWeight: '700' }}>
           {title}
         </Text>
+        <Text variant="subhead" style={{ color: colors.fg2 }}>
+          {line}
+        </Text>
       </View>
-      <TaskTimeline steps={steps} />
       {actions ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {onOpenLive ? (

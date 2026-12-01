@@ -8,9 +8,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, readJson, withGitLock, withLock, writeAtomic } from './lock.mjs';
 import { LANE_DIRS, SECURITY, TRAILER, packageDirs } from './scope.mjs';
+import { EPICS, onCardCreated } from './dash.mjs';
 import { mark } from './timing.mjs';
 
 const KEYS = ['id', 'title', 'milestone', 'lane', 'deps', 'model', 'effort', 'risk', 'paths', 'docs', 'acceptance', 'verify'];
+// 개발 대시보드용(선택): epic은 큰 일 id, plain은 주인이 바로 읽을 쉬운 말 한 줄. 없으면 경고만 하고 등록한다
+const DASH_KEYS = ['epic', 'plain'];
 const MODELS = ['haiku', 'sonnet', 'opus'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -30,7 +33,16 @@ export function validateCard(card, backlog, { packages, checkDoc } = {}) {
   const warnings = [];
   const bad = (m) => errors.push(m);
   if (!card || typeof card !== 'object' || Array.isArray(card)) return { errors: ['카드는 JSON 객체여야 한다'], warnings };
-  for (const k of Object.keys(card)) if (!KEYS.includes(k)) bad(`모르는 키: ${k}`);
+  for (const k of Object.keys(card)) if (!KEYS.includes(k) && !DASH_KEYS.includes(k)) bad(`모르는 키: ${k}`);
+  if (card.epic === undefined) warnings.push(`epic 없음: 대시보드에서 '분류 안 됨'으로 보인다(큰 일 표: ${EPICS.join(', ')})`);
+  else if (typeof card.epic !== 'string' || !/^[a-z][a-z0-9-]{1,31}$/.test(card.epic)) bad('epic: 영문 소문자로 된 큰 일 id(chat, ui …)');
+  else if (!EPICS.includes(card.epic)) warnings.push(`epic ${card.epic}는 큰 일 표(${EPICS.join(', ')})에 없다. 새 큰 일이면 대시보드에 따로 알린다`);
+  if (card.plain === undefined) warnings.push('plain 없음: 대시보드에 쉬운 말 제목 없이 카드 번호만 보인다');
+  else if (typeof card.plain !== 'string' || !card.plain.trim() || /\n/.test(card.plain)) bad('plain: 쉬운 말 한 줄 문자열');
+  else {
+    if ([...card.plain.trim()].length > 40) warnings.push(`plain이 ${[...card.plain.trim()].length}자다. 30자 안팎으로 줄인다`);
+    if (/^[A-Za-z0-9]/.test(card.plain.trim())) warnings.push('plain이 카드 번호나 영문 개발 용어로 시작한다. 주인이 바로 읽을 우리말로 시작한다');
+  }
   if (typeof card.title !== 'string' || !card.title.trim() || /\n/.test(card.title)) bad('title: 한 줄 문자열');
   if (typeof card.milestone !== 'string' || !/^[A-Z][A-Z0-9]*$/.test(card.milestone)) bad('milestone: 대문자로 시작하는 짧은 이름(D, M1, H)');
   if (!Object.hasOwn(LANE_DIRS, card.lane)) bad(`lane: ${Object.keys(LANE_DIRS).join('|')}`);
@@ -85,14 +97,16 @@ export function registerCard(input, { root = ROOT, commit = true, dryRun = false
     const backlog = readJson(file, []);
     const { errors, warnings } = validateCard(input, backlog, { packages, checkDoc });
     if (errors.length) throw Object.assign(new Error(errors.join('\n')), { code: 'INVALID' });
-    const card = { id: input.id ?? nextId(backlog, input.milestone) };
-    for (const k of KEYS.slice(1)) card[k] = input[k] ?? [];
+    const card = { id: input.id ?? nextId(backlog, input.milestone), title: input.title };
+    for (const k of DASH_KEYS) if (input[k] !== undefined) card[k] = k === 'plain' ? input[k].trim() : input[k];
+    for (const k of KEYS.slice(2)) card[k] = input[k] ?? [];
     card.verify = input.verify.trim();
     if (!dryRun) writeAtomic(file, formatBacklog([...backlog, card]));
     return { card, warnings };
   }, { root });
   if (dryRun) return { id: card.id, card, warnings, sha: null };
   mark(card.id, 'card_created', {}, { root });
+  onCardCreated(card, { root }); // 대시보드 card upsert(queued). 원 제목·acceptance·paths는 보내지 않는다
   let sha = null;
   if (commit) {
     const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

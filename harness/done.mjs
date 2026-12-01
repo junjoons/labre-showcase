@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { withGitLock, withLock, writeAtomic } from './lock.mjs';
 import { SECURITY, TRAILER, claimsPath, rulingCount, scopeSpecs } from './scope.mjs';
+import { onCardDone } from './dash.mjs';
 import { mark } from './timing.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -50,6 +51,7 @@ function recordState() {
   });
 }
 
+let sha = null;
 if (result === 'pass') {
   const ok = withGitLock(() => {
     const changed = scan();
@@ -73,7 +75,8 @@ if (result === 'pass') {
     const list = [...files];
     git('add', '-A', '--', ...list);
     git('commit', '--only', '-m', `${id}: ${s.title}\n\n${oneLine}\n\n${TRAILER}`, '--', ...list);
-    console.log(`${id} pass: ${git('rev-parse', '--short', 'HEAD').trim()} (${list.length}개 파일)`);
+    sha = git('rev-parse', '--short', 'HEAD').trim();
+    console.log(`${id} pass: ${sha} (${list.length}개 파일)`);
     return true;
   });
   if (!ok) process.exit(1);
@@ -82,6 +85,7 @@ if (result === 'pass') {
   console.log(`${id} blocked`);
 }
 mark(id, 'done', { status: result });
+onCardDone(id, result, { commit: sha }, { root }); // 대시보드 카드 끝(실시간). note는 싣지 않는다
 if (result === 'pass' && s.risk === 'high') {
   // R-011: 라운드 밖 빌더도 risk high면 보안 리뷰가 필수다. 라운드는 워크플로가 붙이고, 밖이면 호출자가 따로 돌린다
   mark(id, 'review_required');

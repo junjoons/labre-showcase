@@ -19,6 +19,24 @@ describe('MockProvider', () => {
     expect((await p.getWeek('2026-03-09')).needsCheck).toHaveLength(1);
   });
 
+  it('D-252: 오늘 사용량은 고정값, 데이터로 바꾸거나 모름(null)으로 둘 수 있다', async () => {
+    expect(await new MockProvider(clock).getUsageToday()).toEqual({
+      aiUsd: 0.42,
+      sttSeconds: 38 * 60,
+      notesUsd: 0.3,
+      webTasks: 2,
+    });
+    expect(await new MockProvider(clock, undefined, { usage: null }).getUsageToday()).toBeNull();
+  });
+
+  it('D-250: 학과·학년 저장은 프로필에 남는다', async () => {
+    const p = new MockProvider(clock, { name: '', department: null, grade: null });
+    await p.saveProfile({ department: '전자공학부', grade: 3 });
+    expect(await p.getProfile()).toMatchObject({ department: '전자공학부', grade: 3 });
+    await p.saveProfile({ grade: 4 });
+    expect(await p.getProfile()).toMatchObject({ department: '전자공학부', grade: 4 });
+  });
+
   it('해당 안 됨 신고는 목록에서 빼고 되돌리면 복구한다', async () => {
     const p = new MockProvider(clock);
     await p.reportNotApplicable('dl-circuit-w1', 'not-target');

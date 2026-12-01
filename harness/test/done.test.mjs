@@ -15,7 +15,7 @@ function repo(claims) {
   const root = mkdtempSync(join(tmpdir(), 'labre-done-'));
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' });
   for (const d of ['harness', 'services/worker/src', 'services/mailer/src']) mkdirSync(join(root, d), { recursive: true });
-  for (const f of ['done.mjs', 'scope.mjs', 'lock.mjs', 'timing.mjs']) copyFileSync(join(HERE, f), join(root, 'harness', f));
+  for (const f of ['done.mjs', 'scope.mjs', 'lock.mjs', 'timing.mjs', 'dash.mjs']) copyFileSync(join(HERE, f), join(root, 'harness', f));
   writeFileSync(join(root, 'services/worker/package.json'), '{"name":"@labre/worker"}');
   writeFileSync(join(root, 'services/mailer/package.json'), '{"name":"@labre/mailer"}');
   writeFileSync(join(root, 'services/worker/src/a.ts'), '1');

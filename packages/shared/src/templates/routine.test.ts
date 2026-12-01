@@ -6,7 +6,7 @@ import {
   ROUTINE_LIMIT_TEXT,
   ROUTINE_SAVE_FAILED,
   ROUTINE_SAVE_FAILED_AGAIN,
-  SYSTEM_ROUTINES,
+  SENT_SYSTEM_ROUTINES,
   describeRoutine,
   routineCancelledMessage,
   routineClarifyText,
@@ -119,7 +119,13 @@ describe('고정 문구(D-59)', () => {
       { ref: 'r1', view: { ...weekly, status: 'paused' }, next: null },
     ]);
     expect(text).toContain('매주 월 09:00 · 이번 주 마감 · 꺼짐');
-    for (const s of SYSTEM_ROUTINES) expect(text).toContain(s.description);
+    for (const s of SENT_SYSTEM_ROUTINES) expect(text).toContain(s.description);
+  });
+  it('D-254: 보내지 않는 월요일 주간 브리핑은 기본 알림에 없다', () => {
+    const defaults = routineListText([]).split('기본 알림')[1]!;
+    expect(defaults).toContain('마감 전날 18:00 · 다음 날 마감 묶음');
+    expect(defaults).not.toMatch(/브리핑|월요일|매주 월/);
+    expect(SENT_SYSTEM_ROUTINES.map((s) => s.ref)).toEqual(['system:d1']);
   });
   it('되묻기와 알림 글', () => {
     expect(routineClarifyText('ampm', ['오전 3시', '오후 3시'])).toBe(

@@ -1,10 +1,24 @@
-import { ScrollView, View } from 'react-native';
-import { ProgressBar } from '../../components/input';
+import { useState } from 'react';
+import { ScrollView, Settings, View } from 'react-native';
+import { BottomSheet, ProgressBar } from '../../components/input';
 import { Button, Card } from '../../components/display';
 import { Text, useTheme } from '../../theme';
 import { Logo } from '../../components/Logo';
 import { Screen } from '../../components/Screen';
 import { DeletionNotice } from '../auth/DeletionNotice';
+import { DEMO } from './demo';
+import { ONBOARDING_TOTAL, stepNumber } from './onboardingModel';
+
+// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 분기를 뺀다.
+declare const process: { env: { EXPO_PUBLIC_QA?: string } };
+// QA 빌드 전용 -qaSheet demo: 체험 확인 시트를 연 채로 연다(D-257).
+const qaDemoOpen: () => boolean =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? () =>
+        (require('../../qa/qaScenes') as typeof import('../../qa/qaScenes')).readQaSheet((k) =>
+          Settings.get(k),
+        ) === 'demo'
+    : () => false;
 
 // S-01 온보딩 시작 (Onboarding-1). 정적 화면이라 데이터 의존이 없다.
 const VALUE_ROWS: { title: string; sub: string }[] = [
@@ -13,12 +27,27 @@ const VALUE_ROWS: { title: string; sub: string }[] = [
   { title: '교수님이 말로 바꾼 일정도 바로', sub: '수업 녹음에서 공지만 찾아 확인을 받아요' },
 ];
 
-// DECISIONS 스펙 충돌 해석: 잠금 안내는 이 문구를 쓴다. "Labre도 못 본다"는 쓰지 않는다.
-const LOCK_NOTE =
-  '비밀번호는 기기에서 암호화돼요. AI는 절대 볼 수 없고, 등록한 사이트에 입력할 때만 보안 입력기가 풀어요';
-
-export function Start({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+export function Start({
+  onStart,
+  onSkip,
+  onDemo,
+}: {
+  onStart: () => void;
+  onSkip: () => void;
+  /** 확인 시트에서 체험을 고르면 부른다. RPC와 다음 단계는 호출한 쪽 몫. */
+  onDemo: () => Promise<boolean>;
+}) {
   const { colors } = useTheme();
+  const [sheet, setSheet] = useState(qaDemoOpen);
+  const [busy, setBusy] = useState(false);
+  const [demoError, setDemoError] = useState(false);
+  const confirmDemo = async () => {
+    setBusy(true);
+    const ok = await onDemo();
+    setBusy(false);
+    setDemoError(!ok);
+    if (ok) setSheet(false);
+  };
   return (
     <Screen>
       <ScrollView
@@ -27,7 +56,7 @@ export function Start({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
       >
         <DeletionNotice />
 
-        <ProgressBar step={1} total={3} />
+        <ProgressBar step={stepNumber('/onboarding')} total={ONBOARDING_TOTAL} />
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Logo size={30} />
@@ -75,15 +104,26 @@ export function Start({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
           </Card>
         </View>
 
-        <Text variant="subhead" style={{ color: colors.fg2 }} accessibilityLabel={LOCK_NOTE}>
-          {LOCK_NOTE}
-        </Text>
-
         <View style={{ gap: 8 }}>
-          <Button large title="시작하기 · 1분" onPress={onStart} />
+          <Button title="시작하기 · 1분" onPress={onStart} />
           <Button variant="ghost" title="이미 쓰고 있어요" onPress={onSkip} />
+          <Button variant="ghost" title={DEMO.link} onPress={() => setSheet(true)} />
         </View>
       </ScrollView>
+      <BottomSheet
+        visible={sheet}
+        title={DEMO.sheetTitle}
+        action={{ label: DEMO.confirm, disabled: busy, onPress: () => void confirmDemo() }}
+        cancelLabel={DEMO.cancel}
+        onCancel={() => {
+          setSheet(false);
+          setDemoError(false);
+        }}
+      >
+        <Text variant="subhead" style={{ color: colors.fg2, marginBottom: 8 }}>
+          {demoError ? DEMO.failed : DEMO.sheetBody}
+        </Text>
+      </BottomSheet>
     </Screen>
   );
 }

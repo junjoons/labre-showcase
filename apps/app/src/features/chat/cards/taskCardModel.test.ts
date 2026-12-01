@@ -5,9 +5,7 @@ import {
   approvalScope,
   canApprove,
   formatRemaining,
-  stepMotion,
-  stepTime,
-  timelineRows,
+  handoffCopy,
 } from './taskCardModel';
 
 describe('approvalScope', () => {
@@ -56,43 +54,23 @@ describe('formatRemaining', () => {
   });
 });
 
-describe('stepTime', () => {
-  it('task_steps 시각을 서울 시각 HH:MM으로', () => {
-    expect(stepTime('2026-03-04T00:05:00Z')).toBe('09:05');
-    expect(stepTime('2026-03-04T15:41:12.123456+00:00')).toBe('00:41');
+describe('handoffCopy', () => {
+  it('손댈 화면이 있으면 직접 필요 딱지와 사유', () => {
+    expect(handoffCopy('보안 문자는 직접 입력해 주세요', false)).toEqual({
+      tag: '직접 필요',
+      title: '보안 문자는 직접 입력해 주세요',
+      body: '끝내면 Labre가 이어서 진행해요.',
+      openLive: true,
+    });
   });
-  it('시각이 없거나 읽지 못하면 비운다(지어내지 않음)', () => {
-    expect(stepTime(null)).toBeUndefined();
-    expect(stepTime(undefined)).toBeUndefined();
-    expect(stepTime('언젠가')).toBeUndefined();
-  });
-});
-
-describe('timelineRows', () => {
-  it('완료는 회색 점, 현재는 잉크 점+링+굵게, 다음은 빈 점·흐린 글자. 초록 없음', () => {
-    const rows = timelineRows([
-      { label: '공지 확인', state: 'done', time: '09:05' },
-      { label: '작성', state: 'active' },
-      { label: '제출', state: 'todo' },
-    ]);
-    expect(rows).toEqual([
-      {
-        key: '0-공지 확인',
-        time: '09:05',
-        label: '공지 확인',
-        dot: 'done',
-        bold: false,
-        dim: false,
-      },
-      { key: '1-작성', time: '', label: '작성', dot: 'current', bold: true, dim: false },
-      { key: '2-제출', time: '', label: '제출', dot: 'next', bold: false, dim: true },
-    ]);
-  });
-});
-
-describe('stepMotion', () => {
-  it('점등은 150ms, 동작 줄이기면 크로스페이드만', () => {
-    expect(stepMotion(false)).toEqual({ kind: 'pop', ms: 150 });
-    expect(stepMotion(true)).toEqual({ kind: 'fade', ms: 150 });
+  it('시간이 지나 멈춘 작업은 딱지 없이 멈춤 안내, 라이브 뷰 버튼 없음', () => {
+    const c = handoffCopy('학생이 직접 해야 하는 단계입니다.', true);
+    expect(c).toEqual({
+      tag: null,
+      title: '작업이 중간에 멈췄어요.',
+      body: '시간이 오래 걸려서 멈췄어요. 다시 시키려면 대화에서 한 번 더 말씀해 주세요.',
+      openLive: false,
+    });
+    expect(JSON.stringify(c)).not.toContain('직접');
   });
 });

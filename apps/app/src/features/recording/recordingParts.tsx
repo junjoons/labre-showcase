@@ -1,45 +1,13 @@
 // 녹음 화면들(녹음 탭·수업 정리·일정 확인 카드·대화 수업 정리 카드)이 함께 쓰는 부품(D-239).
+// D-257: 읽는 면(옛 Panel)은 공용 Card kind panel·bubble, 버튼(옛 CardButton·SmallAction)은 공용 Button layout card·inline,
+// 알림 줄(옛 NoticeRow)은 공용 Notice로 옮겼다. 여기에는 녹음에만 쓰는 구역 제목·인용·유리 상태 칩이 남는다.
 // 원칙: 유리는 내용 위에 떠 있는 층(위 띠·아래 조작·상태 칩·시트)에만, 읽는 면(요약·인용·카드)은 불투명.
 // 모서리·여백·글자 위계는 대화 작업 카드(TaskCard: 22·16·footnote 이름표 + bodyStrong 제목)와 같다.
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { TOUCH_MIN } from '../../components/display';
+import { StyleSheet, View } from 'react-native';
 import { Glass } from '../../components/glass';
 import { Icon } from '../../components/icons';
 import { Text, useTheme } from '../../theme';
-import type { Notice } from './recordingView';
-
-/** 카드 모서리(대화 작업 카드와 같은 22)와 안쪽 여백 16. */
-export const CARD_RADIUS = 22;
-export const CARD_PAD = 16;
-
-/** 읽는 면: 불투명. bubble은 대화 안(받은 말풍선 색), surface는 묶음 바탕 위. */
-export function Panel({
-  children,
-  tone = 'surface',
-  style,
-}: {
-  children: ReactNode;
-  tone?: 'surface' | 'bubble';
-  style?: StyleProp<ViewStyle>;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={[
-        {
-          backgroundColor: tone === 'bubble' ? colors.bubbleIn : colors.surface,
-          borderRadius: CARD_RADIUS,
-          padding: CARD_PAD,
-          gap: 10,
-        },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
-}
 
 /** 제목이 있는 본문 구역. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -74,153 +42,6 @@ export function QuoteBlock({ label, quote }: { label: string; quote: string }) {
         {`“${quote}”`}
       </Text>
     </View>
-  );
-}
-
-/** 알림 줄: 아이콘 + 글 + (있으면) 행동 버튼. 녹음 화면의 오류·경고는 모두 이 모양(D-238). */
-export function NoticeRow({ notice, onAction }: { notice: Notice; onAction?: () => void }) {
-  const { colors } = useTheme();
-  const tint =
-    notice.tone === 'error'
-      ? colors.destructive
-      : notice.tone === 'warn'
-        ? colors.chkFg
-        : colors.fg2;
-  const bg =
-    notice.tone === 'error'
-      ? colors.destructiveSoft
-      : notice.tone === 'warn'
-        ? colors.chkBg
-        : colors.bubbleIn;
-  return (
-    <View
-      accessibilityRole={notice.tone === 'error' ? 'alert' : undefined}
-      style={{ flexDirection: 'row', gap: 10, borderRadius: 18, padding: 14, backgroundColor: bg }}
-    >
-      <View style={{ paddingTop: 2 }}>
-        <Icon name="alert" size={20} color={tint} />
-      </View>
-      <View style={{ flex: 1, gap: 10 }}>
-        <Text variant="subhead" style={{ color: colors.fg }}>
-          {notice.text}
-        </Text>
-        {notice.action && onAction ? (
-          <SmallAction label={notice.action.label} onPress={onAction} />
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-export function SmallAction({ label, onPress }: { label: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        alignSelf: 'flex-start',
-        minHeight: TOUCH_MIN,
-        borderRadius: 22,
-        paddingHorizontal: 16,
-        justifyContent: 'center',
-        backgroundColor: colors.fill,
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      <Text variant="headline" style={{ fontWeight: '600' }}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** 카드 안 버튼: 같은 너비로 나란히(누를 수 있는 것이 분명하게 채운 캡슐). */
-export function CardButton({
-  title,
-  onPress,
-  primary,
-  disabled,
-}: {
-  title: string;
-  onPress: () => void;
-  primary?: boolean;
-  disabled?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        minHeight: TOUCH_MIN,
-        borderRadius: TOUCH_MIN / 2,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: primary ? colors.accent : colors.fill,
-        opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
-      })}
-    >
-      <Text
-        variant="headline"
-        numberOfLines={2}
-        style={{ color: primary ? colors.accentFg : colors.fg, textAlign: 'center' }}
-      >
-        {title}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** 떠 있는 조작 캡슐(52). primary는 초록 채움(유리 위에 유리 없음: 묶음 안에서 단색), 아니면 유리. */
-export function FloatingButton({
-  title,
-  onPress,
-  primary,
-}: {
-  title: string;
-  onPress: () => void;
-  primary?: boolean;
-}) {
-  const { colors } = useTheme();
-  const label = (
-    <Text
-      variant="headline"
-      numberOfLines={2}
-      style={{ color: primary ? colors.accentFg : colors.fg, textAlign: 'center' }}
-    >
-      {title}
-    </Text>
-  );
-  const box: ViewStyle = {
-    minHeight: 52,
-    borderRadius: 26,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  };
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, opacity: primary && pressed ? 0.8 : 1 })}
-    >
-      {/* flexGrow: 나란한 두 캡슐 중 한쪽이 두 줄이 되어도 높이가 같다 */}
-      {primary ? (
-        <View style={[box, { flexGrow: 1, backgroundColor: colors.accent }]}>{label}</View>
-      ) : (
-        <Glass interactive style={[box, { flexGrow: 1 }]}>
-          {label}
-        </Glass>
-      )}
-    </Pressable>
   );
 }
 

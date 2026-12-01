@@ -45,7 +45,7 @@ export function TesterNotice({ onClose }: { onClose: () => void }) {
             </Text>
           </View>
         ) : null}
-        <Button large title={TESTER_NOTICE.close} onPress={onClose} />
+        <Button title={TESTER_NOTICE.close} onPress={onClose} />
       </ScrollView>
     </Screen>
   );

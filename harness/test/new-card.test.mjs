@@ -12,6 +12,8 @@ const NEW_CARD = fileURLToPath(new URL('../new-card.mjs', import.meta.url));
 const PKGS = new Set(['@labre/app', '@labre/worker']);
 const base = (o = {}) => ({
   title: '설정 화면 토글 라벨 고침',
+  epic: 'ui',
+  plain: '설정 화면 스위치 이름 바로잡기',
   milestone: 'D',
   lane: 'app',
   deps: [],
@@ -125,4 +127,30 @@ test('CLI: 검사에 실패하면 종료 코드 1과 이유를 낸다', () => {
   const out = spawnSync(process.execPath, [NEW_CARD, '{"title":"x"}', '--dry-run'], { encoding: 'utf8' });
   assert.equal(out.status, 1);
   assert.match(out.stderr, /lane/);
+});
+
+test('대시보드 필드: epic·plain을 받아 한 줄 형식으로 넣고, 없거나 어긋나면 경고만 한다', () => {
+  const { epic, plain, ...bare } = base();
+  const none = validateCard(bare, EXISTING, { packages: PKGS });
+  assert.deepEqual(none.errors, []);
+  assert.match(none.warnings.join('\n'), /epic 없음/);
+  assert.match(none.warnings.join('\n'), /plain 없음/);
+  const odd = validateCard(base({ epic: 'billing', plain: 'D-12 harness dash 연결을 아주 길게 늘여 쓴 설명 문장으로 사십 자를 넘겨 본다' }), EXISTING, { packages: PKGS });
+  assert.deepEqual(odd.errors, []);
+  assert.match(odd.warnings.join('\n'), /billing.*큰 일 표/);
+  assert.match(odd.warnings.join('\n'), /30자 안팎/);
+  assert.match(odd.warnings.join('\n'), /카드 번호나 영문/);
+  assert.match(validateCard(base({ epic: 'UI 다듬기' }), EXISTING, { packages: PKGS }).errors.join(), /epic/);
+  assert.match(validateCard(base({ plain: 'a\nb' }), EXISTING, { packages: PKGS }).errors.join(), /plain/);
+  assert.deepEqual(validateCard(base(), EXISTING, { packages: PKGS }).warnings, []);
+
+  const root = repo();
+  const r = registerCard(base({ plain: ' 설정 화면 스위치 이름 바로잡기 ' }), { root, packages: PKGS });
+  assert.equal(r.card.epic, 'ui');
+  assert.equal(r.card.plain, '설정 화면 스위치 이름 바로잡기');
+  assert.deepEqual(Object.keys(r.card).slice(0, 4), ['id', 'title', 'epic', 'plain']);
+  const r2 = registerCard(bare, { root, packages: PKGS, commit: false });
+  assert.equal('epic' in r2.card || 'plain' in r2.card, false); // 없는 필드를 빈 배열로 채우지 않는다
+  const text = readFileSync(join(root, 'harness/backlog.json'), 'utf8');
+  assert.equal(text, formatBacklog(JSON.parse(text)));
 });

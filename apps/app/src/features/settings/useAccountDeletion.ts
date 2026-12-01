@@ -6,7 +6,6 @@ import { appleReauth } from '../auth/appleReauth';
 import { useAuth } from '../auth/AuthContext';
 import { deletionNotice } from '../auth/deletionNoticeStore';
 import { useOnboarding } from '../onboarding/OnboardingContext';
-import { usePlan } from '../plan/PlanContext';
 import { useRecording } from '../recording/RecordingContext';
 import { eraseVaultKey } from '../vault/vaultRuntime';
 import {
@@ -36,7 +35,6 @@ export function useAccountDeletion() {
   const rec = useRecording();
   const router = useRouter();
   const { reset: resetOnboarding } = useOnboarding();
-  const { reset: resetPlan } = usePlan();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +52,6 @@ export function useAccountDeletion() {
             recordings: rec.eraseAll,
             vaultKey: eraseVaultKey,
             appState: () => {
-              resetPlan();
               resetOnboarding();
             },
           });

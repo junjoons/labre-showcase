@@ -26,6 +26,17 @@ export interface ServiceStatus {
   paused: boolean;
 }
 
+/**
+ * 오늘(서울 날짜) 내 사용량(D-252). 화면은 퍼센트·건수·분으로만 바꿔 보이고 돈 액수는 보이지 않는다.
+ * aiUsd·sttSeconds·notesUsd는 student_usage_daily 오늘 행(없으면 0), webTasks는 tasks 표의 오늘 웹 작업 수.
+ */
+export interface UsageToday {
+  aiUsd: number;
+  sttSeconds: number;
+  notesUsd: number;
+  webTasks: number;
+}
+
 export interface DeadlineItem {
   id: string;
   title: string;
@@ -120,6 +131,8 @@ export interface DataProvider extends RecordingApi, LectureApi {
   /** 화면이 쓰는 현재 시각. 목 모드는 데이터 기준일에 고정, Supabase는 실제 시각. */
   now(): Date;
   getProfile(): Promise<Profile>;
+  /** 온보딩에서 고른 학과·학년을 내 profiles 행에 남긴다(D-250). 준 열만 바꾼다. */
+  saveProfile(v: { department?: string; grade?: number }): Promise<void>;
   getWeek(start?: string): Promise<WeekView>;
   getDeadline(id: string): Promise<DeadlineItem | null>;
   /** "나한테 해당 안 됨". 목록에서 빠지고 getDeadline에는 reported가 남는다. */
@@ -151,4 +164,6 @@ export interface DataProvider extends RecordingApi, LectureApi {
   requestAccountDeletion(appleCode: string): Promise<void>;
   /** 서비스 상태(service_status RPC). 읽지 못하면 던진다. */
   serviceStatus(): Promise<ServiceStatus>;
+  /** 오늘(서울 날짜) 내 사용량. 읽지 못하면 던지지 않고 null(모름). */
+  getUsageToday(): Promise<UsageToday | null>;
 }

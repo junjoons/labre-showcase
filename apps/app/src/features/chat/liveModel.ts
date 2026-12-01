@@ -1,12 +1,6 @@
 import type { ChatSnapshot, TaskRow } from '../../data/supabase/chatTypes';
-import {
-  approvalView,
-  orderDoneOf,
-  orderStepLabel,
-  type ApprovalValue,
-  type OrderDoneLine,
-} from './approvalView';
-import { stepTime, type TaskStep } from './cards/taskCardModel';
+import type { ApprovalRow } from '../../data/supabase/chatTypes';
+import { approvalView, orderDoneOf, type ApprovalValue, type OrderDoneLine } from './approvalView';
 import { parseMarkdown } from './markdown';
 
 export type { ChatSnapshot };
@@ -14,7 +8,8 @@ export type { ChatSnapshot };
 export type LiveItem =
   /** plain: 템플릿·DB 필드(작업 제목 등)로 만든 문구라 Markdown 없이 글자 그대로 그린다(규칙 6) */
   | { id: string; kind: 'me' | 'labre'; text: string; read?: boolean; plain?: boolean }
-  | { id: string; kind: 'task'; taskId: string; title: string; steps: TaskStep[] }
+  /** live: 넘겨받을 화면이 살아 있다(라이브 뷰 버튼). stalled: 넘겨받기가 시간이 지나 멈췄다 */
+  | { id: string; kind: 'task'; taskId: string; title: string; live: boolean; stalled: boolean }
   | {
       id: string;
       kind: 'approval';
@@ -29,7 +24,8 @@ export type LiveItem =
       /** AI가 쓴 과제의 제출이라 AI 사용 허용과 표기 확인이 필요하다 */
       aiUse: boolean;
     }
-  | { id: string; kind: 'handoff'; taskId: string | null; reason: string }
+  /** stalled: 손댈 화면이 없다(시간이 지나 대기 상태, 세션 없음). '직접 필요' 대신 멈춤 안내 */
+  | { id: string; kind: 'handoff'; taskId: string | null; reason: string; stalled: boolean }
   | {
       id: string;
       kind: 'otp' | 'easy_auth';
@@ -161,7 +157,7 @@ function resultItem(id: string, text: string, card: unknown): LiveItem {
  * 실제 행을 대화 항목으로. 메시지와 작업·승인 카드를 생성 시각 하나로 합친 단일 타임라인이다(같은 시각이면 id 순).
  * 워커 방향은 in/out이다. 승인 행에는 시각이 없어 자기 작업의 생성 시각 바로 뒤에 두고, 작업을 못 찾으면 끝에 둔다.
  */
-export function buildLive(s: ChatSnapshot): LiveItem[] {
+export function buildLive(s: ChatSnapshot, nowMs: number = Date.now()): LiveItem[] {
   const done = new Set(s.tasks.filter((t) => t.status === 'done').map((t) => t.id));
   const reported = new Set<string>();
   const entries: Entry[] = [];
@@ -223,7 +219,13 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
     else {
       entries.push({
         at: created,
-        item: { id: `task-${t.id}`, kind: 'task', taskId: t.id, title, steps: taskSteps(s, t.id) },
+        item: {
+          id: `task-${t.id}`,
+          kind: 'task',
+          taskId: t.id,
+          title,
+          ...taskScreen(s, t.id, nowMs),
+        },
       });
     }
   }
@@ -236,7 +238,13 @@ export function buildLive(s: ChatSnapshot): LiveItem[] {
       a.tier === 'human' && chatKind
         ? { id: `approval-${a.id}`, kind: chatKind, taskId: a.task_id, approvalId: a.id, reason }
         : a.tier === 'human'
-          ? { id: `approval-${a.id}`, kind: 'handoff', taskId: a.task_id, reason }
+          ? {
+              id: `approval-${a.id}`,
+              kind: 'handoff',
+              taskId: a.task_id,
+              reason,
+              stalled: !handoffLive(s, a, nowMs),
+            }
           : {
               id: `approval-${a.id}`,
               kind: 'approval',
@@ -330,38 +338,6 @@ export function focusTarget(items: LiveItem[], taskId: string): string | null {
   return (mine.find((i) => i.kind === 'approval') ?? mine[mine.length - 1])?.id ?? null;
 }
 
-/**
- * 한 작업의 단계 기록. 마지막 단계만 진행 중이고, 시각은 task_steps.created_at만 쓴다. 대화 카드와 라이브 뷰 시트가 같이 쓴다.
- * 지시 허가로 카드 없이 실행한 기록(approvals basis order)은 '지시하신 대로 진행' 줄로 결정 시각 자리에 끼운다(D-243)
- */
-export function taskSteps(
-  s: Pick<ChatSnapshot, 'steps'> & Partial<Pick<ChatSnapshot, 'approvals'>>,
-  taskId: string,
-): TaskStep[] {
-  const rows = s.steps.filter((x) => x.task_id === taskId);
-  const steps: { at: number; step: TaskStep }[] = rows.map((x, i) => ({
-    at: timeOf(x.created_at),
-    step: {
-      label: x.action ?? '단계',
-      state: i === rows.length - 1 ? 'active' : 'done',
-      time: stepTime(x.created_at),
-    },
-  }));
-  for (const a of s.approvals ?? []) {
-    if (a.basis !== 'order' || a.task_id !== taskId) continue;
-    const at = timeOf(a.decided_at);
-    const step: TaskStep = {
-      label: orderStepLabel(a),
-      state: 'done',
-      time: stepTime(a.decided_at),
-    };
-    // 같은 시각이면 단계 기록 뒤. 시각을 모르면 끝
-    const k = steps.findIndex((x) => x.at > at);
-    steps.splice(k < 0 ? steps.length : k, 0, { at, step });
-  }
-  return steps.map((x) => x.step);
-}
-
 export type ApprovalItem = Extract<LiveItem, { kind: 'approval' }>;
 
 /**
@@ -401,6 +377,73 @@ export function taskActionsVisible(
 }
 
 const ACTIVE = new Set(['queued', 'running', 'waiting_approval', 'waiting_human']);
+
+const OPEN_PHASE = new Set(['requested', 'controlling']);
+
+/** 승인 행의 evidence 칸. loadChat은 같은 이름의 열로, Realtime 행은 evidence 통째로 온다 */
+function evidenceField(a: ApprovalRow, key: 'phase' | 'deadline_at'): unknown {
+  if (a[key] !== undefined) return a[key];
+  const ev = a.evidence;
+  return typeof ev === 'object' && ev !== null ? (ev as Record<string, unknown>)[key] : undefined;
+}
+
+/**
+ * 넘겨받기 승인이 학생이 손댈 화면을 가리키는가. 워커 handoff.ts의 phase가 requested·controlling이고
+ * deadline_at 전이며(null은 학생이 먼저 넘겨받음), 작업이 waiting_human일 때만(handoff_live_view RPC와 같은 조건).
+ * phase가 없거나 parked·finished면 화면 없음으로 본다(구분할 값이 없으면 세션 없음).
+ */
+export function handoffLive(
+  s: Pick<ChatSnapshot, 'tasks'>,
+  a: ApprovalRow,
+  nowMs: number,
+): boolean {
+  if (a.tier !== 'human' || a.status !== 'pending') return false;
+  const phase = evidenceField(a, 'phase');
+  if (typeof phase !== 'string' || !OPEN_PHASE.has(phase)) return false;
+  const deadline = evidenceField(a, 'deadline_at');
+  if (deadline !== null && !(typeof deadline === 'string' && timeOf(deadline) > nowMs))
+    return false;
+  const task = s.tasks.find((t) => t.id === a.task_id);
+  return !task || task.status === 'waiting_human';
+}
+
+const CHAT_KIND = new Set(['otp', 'easy_auth']);
+
+/**
+ * 한 작업의 화면 상태. live: 살아 있는 넘겨받기 화면이 있다(라이브 뷰를 열 수 있다).
+ * stalled: 넘겨받기를 기다리던 작업인데 화면이 없다(시간이 지나 대기 상태).
+ */
+export function taskScreen(
+  s: Pick<ChatSnapshot, 'tasks' | 'approvals'>,
+  taskId: string,
+  nowMs: number,
+): { live: boolean; stalled: boolean } {
+  const handoffs = s.approvals.filter(
+    (a) =>
+      a.task_id === taskId &&
+      a.tier === 'human' &&
+      a.status === 'pending' &&
+      a.basis !== 'order' &&
+      !CHAT_KIND.has(a.action),
+  );
+  const live = handoffs.some((a) => handoffLive(s, a, nowMs));
+  return { live, stalled: !live && handoffs.length > 0 };
+}
+
+/** 작업이 진행 중인가(라이브 뷰의 '중지'). 돌고 있는 상태이고 멈춘 넘겨받기가 아닐 때 */
+export function taskRunning(
+  s: Pick<ChatSnapshot, 'tasks' | 'approvals'>,
+  taskId: string,
+  nowMs: number,
+): boolean {
+  const task = s.tasks.find((t) => t.id === taskId);
+  return Boolean(task && ACTIVE.has(task.status) && !taskScreen(s, taskId, nowMs).stalled);
+}
+
+/** 작업 카드의 한 줄 상태(단계 목록 대신, D-262) */
+export function taskStatusLine(stalled: boolean): string {
+  return stalled ? '멈춰 있어요' : '작업하고 있어요';
+}
 
 /** '작업 중' 칩이 가리킬 작업: 돌고 있는 작업 중 가장 최근 것. 없으면 null(칩 없음) */
 export function activeTaskId(tasks: TaskRow[]): string | null {

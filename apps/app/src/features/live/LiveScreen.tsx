@@ -7,9 +7,9 @@ import { WebView } from 'react-native-webview';
 import { Text, useTheme } from '../../theme';
 import {
   MOCK_LIVE_FIELDS,
-  MOCK_LIVE_STEPS,
   MOCK_LIVE_TITLE,
   agentRunning,
+  liveControls,
   nextMode,
   webviewTouchable,
   type LiveMode,
@@ -19,9 +19,7 @@ import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Glass } from '../../components/glass';
 import { SupabaseProvider, useData } from '../../data';
-import { TaskTimeline } from '../chat/cards/TaskTimeline';
-import type { TaskStep } from '../chat/cards/taskCardModel';
-import { taskSteps } from '../chat/liveModel';
+import { taskRunning } from '../chat/liveModel';
 import { useLiveChat } from '../chat/useLiveChat';
 
 // taskId와 supabase가 없으면(목 모드) WKWebView 한글 깨짐 때문에 RN으로 그린다.
@@ -61,24 +59,27 @@ function SheetButton({
   );
 }
 
-/** 아래 시트(유리, 모서리 38, 가장자리 8 띄움): 진행 기록과 중지·내가 할게 */
+/** 아래 시트(유리, 모서리 38, 가장자리 8 띄움): 중지·내가 할게. 단계 목록은 그리지 않는다(D-262) */
 function LiveSheet({
-  steps,
+  stop,
+  takeOver,
   mine,
   onStop,
   onToggle,
 }: {
-  steps: TaskStep[];
+  stop: boolean;
+  takeOver: boolean;
   mine: boolean;
   onStop: () => void;
   onToggle: () => void;
 }) {
   return (
     <Glass style={{ marginHorizontal: 8, marginBottom: 8, borderRadius: 38, padding: 20, gap: 14 }}>
-      {steps.length > 0 ? <TaskTimeline steps={steps} /> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <SheetButton title="중지" onPress={onStop} />
-        <SheetButton title={mine ? '다시 맡길게' : '내가 할게'} primary onPress={onToggle} />
+        {stop ? <SheetButton title="중지" onPress={onStop} /> : null}
+        {takeOver ? (
+          <SheetButton title={mine ? '다시 맡길게' : '내가 할게'} primary onPress={onToggle} />
+        ) : null}
       </View>
     </Glass>
   );
@@ -111,6 +112,10 @@ function HandoffLive({ taskId }: { taskId: string }) {
   const snap = useLiveChat(data);
   const { state, load } = useHandoffLive(taskId);
   const controlling = state.phase === 'ready' && state.mode === 'control';
+  const show = liveControls({
+    screen: state.phase === 'ready',
+    running: snap ? taskRunning(snap, taskId, Date.now()) : false,
+  });
   return (
     <LiveLayout
       status={
@@ -123,10 +128,10 @@ function HandoffLive({ taskId }: { taskId: string }) {
             : '보기 전용 · 에이전트가 작업 중'
       }
       web={
-        <View
-          style={{ flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.fill }}
-        >
-          {state.phase === 'ready' ? (
+        state.phase === 'ready' && show.box ? (
+          <View
+            style={{ flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.fill }}
+          >
             <WebView
               source={{ uri: state.url }}
               originWhitelist={['https://*.onkernel.com']}
@@ -134,19 +139,22 @@ function HandoffLive({ taskId }: { taskId: string }) {
               setSupportMultipleWindows={false}
               incognito
             />
-          ) : null}
-        </View>
+          </View>
+        ) : null
       }
       sheet={
-        <LiveSheet
-          steps={snap ? taskSteps(snap, taskId) : []}
-          mine={controlling}
-          onStop={() => {
-            void live?.cancelTask(taskId);
-            if (router.canGoBack()) router.back();
-          }}
-          onToggle={() => void load(controlling ? 'view' : 'control')}
-        />
+        show.sheet ? (
+          <LiveSheet
+            stop={show.stop}
+            takeOver={show.takeOver}
+            mine={controlling}
+            onStop={() => {
+              void live?.cancelTask(taskId);
+              if (router.canGoBack()) router.back();
+            }}
+            onToggle={() => void load(controlling ? 'view' : 'control')}
+          />
+        ) : null
       }
     />
   );
@@ -187,7 +195,8 @@ function MockLive({ taskId: _taskId }: { taskId?: string }) {
       }
       sheet={
         <LiveSheet
-          steps={MOCK_LIVE_STEPS}
+          stop
+          takeOver
           mine={mode === 'mine'}
           onStop={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           onToggle={() => setMode(nextMode(mode))}

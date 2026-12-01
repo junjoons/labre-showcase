@@ -1,5 +1,5 @@
 // 수업 정리 화면(S-10, RecordDoneScreen) 표시 모델(D-239). 순수 함수만: 데이터 조회·상태 기계는 그대로 두고
-// 위 유리 띠의 상태 칩, 머리의 메타 한 줄과 진행 막대, 본문 구역 순서, 아래 떠 있는 조작만 정한다.
+// 위 유리 띠의 상태 칩, 머리의 메타 한 줄과 진행 막대, 본문 구역 순서, 본문 끝 버튼만 정한다.
 import type { LectureItem, LectureNotes } from '../../data/lecture';
 import type { RecordingRow } from '../../data/recordings';
 import { hasDate, mdLabel, type ItemView } from './lectureModel';
@@ -81,11 +81,24 @@ export function doneSections(
   return out;
 }
 
-export type DoneAction = 'retry' | 'chat';
+export type DoneAction = {
+  key: 'retry' | 'chat';
+  title: string;
+  variant: 'primary' | 'secondary';
+};
 
-/** 아래 떠 있는 조작. 지금 있는 행동만: 다시 올리기(될 때만, 주 행동)와 대화로 돌아가기. */
+/**
+ * 본문 맨 끝의 일반 버튼(D-247: 떠 있는 유리 층은 화면당 하나라 위 띠만 남겼다). 지금 있는 행동만:
+ * 다시 올리기(될 때만, 주 버튼)와 대화로 돌아가기(혼자면 주 버튼, 다시 올리기와 함께면 보조).
+ */
 export function doneActions(line: StatusLine): DoneAction[] {
-  return line.canRetry ? ['retry', 'chat'] : ['chat'];
+  const chat = { key: 'chat', title: '대화로 돌아가기' } as const;
+  return line.canRetry
+    ? [
+        { key: 'retry', title: '다시 올리기', variant: 'primary' },
+        { ...chat, variant: 'secondary' },
+      ]
+    : [{ ...chat, variant: 'primary' }];
 }
 
 /** 대화 수업 정리 카드의 건수 줄 표시: 정할 일정이 남았으면 check, 다 정했으면 done, 일정이 없으면 none. */

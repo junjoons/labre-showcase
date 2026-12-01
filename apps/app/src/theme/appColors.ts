@@ -2,7 +2,12 @@ import { LABRE_DARK, LABRE_LIGHT, type LabreTheme } from '../../../../packages/s
 
 // packages/shared는 그대로 두고 앱에서만 v3 색(docs/design/liquid-glass-1109/DESIGN.md colors)으로 덮어쓴다(D-32 선례, D-88).
 // urgent: D-0·D-1 채움 칩 색. glassSolid: 유리 대체(투명도 줄이기·API 없음)용 불투명 면.
-export type AppTheme = LabreTheme & { readonly urgent: string; readonly glassSolid: string };
+// destructiveFill: 위험 버튼 채움(흰 글자, D-258). 새 색이 아니라 이미 있던 빨강(밝게 #C4161C, 어둡게 shared의 #D70015)이다.
+export type AppTheme = LabreTheme & {
+  readonly urgent: string;
+  readonly glassSolid: string;
+  readonly destructiveFill: string;
+};
 
 export const APP_LIGHT: AppTheme = {
   ...LABRE_LIGHT,
@@ -18,6 +23,7 @@ export const APP_LIGHT: AppTheme = {
   destructive: '#C4161C',
   urgent: '#B0300C',
   glassSolid: '#EEEEF2',
+  destructiveFill: '#C4161C',
 };
 
 export const APP_DARK: AppTheme = {
@@ -30,6 +36,7 @@ export const APP_DARK: AppTheme = {
   ddFg: '#FF8A6E',
   urgent: '#FF8A6E',
   glassSolid: '#2A2A2E',
+  destructiveFill: LABRE_LIGHT.destructive,
 };
 
 export const APP_COLORS: { light: AppTheme; dark: AppTheme } = {

@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 83개
+// 남긴 것: 시험 이름 86개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
@@ -38,6 +38,8 @@
 //   it: needs Kernel for either sync
 //   it: reads the Kernel cap from LABRE_KERNEL_MAX_CONCURRENT (default 3)
 //   it: runner sessions wait for a free Kernel slot before the sessions request
+//   it: 화면 없는 세션은 학생마다 한 번만 프로필을 먼저 만든다(409도 있음으로 본다), 화면 세션은 손대지 않는다(D-264)
+//   it: 프로필 만들기가 실패해도 세션은 그대로 열고, 다음 세션에서 다시 만든다(D-264)
 //   it: startWorker runs the first multi-student tick at start
 // describe: new-item alerts watch (D-158)
 //   it: builds the watch for the owner (and testers with LABRE_MULTI_SYNC=1), on by default
@@ -65,6 +67,7 @@
 // describe: 체험 모드 조립 (D-114)
 //   it: 체험 학생의 출결 질문은 Kernel·학교 관문 없이 [체험] 자료로 답하고 user_items·lms_attendance에 쓴다
 //   it: 일반 학생은 그대로 학교 관문을 지나 Kernel 세션을 연다
+//   it: 웹 작업을 한 번도 안 돌린 새 계정의 대화 새 조회도 Kernel 세션 전에 학생 프로필을 먼저 만든다(D-264)
 //   it: 조립된 러너는 체험 학생의 작업을 세션 없이 거부 카드로 끝낸다
 // describe: 테스트 범위 스위치 조립 (D-115)
 //   it: LABRE_TASKS_MODE=off면 대화 모델에 task_create가 없다

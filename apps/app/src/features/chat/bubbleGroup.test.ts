@@ -27,7 +27,6 @@ const snap = (messages: Msg[], over: Partial<ChatSnapshot> = {}): ChatSnapshot =
   messages,
   tasks: [],
   approvals: [],
-  steps: [],
   ...over,
 });
 const view = (items: LiveItem[]) => items.map((i) => [i.kind, 'text' in i ? i.text : i.id]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalView, orderDoneOf, orderStepLabel, shortValue } from './approvalView';
+import { approvalView, orderDoneOf, shortValue } from './approvalView';
 import { buildLive } from './liveModel';
 import { readQaChatFixture } from './qaChatFixture';
 
@@ -170,18 +170,6 @@ describe('orderDoneOf', () => {
   });
 });
 
-describe('orderStepLabel', () => {
-  it('지시 허가 기록 행 → 작업 진행 줄', () => {
-    expect(orderStepLabel({ order: { families: ['upload', 'submit'], ok: true } })).toBe(
-      '지시하신 대로 진행 · 과제 제출',
-    );
-    expect(orderStepLabel({ evidence: { order: { families: ['send'], ok: false } } })).toBe(
-      '지시하신 대로 진행 · 보내기 · 끝나지 않음',
-    );
-    expect(orderStepLabel({})).toBe('지시하신 대로 진행');
-  });
-});
-
 describe('QA 장면(D-243)', () => {
   const scene = (name: string) =>
     buildLive(readQaChatFixture((k) => (k === 'qaChatFixture' ? name : undefined))!);
@@ -194,15 +182,14 @@ describe('QA 장면(D-243)', () => {
     const a = scene('approvalAsk').find((i) => i.kind === 'approval');
     expect(a).toMatchObject({ reason: '되돌릴 수 없는 학사 처리는 시키셔도 항상 여쭤봐요' });
   });
-  it('orderDone: 결과 카드 목록과 진행 단계', () => {
+  it('orderDone: 결과 카드 목록, 진행 중 작업 카드에 단계 목록 없음(D-262)', () => {
     const items = scene('orderDone');
     expect(items.find((i) => i.kind === 'result')).toMatchObject({
       title: '교내장학 신청서를 냈어요. 접수 확인 메일은 내일 온대요.',
       done: [{ ok: true }, { ok: false }],
     });
     const task = items.find((i) => i.kind === 'task');
-    expect(task && 'steps' in task ? task.steps.map((s) => s.label) : []).toContain(
-      '지시하신 대로 진행 · 과제 제출',
-    );
+    expect(task).toBeDefined();
+    expect(task && 'steps' in task).toBe(false);
   });
 });

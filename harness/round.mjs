@@ -11,11 +11,13 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOT, readJson, updateJson, withLock, writeAtomic } from './lock.mjs';
+import { ROOT, readJson, readJsonl, updateJson, withLock, writeAtomic } from './lock.mjs';
+import { isAgyModel, readConfig, readLadder, reviewDue } from './neon.mjs';
 import { check, readMode, record } from './mode.mjs';
 import { LANE_DIRS, activeClaims, claimsPath, isPackageKey, packageDirs, sliceKeys, superseded } from './scope.mjs';
 import { onIntegration, onRoundFinish, onRoundStart } from './dash.mjs';
 import { mark } from './timing.mjs';
+import { recordUsage as defaultRecordUsage } from './usage.mjs';
 
 const queuePath = (root) => join(root, 'harness/queue.json');
 const EXCLUSIVE = ['pnpm-lock.yaml']; // README: lockfile 슬라이스는 다른 레인과 동시에 돌리지 않는다
@@ -98,6 +100,8 @@ export function planRound({ backlog, state, claims, queue, mode, ids, perLane = 
   return { slices: out, deferred, claims: newClaims };
 }
 
+const byId = (backlog, id) => backlog.find((c) => c.id === id);
+
 export function compile(root = ROOT, { round, ids, fromQueue = false, perLane, now = new Date(), pkgs } = {}) {
   if (!Number.isInteger(round) || round < 1) throw new Error('--round N이 필요하다');
   const notes = [];
@@ -119,7 +123,11 @@ export function compile(root = ROOT, { round, ids, fromQueue = false, perLane, n
   if (fromQueue && taken.size) updateJson('queue', queuePath(root), (q) => ({ lanes: Object.fromEntries(Object.entries(q.lanes ?? {}).map(([l, list]) => [l, list.filter((x) => !taken.has(x))])), updatedAt: now.toISOString() }), { root, fallback: { lanes: {} } });
   mark('-', 'round_start', { round, ids: [...taken], mode: mode.mode, wip: mode.wip }, { root, now });
   onRoundStart(round, [...taken], { root });
-  return { round, mode: mode.mode, wip: mode.wip, slices: plan.slices, deferred: plan.deferred, notes };
+  // D-309: neon·ag-* 카드는 검수 표본 여부(review)를 컴파일 때 정한다
+  const cfg = readConfig(root);
+  const metrics = readJsonl(join(root, 'harness/neon-metrics.jsonl'));
+  const slices = plan.slices.map((s) => (isAgyModel(s.model) ? { ...s, review: reviewDue({ card: byId(backlog, s.id), ladder: readLadder(root, s.model), metrics, cfg }).review } : s));
+  return { round, mode: mode.mode, wip: mode.wip, slices, deferred: plan.deferred, notes };
 }
 
 export function release(root = ROOT, { round, ids } = {}) {
@@ -135,7 +143,7 @@ export function release(root = ROOT, { round, ids } = {}) {
   return n;
 }
 
-export function finish(root = ROOT, { round, result = {}, now = new Date(), journal } = {}) {
+export function finish(root = ROOT, { round, result = {}, now = new Date(), journal, recordUsage = defaultRecordUsage } = {}) {
   const lines = [];
   for (const id of result.securityBlocks ?? []) record(root, { kind: 'security_block', id, round }, { now });
   if (result.securityBlocks?.length) lines.push(`보안 BLOCK ${result.securityBlocks.length}건 기록`);
@@ -144,6 +152,12 @@ export function finish(root = ROOT, { round, result = {}, now = new Date(), jour
   const c = check(root, { now });
   lines.push(c.changed ? `처리량 모드 자동 해제: ${c.reasons.join(', ')}. 다음 라운드부터 normal.` : `모드 ${c.mode}`);
   lines.push(...onRoundFinish(round, result, { root, journal })); // 에이전트 시작·끝은 여기서 몰아 보낸다(Workflow 스크립트는 셸을 못 부른다)
+  try {
+    recordUsage({ root, round, now });
+    lines.push('usage 기록함');
+  } catch (e) {
+    lines.push(`usage 기록 건너뜀: ${e?.code || e?.message || 'ERROR'}`);
+  }
   return lines;
 }
 

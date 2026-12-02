@@ -542,7 +542,19 @@ export function slotShortText(text: string): string {
  * 학생 턴이 보인 말 없이 끝나려 할 때의 한 줄(D-149). 학생에게 다시 보내 달라고 하지 않고, 몇 초 뒤 대화 담당이 같은 요청으로 실제로 다시
  * 시도한다(자동 재시도). 끝 부호 규칙(D-136)을 지킨다
  */
-export const TURN_RETRY_NOTICE_LINE = '죄송해요, 보내다가 막혔어요. 바로 다시 정리해서 보낼게요.';
+export const TURN_RETRY_NOTICE_LINE = '잠깐만요, 다시 정리해서 말씀드릴게요.';
+/**
+ * 이전 버전이 낸 다시 시도 알림 줄(D-275 전: '보내다가 막혔어요'는 내부 사정이라 바꿨다). 새로 보내지 않고, 재시작 뒤 재시도 찾기와 끊김 판단이
+ * 이미 나간 옛 행을 계속 알아보도록 둔다
+ */
+export const PAST_TURN_RETRY_NOTICE_LINES: readonly string[] = [
+  '죄송해요, 보내다가 막혔어요. 바로 다시 정리해서 보낼게요.',
+];
+/** 지금과 이전의 다시 시도 알림 줄 전부 */
+export const TURN_RETRY_NOTICE_LINES: readonly string[] = [
+  TURN_RETRY_NOTICE_LINE,
+  ...PAST_TURN_RETRY_NOTICE_LINES,
+];
 /**
  * 자동 재시도(D-149)도 끝내 답을 못 냈을 때의 마지막 한 줄. 무엇을 못 했는지만 말한다(다시 보내 달라는 말, 돌아오는 길이 없는 약속 없음)
  */
@@ -559,7 +571,7 @@ export const TURN_STUCK_AGAIN_LINE =
   '또 막혀서 죄송해요. 질문을 짧게 나눠 하나씩 보내 주시면 하나씩 바로 답해 드려요.';
 /** D-137 전의 끊김 줄. 저장된 옛 행에서 직전 턴이 끊겼는지 알아볼 때만 쓴다(학생에게 새로 보내지 않는다) */
 export const LEGACY_TURN_FALLBACK_LINE = '죄송해요, 방금 제 답이 끊겼어요.';
-/** 끊김 줄 전부(D-149 새 줄 셋 + 옛 줄 셋). 직전 턴 판단과 채점(S11)이 쓴다 */
+/** 끊김 줄 전부(D-149 새 줄 셋 + 옛 줄 셋 + D-275 전 알림 줄). 직전 턴 판단과 채점(S11)이 쓴다 */
 export const TURN_STUCK_LINES: readonly string[] = [
   TURN_RETRY_NOTICE_LINE,
   TURN_GAVE_UP_LINE,
@@ -567,6 +579,7 @@ export const TURN_STUCK_LINES: readonly string[] = [
   TURN_STUCK_LINE,
   TURN_STUCK_AGAIN_LINE,
   LEGACY_TURN_FALLBACK_LINE,
+  ...PAST_TURN_RETRY_NOTICE_LINES,
 ];
 
 /**
@@ -581,7 +594,7 @@ export function endsStuck(bodies: readonly string[]): boolean {
     if (stuck.has(b)) last = i;
   });
   if (last < 0) return false;
-  if (texts[last] !== TURN_RETRY_NOTICE_LINE) return true;
+  if (!TURN_RETRY_NOTICE_LINES.includes(texts[last]!)) return true;
   return !texts.slice(last + 1).some((b) => b !== '' && !stuck.has(b));
 }
 

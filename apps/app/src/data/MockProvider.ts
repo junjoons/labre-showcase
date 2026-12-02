@@ -1,4 +1,5 @@
 import { weekStart } from '../../../../packages/shared/src/date/seoul';
+import { expandWeekReminders, type ReminderRoutineRow } from '../features/week/reminderWeek';
 import type {
   AiConsent,
   Clock,
@@ -13,6 +14,7 @@ import type {
   RoutineItem,
   RoutineSet,
   ReportReason,
+  WeekReminder,
   WeekView,
 } from './types';
 import type { LectureDecision, LectureItem, LectureNotes } from './lecture';
@@ -106,6 +108,34 @@ const SEED: DeadlineItem[] = [
 /** 목 데이터의 마지막 동기화 시각. 데이터 기준일(3/4) 서울 06:00. */
 const MOCK_LAST_SYNC = '2026-03-03T21:00:00Z';
 
+const DAY_MS = 86_400_000;
+
+/** 일정 탭 리마인더 목 샘플(기준 주 2026-03-02): 매주 월 09:00 반복 1건 + 목 18:00 한 번짜리 1건. */
+const MOCK_WEEK_REMINDERS: readonly ReminderRoutineRow[] = [
+  {
+    id: 'mock-rem-weekly',
+    seq: 1,
+    title: '과제 확인',
+    status: 'active',
+    trigger_type: 'recurring',
+    run_at: null,
+    rrule: 'FREQ=WEEKLY;BYDAY=MO',
+    dtstart_local: '2026-03-02T09:00',
+    until_at: null,
+  },
+  {
+    id: 'mock-rem-once',
+    seq: 2,
+    title: '도서관 책 반납',
+    status: 'active',
+    trigger_type: 'once',
+    run_at: '2026-03-05T18:00:00+09:00',
+    rrule: null,
+    dtstart_local: null,
+    until_at: null,
+  },
+];
+
 /** 시험·QA용 대체 데이터. 없으면 기본 3/2 주 샘플. */
 export interface MockData {
   seed?: DeadlineItem[];
@@ -193,6 +223,18 @@ export class MockProvider implements DataProvider {
     return { aiUsd: 0.42, sttSeconds: 38 * 60, notesUsd: 0.3, webTasks: 2 };
   }
 
+  async handoffTakeOver(_taskId: string): Promise<boolean> {
+    return true;
+  }
+
+  async handoffTouch(_taskId: string): Promise<boolean> {
+    return true;
+  }
+
+  async handoffFinish(_taskId: string): Promise<boolean> {
+    return true;
+  }
+
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {
     const inWeek = this.deadlines.filter(
       (d) => !d.reported && weekStart(new Date(`${d.ymd}T12:00:00+09:00`)) === start,
@@ -206,6 +248,18 @@ export class MockProvider implements DataProvider {
       changes: sorted.filter((d) => d.tag === '변경'),
       needsCheck: sorted.filter((d) => d.tag === '확인 필요'),
     };
+  }
+
+  async getWeekReminders(start: string = weekStart(this.clock.now())): Promise<WeekReminder[]> {
+    const from = new Date(`${start}T00:00:00+09:00`);
+    const to = new Date(from.getTime() + 7 * DAY_MS);
+    return expandWeekReminders(
+      MOCK_WEEK_REMINDERS,
+      [],
+      from.toISOString(),
+      to.toISOString(),
+      this.clock.now().toISOString(),
+    );
   }
 
   async getDeadline(id: string): Promise<DeadlineItem | null> {

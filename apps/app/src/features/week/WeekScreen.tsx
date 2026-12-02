@@ -6,15 +6,17 @@ import { Card, SectionLabel, TAB_TITLE_VARIANT } from '../../components/display'
 import { Segment } from '../../components/input';
 import { useData, useDemo, useSyncLabel } from '../../data';
 import { DEMO } from '../onboarding/demo';
-import type { DeadlineItem, WeekView } from '../../data';
+import type { DeadlineItem, WeekReminder, WeekView } from '../../data';
 import { Text, useTheme } from '../../theme';
 import { addDays } from '../chat/cards/DeadlineCard';
 import { formatDay } from '../../../../../packages/shared/src/date/seoul';
 import { TopScrim } from '../../components/TopScrim';
 import { DeadlineRow } from './DeadlineRow';
+import { ReminderRow } from './ReminderRow';
 import { summarize } from './remaining';
 import { WeekEmpty } from './WeekEmpty';
 import { NextWeekFooter } from './NextWeek';
+import { buildWeekDays, isWeekEmpty, type WeekEntry } from './weekModel';
 
 type Seg = 'this' | 'next';
 
@@ -35,6 +37,7 @@ export function WeekScreen() {
   const router = useRouter();
   const [seg, setSeg] = useState<Seg>(QA_NEXT ? 'next' : 'this');
   const [week, setWeek] = useState<WeekView | null>(null);
+  const [reminders, setReminders] = useState<WeekReminder[]>([]);
   const now = data.now();
   const synced = useSyncLabel();
   const demo = useDemo();
@@ -42,29 +45,53 @@ export function WeekScreen() {
   useEffect(() => {
     let alive = true;
     setWeek(null);
+    setReminders([]);
     const load = async () => {
       const cur = await data.getWeek();
-      return seg === 'this' ? cur : data.getWeek(addDays(cur.start, 7));
+      const targetStart = seg === 'this' ? cur.start : addDays(cur.start, 7);
+      const [w, rem] = await Promise.all([
+        seg === 'this' ? Promise.resolve(cur) : data.getWeek(targetStart),
+        Promise.resolve()
+          .then(() => data.getWeekReminders(targetStart))
+          .catch(() => [] as WeekReminder[]),
+      ]);
+      return { w, rem };
     };
-    load().then((w) => alive && setWeek(w));
+    load().then(({ w, rem }) => {
+      if (!alive) return;
+      setWeek(w);
+      setReminders(rem);
+    });
     return () => {
       alive = false;
     };
   }, [data, seg]);
 
   const open = (id: string) => router.push(`/deadline/${id}`);
+  const openRoutines = () => router.push('/settings/routines');
   const all = week ? [...week.deadlines, ...week.changes, ...week.needsCheck] : [];
   // 남은 마감은 지금 이후 마감만(채팅 헤더와 같은 함수). 지난 마감 행은 목록에 그대로 둔다.
   const remaining = summarize(all, now).remaining;
 
-  const byDay = new Map<string, DeadlineItem[]>();
-  for (const d of week?.deadlines ?? []) byDay.set(d.ymd, [...(byDay.get(d.ymd) ?? []), d]);
+  const days = buildWeekDays(week?.deadlines ?? [], reminders);
 
   const rows = (items: DeadlineItem[]) =>
     items.map((d, i) => (
       <Fragment key={d.id}>
         {i > 0 ? <View style={{ height: 1, backgroundColor: colors.sep }} /> : null}
         <DeadlineRow item={d} now={now} onPress={() => open(d.id)} />
+      </Fragment>
+    ));
+
+  const entryRows = (entries: WeekEntry[]) =>
+    entries.map((e, i) => (
+      <Fragment key={`${e.kind}:${e.item.id}`}>
+        {i > 0 ? <View style={{ height: 1, backgroundColor: colors.sep }} /> : null}
+        {e.kind === 'deadline' ? (
+          <DeadlineRow item={e.item} now={now} onPress={() => open(e.item.id)} />
+        ) : (
+          <ReminderRow reminder={e.item} onPress={openRoutines} />
+        )}
       </Fragment>
     ));
 
@@ -108,7 +135,7 @@ export function WeekScreen() {
           />
         </View>
 
-        {week && all.length === 0 && seg === 'this' ? (
+        {week && seg === 'this' && isWeekEmpty(week, reminders) ? (
           <WeekEmpty onPreviewNext={() => setSeg('next')} />
         ) : null}
 
@@ -119,12 +146,12 @@ export function WeekScreen() {
           </View>
         ) : null}
 
-        {[...byDay.entries()].map(([ymd, items]) => (
+        {days.map(({ ymd, entries }) => (
           <View key={ymd}>
             <SectionLabel>
               {formatDay(ymd, now, 'default').replace(/^(\d+)\/(\d+)\((.)\)$/, '$1월 $2일 $3요일')}
             </SectionLabel>
-            <Card style={{ borderRadius: 26 }}>{rows(items)}</Card>
+            <Card style={{ borderRadius: 26 }}>{entryRows(entries)}</Card>
           </View>
         ))}
 

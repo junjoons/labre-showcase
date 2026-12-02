@@ -6,6 +6,7 @@ import {
   canApprove,
   formatRemaining,
   handoffCopy,
+  taskCardView,
 } from './taskCardModel';
 
 describe('approvalScope', () => {
@@ -61,7 +62,23 @@ describe('handoffCopy', () => {
       title: '보안 문자는 직접 입력해 주세요',
       body: '끝내면 Labre가 이어서 진행해요.',
       openLive: true,
+      finish: false,
     });
+  });
+  it('작업이 기다리는 중이면 라이브 뷰 옆에 다 했어요 버튼', () => {
+    expect(handoffCopy('보안 문자', false, true)).toMatchObject({ openLive: true, finish: true });
+  });
+  it('다 했어요가 통과하면 이어서 진행한다는 문구만, 버튼 없음', () => {
+    expect(handoffCopy('보안 문자', false, true, 'ok')).toEqual({
+      tag: null,
+      title: '보안 문자',
+      body: '이어서 진행할게요.',
+      openLive: false,
+      finish: false,
+    });
+  });
+  it('다 했어요가 거절되면 멈춤 문구로', () => {
+    expect(handoffCopy('보안 문자', false, true, 'fail')).toEqual(handoffCopy('보안 문자', true));
   });
   it('시간이 지나 멈춘 작업은 딱지 없이 멈춤 안내, 라이브 뷰 버튼 없음', () => {
     const c = handoffCopy('학생이 직접 해야 하는 단계입니다.', true);
@@ -70,7 +87,65 @@ describe('handoffCopy', () => {
       title: '작업이 중간에 멈췄어요.',
       body: '시간이 오래 걸려서 멈췄어요. 다시 시키려면 대화에서 한 번 더 말씀해 주세요.',
       openLive: false,
+      finish: false,
     });
     expect(JSON.stringify(c)).not.toContain('직접');
+  });
+});
+
+describe('taskCardView', () => {
+  it('진행 중 작업은 한 줄 상태와 중지 버튼을 보인다', () => {
+    expect(
+      taskCardView({ line: '작업하고 있어요', actions: true, hasOpenLive: false, hasStop: true }),
+    ).toEqual({
+      line: '작업하고 있어요',
+      showOpenLive: false,
+      showStop: true,
+    });
+  });
+
+  it('넘겨받기 카드가 없는 작업은 라이브 뷰와 중지 버튼을 함께 보인다', () => {
+    expect(
+      taskCardView({ line: '작업하고 있어요', actions: true, hasOpenLive: true, hasStop: true }),
+    ).toEqual({
+      line: '작업하고 있어요',
+      showOpenLive: true,
+      showStop: true,
+    });
+  });
+
+  it('같은 작업에 살아 있는 넘겨받기 카드가 있으면 라이브 뷰 버튼을 숨기고 중지는 남긴다', () => {
+    expect(
+      taskCardView({
+        line: '직접 해 주실 차례예요',
+        actions: true,
+        hasOpenLive: true,
+        handoffLive: true,
+        hasStop: true,
+      }),
+    ).toEqual({ line: '직접 해 주실 차례예요', showOpenLive: false, showStop: true });
+  });
+
+  it('승인 대기 중(actions=false)이면 상태 줄만 남기고 버튼을 숨긴다', () => {
+    expect(
+      taskCardView({ line: '작업하고 있어요', actions: false, hasOpenLive: true, hasStop: true }),
+    ).toEqual({
+      line: '작업하고 있어요',
+      showOpenLive: false,
+      showStop: false,
+    });
+  });
+
+  it('멈춘 작업(line=null)은 상태 줄과 중지 버튼을 모두 숨겨 멈춤 안내가 겹치지 않는다(D-295)', () => {
+    const task = taskCardView({ line: null, actions: true, hasOpenLive: false, hasStop: true });
+    expect(task).toEqual({ line: null, showOpenLive: false, showStop: false });
+    expect(taskCardView({ line: null, actions: true, hasOpenLive: true, hasStop: true })).toEqual({
+      line: null,
+      showOpenLive: false,
+      showStop: false,
+    });
+    const handoff = handoffCopy('학생이 직접 해야 하는 단계입니다.', true);
+    const stallNotices = [task.line, handoff.title].filter((t) => Boolean(t && t.includes('멈')));
+    expect(stallNotices).toEqual(['작업이 중간에 멈췄어요.']);
   });
 });

@@ -1,5 +1,10 @@
 import { seoulYmd, weekStart } from '../../../../../packages/shared/src/date/seoul';
 import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
+import {
+  expandWeekReminders,
+  type ReminderRoutineRow,
+  type ReminderRunRow,
+} from '../../features/week/reminderWeek';
 import type {
   AiConsent,
   DataProvider,
@@ -13,6 +18,7 @@ import type {
   ReportReason,
   RoutineItem,
   RoutineSet,
+  WeekReminder,
   WeekView,
 } from '../types';
 import { latestIso } from '../syncLabel';
@@ -295,6 +301,29 @@ export class SupabaseProvider implements DataProvider {
     };
   }
 
+  /** 그 주 리마인더 회차 목록(018_routines.sql own_read RLS). routines·routine_runs에서 필요한 열만 읽어 펼친다. */
+  async getWeekReminders(start: string = weekStart(this.now())): Promise<WeekReminder[]> {
+    const from = new Date(`${start}T00:00:00+09:00`);
+    const to = new Date(from.getTime() + 7 * DAY);
+    const fromIso = from.toISOString();
+    const toIso = to.toISOString();
+    const [routines, runs] = await Promise.all([
+      this.call(
+        'routines?select=id,seq,title,status,trigger_type,run_at,rrule,dtstart_local,until_at&status=in.(active,completed)',
+      ),
+      this.call(
+        `routine_runs?select=routine_id,occurrence_key,scheduled_for,status&scheduled_for=gte.${fromIso}&scheduled_for=lt.${toIso}`,
+      ),
+    ]);
+    return expandWeekReminders(
+      (routines ?? []) as ReminderRoutineRow[],
+      (runs ?? []) as ReminderRunRow[],
+      fromIso,
+      toIso,
+      this.now().toISOString(),
+    );
+  }
+
   async getDeadline(id: string): Promise<DeadlineItem | null> {
     const rows = (await this.call(
       `user_items?select=${ITEM_SELECT}&id=eq.${encodeURIComponent(id)}`,
@@ -378,6 +407,28 @@ export class SupabaseProvider implements DataProvider {
       `tasks?id=eq.${encodeURIComponent(id)}&status=in.(queued,running,waiting_approval,waiting_human)`,
       { method: 'PATCH', body: { status: 'cancelled' } },
     );
+  }
+
+  handoffTakeOver(taskId: string): Promise<boolean> {
+    return this.handoffRpc('handoff_take_over', taskId);
+  }
+
+  handoffTouch(taskId: string): Promise<boolean> {
+    return this.handoffRpc('handoff_touch', taskId);
+  }
+
+  handoffFinish(taskId: string): Promise<boolean> {
+    return this.handoffRpc('handoff_finish', taskId);
+  }
+
+  /** 넘겨받기 돌려받기 RPC(040). 모양이 다른 id는 요청 없이, 오류는 던지지 않고 false. 오류 내용은 남기지 않는다. */
+  private async handoffRpc(name: string, taskId: string): Promise<boolean> {
+    if (!/^[\w-]+$/.test(taskId)) return false;
+    try {
+      return (await this.rpc(name, { p_task_id: taskId })) === true;
+    } catch {
+      return false;
+    }
   }
 
   private async userId(): Promise<string> {

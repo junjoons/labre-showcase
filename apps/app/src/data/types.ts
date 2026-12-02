@@ -1,6 +1,6 @@
 import type { Clock } from '../../../../packages/shared/src/ports/index';
 import type { MemoryKind, ReplyTone } from '../../../../packages/shared/src/schema/memory';
-import type { RoutineStatus } from '../../../../packages/shared/src/schema/routine';
+import type { RoutineStatus, RoutineTrigger } from '../../../../packages/shared/src/schema/routine';
 import type { RoutineView } from '../../../../packages/shared/src/templates/routine';
 import type { LectureApi } from './lecture';
 import type { RecordingApi } from './recordings';
@@ -82,6 +82,24 @@ export interface WeekView {
   needsCheck: DeadlineItem[];
 }
 
+/** 일정 탭에 함께 보이는 리마인더 한 회차(routines·routine_runs에서 주간 범위로 펼친 결과). */
+export interface WeekReminder {
+  /** routine.id와 occurrence_key를 이은 문자열(`${routineId}:${occurrenceKey}`) */
+  id: string;
+  routineId: string;
+  seq: number;
+  title: string;
+  /** 서울 기준 YYYY-MM-DD */
+  ymd: string;
+  /** 서울 기준 HH:mm */
+  time: string;
+  /** 실행 시각 ISO */
+  at: string;
+  trigger: RoutineTrigger;
+  /** at < now */
+  past: boolean;
+}
+
 /** 살아 있는 AI 데이터 공유 동의(D-11). 철회했거나 동의한 적 없으면 null로 다룬다. */
 export interface AiConsent {
   version: string;
@@ -134,6 +152,8 @@ export interface DataProvider extends RecordingApi, LectureApi {
   /** 온보딩에서 고른 학과·학년을 내 profiles 행에 남긴다(D-250). 준 열만 바꾼다. */
   saveProfile(v: { department?: string; grade?: number }): Promise<void>;
   getWeek(start?: string): Promise<WeekView>;
+  /** 그 주(월요일 YYYY-MM-DD, 기본값은 getWeek과 같은 이번 주 월요일)에 예정·발송된 리마인더 회차 목록. */
+  getWeekReminders(start?: string): Promise<WeekReminder[]>;
   getDeadline(id: string): Promise<DeadlineItem | null>;
   /** "나한테 해당 안 됨". 목록에서 빠지고 getDeadline에는 reported가 남는다. */
   reportNotApplicable(id: string, reason: ReportReason): Promise<void>;
@@ -166,4 +186,10 @@ export interface DataProvider extends RecordingApi, LectureApi {
   serviceStatus(): Promise<ServiceStatus>;
   /** 오늘(서울 날짜) 내 사용량. 읽지 못하면 던지지 않고 null(모름). */
   getUsageToday(): Promise<UsageToday | null>;
+  /** 라이브 뷰 '내가 할게'(handoff_take_over). 시간이 지났거나 내 작업이 아니면 false. 던지지 않는다. */
+  handoffTakeOver(taskId: string): Promise<boolean>;
+  /** 라이브 뷰에 들어와 있는 동안 시한을 다시 잰다(handoff_touch). 던지지 않는다. */
+  handoffTouch(taskId: string): Promise<boolean>;
+  /** '다 했어요'(handoff_finish). true면 서버가 작업을 이어 간다. 던지지 않는다. */
+  handoffFinish(taskId: string): Promise<boolean>;
 }

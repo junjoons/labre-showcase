@@ -742,3 +742,50 @@ describe('SupabaseProvider 오늘 사용량(D-252)', () => {
     expect(await p2.getUsageToday()).toBeNull();
   });
 });
+
+describe('SupabaseProvider 넘겨받기 돌려받기(D-279)', () => {
+  const TASK = '<가림:uuid-9>';
+  const calls3 = [
+    ['handoffTakeOver', 'handoff_take_over'],
+    ['handoffTouch', 'handoff_touch'],
+    ['handoffFinish', 'handoff_finish'],
+  ] as const;
+
+  it.each(calls3)('%s는 %s RPC에 p_task_id만 보내고 결과 boolean을 돌려준다', async (fn, rpc) => {
+    const { p, calls } = provider(() => true);
+    expect(await p[fn](TASK)).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe(`https://<가림:supabase-주소>/rest/v1/rpc/${rpc}`);
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ p_task_id: TASK });
+  });
+
+  it.each(calls3)('%s: false 응답은 false', async (fn) => {
+    const { p } = provider(() => false);
+    expect(await p[fn](TASK)).toBe(false);
+  });
+
+  it.each(calls3)('%s: 500과 네트워크 오류는 던지지 않고 false', async (fn) => {
+    const mk = (f: unknown) =>
+      new SupabaseProvider({
+        url: 'https://<가림:supabase-주소>',
+        anonKey: 'anon',
+        getToken: async () => 'user-jwt',
+        fetch: f as typeof fetch,
+      });
+    expect(await mk(async () => ({ ok: false, status: 500, text: async () => '' }))[fn](TASK)).toBe(
+      false,
+    );
+    expect(
+      await mk(async () => {
+        throw new Error('offline https://<가림:supabase-주소> user-jwt');
+      })[fn](TASK),
+    ).toBe(false);
+  });
+
+  it.each(calls3)('%s: 잘못된 작업 id 모양은 요청 없이 false', async (fn) => {
+    const { p, calls } = provider(() => true);
+    for (const bad of ['', 'a/b', '../x', 'x?y=1', 'a b']) expect(await p[fn](bad)).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+});

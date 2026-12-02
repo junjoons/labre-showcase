@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 38개
+// 남긴 것: 시험 이름 39개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -23,6 +23,7 @@
 //   it: 한 건 과제 푸시는 실제 시각까지 제출이고 시청 · 출결 반영이 아니다
 //   it: 출결 대상 아닌 자료만 있으면 말풍선도 푸시도 없다
 // describe: scheduled relogin (D-30)
+//   it: needs_human 무인 결과는 잠그지도 알리지도 않고, 무인 로그인이 쉬는 동안은 항목도 읽지 않고 로그인하지 않는다 (D-269)
 //   it: alive session: syncs without logging in
 //   it: expired session: logs in once with the auto item, then syncs
 //   it: 학교 차단 대비 브레이크·학생 정지 중에는 재로그인하지 않는다(D-112)

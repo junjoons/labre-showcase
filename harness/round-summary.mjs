@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readJsonl } from './lock.mjs';
 import { rulingCount, superseded } from './scope.mjs';
 import { reviewDue, timingFile } from './timing.mjs';
+import { MODELS, disabledOf, neonSummary, readConfig as neonConfig, readLadder } from './neon.mjs';
 const url = (p) => new URL(p, import.meta.url);
 const read = (u, d) => (existsSync(u) ? readFileSync(u, 'utf8') : d);
 const backlog = JSON.parse(readFileSync(url('backlog.json'), 'utf8'));
@@ -37,4 +38,9 @@ if (blockedIds.size) for (const lane of new Set(open.map((s) => s.lane))) {
 const done = Object.values(state).filter((s) => s.status === 'pass').length;
 // risk high인데 보안 리뷰 표시(review_end)가 없는 pass. 라운드 밖 빌더(D-55·D-61·D-63)는 리뷰가 자동으로 안 붙는다(R-011). 호출자가 리뷰를 돌린다
 const due = reviewDue(readJsonl(timingFile()));
-console.log(JSON.stringify({ mode: cases.length ? 'hearing' : 'normal', round: metrics?.round ?? 0, done, total: backlog.length, cases, reviewDue: due }, null, 1));
+// Neon·[보조 모델 연동 세부 가림] Claude 빌더(모델별 neon, ag-sonnet, ag-opus): 이 라운드의 카드 수·첫 시도 통과율·폴백·실패 이유·사다리 단계·꺼짐(관리자가 neon-lessons·ag-lessons를 넣고 뺄 근거)
+const round = metrics?.round ?? 0;
+const neonMetrics = readJsonl(new URL('neon-metrics.jsonl', import.meta.url));
+const neonCfg = neonConfig();
+const neon = Object.fromEntries(MODELS.map((model) => [model, neonSummary({ metrics: neonMetrics, round, ladder: readLadder(undefined, model), cfg: { disabled: disabledOf(neonCfg, model) }, model })]));
+console.log(JSON.stringify({ mode: cases.length ? 'hearing' : 'normal', round, done, total: backlog.length, cases, reviewDue: due, neon }, null, 1));

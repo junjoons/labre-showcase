@@ -1,5 +1,7 @@
+import { useState } from 'react';
+import { View } from 'react-native';
 import { Card, StatusTag, Button } from '../../../components/display';
-import { Text, useTheme } from '../../../theme';
+import { SPACE, Text, useTheme } from '../../../theme';
 import { formatRemaining, handoffCopy } from './taskCardModel';
 
 /**
@@ -11,15 +13,28 @@ export function HandoffCard({
   reason,
   stalled,
   remainingSec,
+  canFinish = false,
+  onFinish,
   onOpenLive,
 }: {
   reason: string;
   stalled: boolean;
   remainingSec?: number;
+  /** 작업이 기다리는 중이라 '다 했어요'를 눌러 이어 가게 할 수 있다(D-279) */
+  canFinish?: boolean;
+  onFinish?: () => Promise<boolean>;
   onOpenLive: () => void;
 }) {
   const { colors } = useTheme();
-  const copy = handoffCopy(reason, stalled);
+  const [outcome, setOutcome] = useState<'ok' | 'fail' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const copy = handoffCopy(reason, stalled, canFinish && Boolean(onFinish), outcome);
+  const finish = async () => {
+    if (busy || !onFinish) return;
+    setBusy(true);
+    setOutcome((await onFinish()) ? 'ok' : 'fail');
+    setBusy(false);
+  };
   return (
     <Card kind="chat">
       {copy.tag ? <StatusTag tone="changed">{copy.tag}</StatusTag> : null}
@@ -34,7 +49,14 @@ export function HandoffCard({
       <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
         {copy.body}
       </Text>
-      {copy.openLive ? <Button title="라이브 뷰로 가기" onPress={onOpenLive} /> : null}
+      {copy.openLive || copy.finish ? (
+        <View style={{ marginTop: SPACE.m, gap: SPACE.s }}>
+          {copy.openLive ? <Button title="라이브 뷰로 가기" onPress={onOpenLive} /> : null}
+          {copy.finish ? (
+            <Button title="다 했어요" disabled={busy} onPress={() => void finish()} />
+          ) : null}
+        </View>
+      ) : null}
     </Card>
   );
 }

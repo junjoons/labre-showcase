@@ -39,17 +39,52 @@ export function formatRemaining(sec: number): string {
  * 넘겨받기 카드 문구(D-262). 학생이 손댈 화면이 살아 있을 때만 '직접 필요'다.
  * 시간이 지나 대기 상태가 됐으면(stalled) 딱지 없이 멈춤 안내만 하고 라이브 뷰 버튼을 두지 않는다.
  * 서버 사유 문구('학생이 직접 해야 하는 단계입니다.')는 그때 쓰지 않는다. 서버 문구 자체는 다음 카드 몫이다.
+ * canFinish(작업이 기다리는 중)면 '다 했어요' 버튼도 둔다. outcome은 그 버튼의 서버 결과(D-279).
  */
 export function handoffCopy(
   reason: string,
   stalled: boolean,
-): { tag: string | null; title: string; body: string; openLive: boolean } {
-  return stalled
+  canFinish = false,
+  outcome: 'ok' | 'fail' | null = null,
+): { tag: string | null; title: string; body: string; openLive: boolean; finish: boolean } {
+  if (outcome === 'ok') {
+    return { tag: null, title: reason, body: '이어서 진행할게요.', openLive: false, finish: false };
+  }
+  return stalled || outcome === 'fail'
     ? {
         tag: null,
         title: '작업이 중간에 멈췄어요.',
         body: '시간이 오래 걸려서 멈췄어요. 다시 시키려면 대화에서 한 번 더 말씀해 주세요.',
         openLive: false,
+        finish: false,
       }
-    : { tag: '직접 필요', title: reason, body: '끝내면 Labre가 이어서 진행해요.', openLive: true };
+    : {
+        tag: '직접 필요',
+        title: reason,
+        body: '끝내면 Labre가 이어서 진행해요.',
+        openLive: true,
+        finish: canFinish,
+      };
+}
+
+/**
+ * 작업 진행 카드 표시(D-295). 멈춘 작업은 line이 null(taskStatusLine(true))이라
+ * 상태 줄과 '중지' 버튼을 함께 숨긴다: 멈춤 안내는 아래 HandoffCard 한 곳에서만 말하고,
+ * 진행 중이 아닌 작업에는 '중지'를 보이지 않는다(D-262 taskRunning과 같은 규칙).
+ */
+export function taskCardView(p: {
+  line?: string | null;
+  actions?: boolean;
+  hasOpenLive?: boolean;
+  /** 같은 작업에 살아 있는 넘겨받기 카드가 있다: 라이브 뷰 버튼은 그 카드 하나만 둔다 */
+  handoffLive?: boolean;
+  hasStop?: boolean;
+}): { line: string | null; showOpenLive: boolean; showStop: boolean } {
+  const line = p.line && p.line.length > 0 ? p.line : null;
+  const active = line !== null && (p.actions ?? true);
+  return {
+    line,
+    showOpenLive: active && Boolean(p.hasOpenLive) && !p.handoffLive,
+    showStop: active && Boolean(p.hasStop),
+  };
 }

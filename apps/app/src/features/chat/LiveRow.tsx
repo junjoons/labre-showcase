@@ -55,8 +55,9 @@ function Content({
       return (
         <TaskCard
           title={item.title}
-          line={taskStatusLine(item.stalled)}
+          line={taskStatusLine(item.stalled, item.live)}
           actions={taskActionsVisible(item.taskId, actions.docked)}
+          handoffLive={item.live}
           onOpenLive={item.live ? () => openLive(item.taskId) : undefined}
           onStop={() => actions.cancelTask(item.taskId)}
         />
@@ -79,6 +80,8 @@ function Content({
         <HandoffCard
           reason={item.reason}
           stalled={item.stalled}
+          canFinish={item.finishable && Boolean(live) && Boolean(item.taskId)}
+          onFinish={() => live!.handoffFinish(item.taskId!)}
           onOpenLive={() => openLive(item.taskId)}
         />
       );

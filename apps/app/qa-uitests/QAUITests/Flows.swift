@@ -21,7 +21,11 @@ final class F1_Onboarding: QABase {
         tap(button("Labre 시작하기"), "Labre 시작하기", timeout: 10)
         see(chatInput(), "대화 화면 도착")
         see(tab("대화"), "탭 바 대화 칸")
-        see(any("이번 주 마감 3건 · 내일 1건"), "대화 헤더 부제")
+        // 부제는 제목 칩 버튼 라벨에 합쳐져 따로 찾을 수 없다(D-236 이후). 칩이 있으면 헤더가 그려진 것이다.
+        see(button("Labre, AI 비서, 설정"), "대화 헤더 제목 칩")
+        swipeBackFromEdge()
+        gone(any("학과와 학년을"), "D-266 뒤로 밀어도 학과·학년 화면이 안 나옴")
+        see(chatInput(), "D-266 뒤로 민 뒤에도 대화 화면")
     }
 }
 
@@ -52,7 +56,10 @@ final class F1c_Demo: QABase {
         allowSystemAlert()
         tap(button("Labre 시작하기"), "Labre 시작하기", timeout: 10)
         see(chatInput(), "대화 화면 도착")
-        see(any("AI 비서 · 체험 자료"), "대화 부제에 체험 자료")
+        swipeBackFromEdge()
+        gone(any("학과와 학년을"), "D-266 뒤로 밀어도 학과·학년 화면이 안 나옴")
+        see(chatInput(), "D-266 뒤로 민 뒤에도 대화 화면")
+        see(button("Labre, AI 비서, 설정"), "대화 헤더 제목 칩")
         tap(tab("이번 주"), "이번 주 탭")
         see(any("체험 자료예요"), "이번 주 머리에 체험 자료 한 줄")
     }
@@ -251,7 +258,7 @@ final class F5_Handoff: QABase {
         see(any("보기 전용 · 에이전트가 작업 중"), "라이브 뷰 보기 전용 상태")
         tap(button("내가 할게"), "내가 할게")
         see(any("내가 조작 중 · 에이전트 멈춤"), "내가 조작 중 상태")
-        see(button("다시 맡길게"), "버튼이 다시 맡길게로 바뀜")
+        see(button("다 했어요"), "버튼이 다 했어요로 바뀜")
         tap(button("뒤로"), "대화로 돌아가기")
         see(chatInput(), "대화 화면 복귀")
     }

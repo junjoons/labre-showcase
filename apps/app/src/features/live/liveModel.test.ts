@@ -4,6 +4,7 @@ import {
   MOCK_LIVE_FIELDS,
   agentRunning,
   liveControls,
+  liveNavAllowed,
   nextMode,
   webviewTouchable,
 } from './liveModel';
@@ -54,5 +55,16 @@ describe('liveControls(D-262)', () => {
   });
   it('목 라이브 뷰에 단계 목록 데이터가 없다', () => {
     expect('MOCK_LIVE_STEPS' in model).toBe(false);
+  });
+});
+
+describe('liveNavAllowed', () => {
+  it('맨 위 창은 Kernel 호스트만, 하위 프레임은 about:blank·srcdoc도', () => {
+    expect(liveNavAllowed('https://evil.example/', true)).toBe(false);
+    expect(liveNavAllowed('about:blank', true)).toBe(false);
+    expect(liveNavAllowed('https://p.kernel.sh:8443/browser/live', true)).toBe(true);
+    expect(liveNavAllowed('about:blank', false)).toBe(true);
+    expect(liveNavAllowed('about:srcdoc', false)).toBe(true);
+    expect(liveNavAllowed('https://evil.example/', false)).toBe(false);
   });
 });

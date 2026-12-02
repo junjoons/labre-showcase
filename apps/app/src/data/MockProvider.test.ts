@@ -280,4 +280,11 @@ describe('MockProvider 가짜 녹음 처리', () => {
     expect((await p.getRecordings({ ids: ['r2'] }))[0]!.status).toBe('short');
     expect(await p.getCourses()).toEqual(['일반물리학및실험2', '전자기학', '회로이론']);
   });
+
+  it('D-279: 넘겨받기 돌려받기 셋은 목 모드에서 true', async () => {
+    const p = new MockProvider(clock);
+    expect(await p.handoffTakeOver('t1')).toBe(true);
+    expect(await p.handoffTouch('t1')).toBe(true);
+    expect(await p.handoffFinish('t1')).toBe(true);
+  });
 });

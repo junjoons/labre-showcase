@@ -1,4 +1,6 @@
 // 라이브 뷰 순수 로직. 목 단계라 URL은 로컬 HTML이고 값은 항상 가려진다.
+import { isKernelHost } from './liveAccess';
+
 export type LiveMode = 'watch' | 'mine';
 
 export const nextMode = (m: LiveMode): LiveMode => (m === 'watch' ? 'mine' : 'watch');
@@ -23,4 +25,10 @@ export function liveControls(s: { screen: boolean; running: boolean }): {
 } {
   const stop = s.screen || s.running;
   return { box: s.screen, takeOver: s.screen, stop, sheet: s.screen || stop };
+}
+
+/** WebView 이동 허용. 맨 위 창은 Kernel 호스트만, 하위 프레임은 Kernel 호스트나 about:blank·about:srcdoc. */
+export function liveNavAllowed(url: string, isTopFrame: boolean): boolean {
+  if (isKernelHost(url)) return true;
+  return !isTopFrame && (url === 'about:blank' || url === 'about:srcdoc');
 }

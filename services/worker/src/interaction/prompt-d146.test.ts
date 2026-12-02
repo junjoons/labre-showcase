@@ -2,7 +2,7 @@
 // 남긴 것: 시험 이름 47개
 // describe: 블록 순서(D-146)
 //   it: identity 다음에 goal이 들어가고 나머지 순서는 그대로다
-//   it: how_you_work 규칙 번호는 1~18이다
+//   it: how_you_work 규칙 번호는 1~19이다
 // describe: 빠지는 옛 문장(D-146)
 //   it: %s
 // describe: identity와 goal(D-146, 재설계 3.2 (f))

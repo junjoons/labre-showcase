@@ -25,7 +25,15 @@ export type LiveItem =
       aiUse: boolean;
     }
   /** stalled: 손댈 화면이 없다(시간이 지나 대기 상태, 세션 없음). '직접 필요' 대신 멈춤 안내 */
-  | { id: string; kind: 'handoff'; taskId: string | null; reason: string; stalled: boolean }
+  | {
+      id: string;
+      kind: 'handoff';
+      taskId: string | null;
+      reason: string;
+      stalled: boolean;
+      /** 작업이 waiting_human이라 '다 했어요'(handoff_finish)를 보일 수 있다(D-279) */
+      finishable: boolean;
+    }
   | {
       id: string;
       kind: 'otp' | 'easy_auth';
@@ -244,6 +252,9 @@ export function buildLive(s: ChatSnapshot, nowMs: number = Date.now()): LiveItem
               taskId: a.task_id,
               reason,
               stalled: !handoffLive(s, a, nowMs),
+              finishable:
+                handoffLive(s, a, nowMs) &&
+                s.tasks.some((t) => t.id === a.task_id && t.status === 'waiting_human'),
             }
           : {
               id: `approval-${a.id}`,
@@ -366,13 +377,15 @@ export function tabBarHidden(s: { focused: boolean; approvalPending: boolean }):
 }
 
 /**
- * 작업 카드의 라이브 뷰·중지 버튼. 그 작업의 승인이 대기 중이면 숨긴다(위쪽 '작업 중' 칩과 승인 카드의 취소가 맡는다).
+ * 작업 카드의 라이브 뷰·중지 버튼. 그 작업의 승인이 대기 중이거나 멈춘 작업(D-295)이면 숨긴다.
  * 작업을 모르는 승인이면 어느 카드인지 몰라 숨긴다.
  */
 export function taskActionsVisible(
   taskId: string,
   docked: { taskId: string | null } | null,
+  stalled = false,
 ): boolean {
+  if (stalled) return false;
   return !docked || (docked.taskId !== null && docked.taskId !== taskId);
 }
 
@@ -440,16 +453,23 @@ export function taskRunning(
   return Boolean(task && ACTIVE.has(task.status) && !taskScreen(s, taskId, nowMs).stalled);
 }
 
-/** 작업 카드의 한 줄 상태(단계 목록 대신, D-262) */
-export function taskStatusLine(stalled: boolean): string {
-  return stalled ? '멈춰 있어요' : '작업하고 있어요';
+/** 작업 카드의 한 줄 상태(단계 목록 대신, D-262). 살아 있는 넘겨받기가 있으면 학생 차례(D-296). 멈춘 작업은 null이라 아래 넘겨받기 카드 한 곳에서만 멈춤 안내(D-295) */
+export function taskStatusLine(stalled: boolean, handoffLive = false): string | null {
+  return stalled ? null : handoffLive ? '직접 해 주실 차례예요' : '작업하고 있어요';
 }
 
-/** '작업 중' 칩이 가리킬 작업: 돌고 있는 작업 중 가장 최근 것. 없으면 null(칩 없음) */
-export function activeTaskId(tasks: TaskRow[]): string | null {
+/** '작업 중' 칩이 가리킬 작업: 돌고 있는 작업 중 가장 최근 것(멈춘 작업 제외, D-295). 없으면 null(칩 없음) */
+export function activeTaskId(
+  s: Pick<ChatSnapshot, 'tasks' | 'approvals'>,
+  nowMs: number = Date.now(),
+): string | null {
   let best: TaskRow | null = null;
-  for (const t of tasks)
-    if (ACTIVE.has(t.status) && (!best || timeOf(t.created_at) >= timeOf(best.created_at)))
+  for (const t of s.tasks)
+    if (
+      ACTIVE.has(t.status) &&
+      !taskScreen(s, t.id, nowMs).stalled &&
+      (!best || timeOf(t.created_at) >= timeOf(best.created_at))
+    )
       best = t;
   return best?.id ?? null;
 }

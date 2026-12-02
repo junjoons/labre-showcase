@@ -33,6 +33,7 @@ export const RESULT = {
   integOk: '통합 확인 통과',
   integFail: '통합 확인 실패',
   agentError: '에이전트 오류',
+  reviewEnded: '끝남',
 };
 
 // timing.jsonl 단계 → 대시보드 카드 단계. card_created·done은 등록·끝 호출이 따로 맡는다
@@ -146,22 +147,25 @@ export function usageArgsList(live, caps = {}) {
 
 // ---- Workflow journal → 에이전트 목록 ----
 
-const UP = { haiku: 'sonnet', sonnet: 'opus' };
+// neon 카드의 첫 재시도(+)는 Claude 폴백 sonnet, 그다음(++)은 opus다(round.workflow.js)
+const UP = { haiku: 'sonnet', sonnet: 'opus', neon: 'sonnet' };
 
 /** round.workflow.js가 붙이는 label에서 카드·역할·모델을 읽는다. 모르는 label은 내용 없이 other */
 export function agentOf(label, byId) {
-  const m = String(label ?? '').match(/^(review:|fix:)?([A-Z][A-Z0-9]*-\d+)(\+)?$/);
+  const m = String(label ?? '').match(/^(review:|fix:)?([A-Z][A-Z0-9]*-\d+)(\+{1,2})?$/);
   if (label === 'integration-verify') return { role: 'verify', model: 'haiku' };
   if (!m) return { role: 'other' };
   const role = m[1] === 'review:' ? 'review' : m[1] === 'fix:' ? 'fix' : 'builder';
-  return { card: m[2], role, model: modelOf(role, byId.get(m[2])?.model, !!m[3]) };
+  return { card: m[2], role, model: modelOf(role, byId.get(m[2])?.model, m[3]?.length ?? 0) };
 }
 
 /** 역할별 모델: 리뷰·fix는 opus, 통합 확인은 haiku, 빌더는 카드의 model(재시도면 한 단계 위) */
-function modelOf(role, cardModel, retry = false) {
+function modelOf(role, cardModel, retry = 0) {
   if (role === 'review' || role === 'fix') return 'opus';
   if (role === 'verify') return 'haiku';
-  return retry ? UP[cardModel] ?? cardModel : cardModel;
+  let m = cardModel;
+  for (let i = 0; i < Number(retry); i++) m = UP[m] ?? m;
+  return m;
 }
 
 /** 실시간 신호와 finish의 몰아 보내기가 같은 에이전트를 가리키는 결정적 key. n은 그 라운드에서 같은 카드·역할의 몇 번째인가 */
@@ -323,12 +327,27 @@ function agentEndOnDone(id, status, commit, o) {
   return send(agentEndArgs(status === 'pass' ? { run, key, status: 'ok', result: RESULT.pass, commit } : { run, key, status: 'blocked', result: RESULT.blocked }), o);
 }
 
-/** timing.mjs mark → card phase(+ 에이전트 시작). 단계가 아닌 줄(round_start 등)은 건너뛴다 */
+/** timing 줄 review_end → 그 리뷰 에이전트의 끝(start와 같은 key). 막힘 여부는 모르니 '끝남'만, 결과는 finish가 고친다 */
+function agentEndOnReviewEnd(id, o) {
+  const root = o.root ?? ROOT;
+  if ((o.mode ?? dashMode(root, o.env ?? process.env)) === 'off') return 'skipped';
+  const live = liveRound(root);
+  if (!live) return 'skipped';
+  const n = live.events.filter((e) => e.phase === 'review_start' && e.id === id).length;
+  if (!n) return 'skipped';
+  const run = `round-${live.round}`;
+  return send(agentEndArgs({ run, key: agentKey(run, id, 'review', n), status: 'ok', result: RESULT.reviewEnded }), o);
+}
+
+/** timing.mjs mark → (에이전트 시작) → card phase. 단계가 아닌 줄(round_start 등)은 건너뛴다. 망루는 agent 변화로 큰 일을 다시 묶지 않아 agent를 먼저 보낸다 */
 export function onPhase(id, phase, o = {}) {
-  if (!CARD_ID.test(String(id)) || !PHASES[phase]) return 'skipped';
-  const r = send(cardPhaseArgs(id, PHASES[phase]), o);
+  if (!CARD_ID.test(String(id))) return 'skipped';
+  if (phase === 'review_end') {
+    try { return agentEndOnReviewEnd(id, o); } catch { return 'failed'; }
+  }
+  if (!PHASES[phase]) return 'skipped';
   try { agentStartOnPhase(id, phase, o); } catch {}
-  return r;
+  return send(cardPhaseArgs(id, PHASES[phase]), o);
 }
 
 /** done.mjs 상태 기록 → card done 또는 upsert blocked. 막힌 이유는 마지막 verify 결과로만 고른다 */
@@ -415,6 +434,7 @@ function sampleCalls(root) {
     ['agent start(verify, 카드 없음)', agentStartArgs({ run: 'round-999', key: agentKey('round-999', undefined, 'verify', 1), role: 'verify', model: 'haiku' })],
     ['agent end(ok)', agentEndArgs({ run: 'round-999', key: agentKey('round-999', 'D-246', 'builder', 1), status: 'ok', result: RESULT.pass, commit: 'abc1234' })],
     ['agent end(blocked)', agentEndArgs({ run: 'round-999', key: agentKey('round-999', 'D-246', 'builder', 1), status: 'blocked', result: RESULT.blocked })],
+    ['agent end(review)', agentEndArgs({ run: 'round-999', key: agentKey('round-999', 'D-246', 'review', 1), status: 'ok', result: RESULT.reviewEnded })],
     ['round end', roundEndArgs(999, true)],
     ['job start', jobStartArgs({ id: 'job-check-1126', kind: 'other', title: '대시보드 연결 점검', epic: 'ops', host: 'mac' })],
     ['job end', jobEndArgs({ id: 'job-check-1126', status: 'ok', result: '점검 끝' })],

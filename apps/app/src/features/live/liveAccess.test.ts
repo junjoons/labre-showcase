@@ -16,6 +16,20 @@ describe('isKernelHost', () => {
     expect(isKernelHost('https://onkernel.com.evil.com/')).toBe(false);
     expect(isKernelHost('https://evilonkernel.com/')).toBe(false);
     expect(isKernelHost('https://<가림:이메일>\\@live.onkernel.com/')).toBe(false);
+    expect(isKernelHost('https://prod-iad-hypeman-10.kernel.sh:8443/browser/live?jwt=x')).toBe(
+      true,
+    );
+    expect(isKernelHost('https://proxy.iad.onkernel.com:8443/browser/live?jwt=x')).toBe(true);
+    expect(isKernelHost('https://api.onkernel.com')).toBe(true);
+    expect(isKernelHost('http://prod-iad-hypeman-10.kernel.sh:8443')).toBe(false);
+    expect(isKernelHost('https://kernel.sh.evil.example')).toBe(false);
+    expect(isKernelHost('https://evilkernel.sh')).toBe(false);
+    expect(isKernelHost('https://prod.kernel.sh:9999')).toBe(false);
+    expect(isKernelHost('https://u:<가림:이메일>:8443')).toBe(false);
+    expect(isKernelHost('wss://prod.kernel.sh:8443')).toBe(false);
+    expect(isKernelHost('https://prod.kernel.sh.:8443')).toBe(false);
+    expect(isKernelHost('https://prod_x.kernel.sh')).toBe(false);
+    expect(isKernelHost('https://onkernel.com.evil.example')).toBe(false);
     expect(isKernelHost('about:blank')).toBe(false);
     expect(isKernelHost('javascript:alert(1)')).toBe(false);
     expect(isKernelHost('not a url')).toBe(false);
@@ -29,6 +43,8 @@ describe('parseLiveUrl', () => {
     expect(parseLiveUrl(5)).toBeNull();
     expect(parseLiveUrl('https://evil.com/x')).toBeNull();
     expect(parseLiveUrl('https://live.onkernel.com/s1')).toBe('https://live.onkernel.com/s1');
+    const real = 'https://prod-iad-hypeman-10.kernel.sh:8443/browser/live?jwt=x';
+    expect(parseLiveUrl(real)).toBe(real);
   });
 });
 
@@ -63,6 +79,10 @@ describe('fetchLiveUrl', () => {
     expect(calls[0]!.url).toBe('https://<가림:supabase-주소>/rest/v1/rpc/handoff_live_view');
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ p_task_id: 't-1', p_mode: 'view' });
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer jwt');
+  });
+  it('실측 모양 주소를 RPC가 돌려주면 null이 아니다(L1)', async () => {
+    const real = 'https://prod-iad-hypeman-10.kernel.sh:8443/browser/live?jwt=x';
+    expect(await fetchLiveUrl(mk(JSON.stringify(real)).deps, 't-1', 'view')).toBe(real);
   });
   it('control 모드는 control로 요청한다', async () => {
     const { calls, deps } = mk('"https://live.onkernel.com/c"');

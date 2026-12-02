@@ -1889,5 +1889,250 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-12-01T10:19:30.433Z"
+ },
+ "D-264": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T04:47:24.565Z"
+ },
+ "D-265": {
+  "status": "pass",
+  "note": "LIVE_CAPS Anthropic [금액 가림]·Kernel 10, 시험·DECISIONS 갱신",
+  "at": "2026-12-02T06:22:47.639Z"
+ },
+ "D-268": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T05:07:53.158Z"
+ },
+ "D-266": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T05:18:10.812Z"
+ },
+ "D-267": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T05:19:40.031Z"
+ },
+ "D-269": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T05:30:32.530Z"
+ },
+ "D-281": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T05:41:27.923Z"
+ },
+ "D-282": {
+  "status": "pass",
+  "note": "infra·interrupted_run을 사다리에서 제외, ladder 정정(1/3, 0/2), runner 재run 규칙·lessons·README",
+  "at": "2026-12-02T05:44:22.406Z"
+ },
+ "D-283": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T05:56:41.230Z"
+ },
+ "D-270": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T06:09:51.011Z"
+ },
+ "D-285": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T06:18:28.620Z"
+ },
+ "D-271": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T06:59:29.408Z"
+ },
+ "D-286": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T07:26:51.694Z"
+ },
+ "D-274": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T07:05:05.511Z"
+ },
+ "D-287": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T07:13:27.528Z"
+ },
+ "D-288": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T07:24:52.363Z"
+ },
+ "D-289": {
+  "status": "pass",
+  "note": "neon: 첫 시도 통과, 네트워크 끊김 뒤 runner 단계만 이어서 마무리",
+  "at": "2026-12-02T08:22:19.390Z"
+ },
+ "D-290": {
+  "status": "pass",
+  "note": "neon: GAP01~20 장면 20개와 형식 검사 시험 추가, 범위 내 두 파일만",
+  "at": "2026-12-02T08:31:35.892Z"
+ },
+ "D-275": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T08:44:56.463Z"
+ },
+ "D-292": {
+  "status": "pass",
+  "note": "neon: lms-normalize 단위 시험 472줄, 전 분기 대조 통과",
+  "at": "2026-12-02T08:52:38.554Z"
+ },
+ "D-273": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T08:55:35.273Z"
+ },
+ "D-293": {
+  "status": "pass",
+  "note": "neon: new-card plain 30자·시작 문자·epic 표 밖 거절, --allow-new-epic, 시험·README 반영",
+  "at": "2026-12-02T09:01:28.584Z"
+ },
+ "D-276": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T09:03:40.322Z"
+ },
+ "D-294": {
+  "status": "pass",
+  "note": "review_end→agent end(끝남, start와 같은 key), 단계 신호 agent start→card phase 순서, 시험·README 반영",
+  "at": "2026-12-02T09:16:09.244Z"
+ },
+ "D-277": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T09:25:29.196Z"
+ },
+ "D-291": {
+  "status": "pass",
+  "note": "neon.mjs를 ag-sonnet·ag-opus까지 넓힘: 모델별 슬러그·사다리·지표·꺼짐(묶음별), [보조 모델 연동 세부 가림] 한도 기준(15%) 아래면 시작 전 폴백, new-card·workflow·status·round-summary 모델별",
+  "at": "2026-12-02T09:27:33.313Z"
+ },
+ "D-295": {
+  "status": "pass",
+  "note": "neon: 멈춘 작업 진행 카드 한 줄·중지 숨김, 칩 대상 제외, 순수 함수 시험(수정 라운드 1회)",
+  "at": "2026-12-02T09:35:13.539Z"
+ },
+ "D-296": {
+  "status": "pass",
+  "note": "넘겨받기 카드가 살아 있으면 진행 카드 라이브 뷰 버튼 숨김, 한 줄은 '직접 해 주실 차례예요'(순수 함수 시험)",
+  "at": "2026-12-02T09:38:16.955Z"
+ },
+ "D-278": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T09:43:15.662Z"
+ },
+ "D-279": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T09:48:41.044Z"
+ },
+ "D-297": {
+  "status": "pass",
+  "note": "doctor 실패 시 doctorRetrySeconds(30) 뒤 한 번 재확인, 두 번 실패만 폴백, 사유·시험 추가",
+  "at": "2026-12-02T09:48:46.494Z"
+ },
+ "D-280": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T09:55:09.362Z"
+ },
+ "D-298": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T10:04:39.498Z"
+ },
+ "D-299": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T10:09:59.465Z"
+ },
+ "D-284": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T10:28:12.716Z"
+ },
+ "D-300": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T10:40:57.486Z"
+ },
+ "D-272": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T11:03:07.713Z"
+ },
+ "D-302": {
+  "status": "pass",
+  "note": "neon: LiveScreen 제목을 다른 하위 화면처럼 ScreenHeader title로, HandoffCard 버튼 묶음 SPACE.m 간격, F5 기대 문구 다 했어요",
+  "at": "2026-12-02T11:09:10.687Z"
+ },
+ "D-301": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T11:35:04.532Z"
+ },
+ "D-303": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T11:47:55.756Z"
+ },
+ "D-304": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T12:41:58.188Z"
+ },
+ "D-305": {
+  "status": "pass",
+  "note": "neon: expandWeekReminders+getWeekReminders(Supabase/Mock); 반복 회차 대조는 occurrence_key 'at:<ISO>'와 scheduled_for 시각 둘 다",
+  "at": "2026-12-02T12:39:09.225Z"
+ },
+ "D-306": {
+  "status": "pass",
+  "note": "neon: buildWeekDays/ReminderRow/WeekScreen 리마인더 섞기, 테스트 8건, AC 1-6 대조 통과",
+  "at": "2026-12-02T12:47:29.214Z"
+ },
+ "D-307": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T12:52:50.868Z"
+ },
+ "D-308": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-02T13:00:25.964Z"
+ },
+ "D-309": {
+  "status": "pass",
+  "note": "검수 표본: reviewDue·compile review 칸·Haiku 가벼운 모드·reviewed 지표",
+  "at": "2026-12-02T13:23:05.741Z"
+ },
+ "D-311": {
+  "status": "pass",
+  "note": "neon: termVerdict 강의 날짜 우선, 학기 날짜 대체, 시험 추가",
+  "at": "2026-12-02T13:29:43.485Z"
+ },
+ "D-310": {
+  "status": "pass",
+  "note": "neon: finish 끝에 recordUsage 주입 호출, 실패해도 계속, usage.mjs export 함수화",
+  "at": "2026-12-02T13:31:48.158Z"
+ },
+ "D-312": {
+  "status": "pass",
+  "note": "neon: probe_undecided stage 하위 코드 4종과 before= 로그 추가, 시험 6건, 동작 불변",
+  "at": "2026-12-02T13:36:17.224Z"
  }
 }

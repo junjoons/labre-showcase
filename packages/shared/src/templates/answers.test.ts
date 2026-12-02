@@ -905,9 +905,9 @@ describe('끊김 줄(D-137, D-149)', () => {
   it('새 줄(D-149)은 학생에게 다시 보내 달라고 하지 않고 끝 부호로 끝나며 서로 다르다', async () => {
     const { TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE, TURN_GAVE_UP_AGAIN_LINE, TURN_STUCK_LINES } =
       await import('./answers');
-    expect(TURN_RETRY_NOTICE_LINE).toBe(
-      '죄송해요, 보내다가 막혔어요. 바로 다시 정리해서 보낼게요.',
-    );
+    // D-275: 내부 사정('보내다가 막혔어요') 없는 말
+    expect(TURN_RETRY_NOTICE_LINE).toBe('잠깐만요, 다시 정리해서 말씀드릴게요.');
+    expect(TURN_RETRY_NOTICE_LINE).not.toMatch(/막혔|보내다가/);
     const fresh = [TURN_RETRY_NOTICE_LINE, TURN_GAVE_UP_LINE, TURN_GAVE_UP_AGAIN_LINE];
     expect(new Set(fresh).size).toBe(3);
     for (const line of fresh) {
@@ -919,6 +919,17 @@ describe('끊김 줄(D-137, D-149)', () => {
     // 마지막 줄은 무엇을 못 했는지만 말한다(돌아오는 길이 없는 약속 없음)
     for (const line of [TURN_GAVE_UP_LINE, TURN_GAVE_UP_AGAIN_LINE])
       expect(line).not.toMatch(/[할볼릴줄]게요|드릴게|겠어요/);
+  });
+
+  it('옛 알림 줄(D-275 전)은 새로 보내지 않지만 끊김 판단이 계속 알아본다', async () => {
+    const { endsStuck, PAST_TURN_RETRY_NOTICE_LINES, TURN_RETRY_NOTICE_LINES, TURN_STUCK_LINES } =
+      await import('./answers');
+    const old = '죄송해요, 보내다가 막혔어요. 바로 다시 정리해서 보낼게요.';
+    expect(PAST_TURN_RETRY_NOTICE_LINES).toContain(old);
+    expect(TURN_RETRY_NOTICE_LINES).toContain(old);
+    expect(TURN_STUCK_LINES).toContain(old);
+    expect(endsStuck([old])).toBe(true);
+    expect(endsStuck([old, '평균은 61.3점이에요.'])).toBe(false);
   });
 
   it('endsStuck: 알림 뒤 실제 답이 이어 나갔으면 끊긴 것이 아니다', async () => {

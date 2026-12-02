@@ -12,6 +12,7 @@ tools: Read, Edit, Write, Bash
 1. `harness/metrics.jsonl`의 직전 라운드와 비교해 lessons.md의 각 교훈을 판정한다. 도입 라운드 뒤 지표가 나아지지 않았거나 나빠졌으면 삭제한다.
 2. 큰 도구 결과나 재시도 패턴이 뚜렷하면 교훈을 넣거나 기존 줄을 교체한다. 형식: `- [app|core|server|web|all] r<도입 라운드> 규칙 한 문장`. 최대 20줄, 추가만 하지 말고 교체·삭제한다.
 3. 필요하면 카드 발췌, backlog의 모델·effort를 고친다.
+4. 라운드 끝에 round-summary의 `neon` 칸과 `harness/neon-metrics.jsonl`의 이 라운드 실패 이유(failReason)를 보고 `harness/neon-lessons.md`의 Neon 교훈을 넣고 뺀다. 형식 `- [neon] r<라운드> <영어 규칙 한 문장>`, 최대 20줄, 같은 실패가 두 번 이상일 때만 넣고 효과 없으면 지운다. Neon 사다리(neon-ladder.json)와 꺼짐 스위치는 손으로 바꾸지 않는다.
 
 심리 모드
 - 중대한 문제 = 명시적이면서 개발 진전을 크게 가로막는 이슈다. 슬라이스 blocked, 같은 실패 반복, 설계 간 모순, 레인 전체를 막는 의존성 문제가 해당한다.

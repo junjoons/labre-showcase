@@ -111,12 +111,13 @@ test('compile은 claim·timing을 쓰고 큐에서 꺼내며, 동시에 돌린 �
 test('finish는 보안 BLOCK을 기록하고 그 라운드 claim을 풀며 round_end를 남긴다', () => {
   const root = repo();
   compile(root, { round: 9, ids: ['W-1', 'A-1'], now: NOW, pkgs: PKGS });
-  const out = finish(root, { round: 9, result: { securityBlocks: ['W-1', 'W-1'] }, now: NOW });
+  const out = finish(root, { round: 9, result: { securityBlocks: ['W-1', 'W-1'] }, now: NOW, recordUsage: () => {} });
   assert.equal(readFileSync(join(root, 'harness/claims.json'), 'utf8').trim(), '{}');
   const ev = readJsonl(join(root, 'harness/mode-events.jsonl'));
   assert.deepEqual(ev.map((e) => [e.kind, e.round]), [['security_block', 9], ['security_block', 9]]);
   assert.match(out.join('\n'), /claim 2개 해제/);
   assert.equal(readJsonl(join(root, 'harness/timing.jsonl')).at(-1).phase, 'round_end');
+  assert.equal(out.at(-1), 'usage 기록함');
 });
 
 test('integration-verify는 실패한 슬라이스를 merge fix로, 전체를 integration_verify로 기록한다', () => {
@@ -131,4 +132,49 @@ test('deps가 뒤에 나와도(큐가 레인별이라 순서가 섞여도) 같�
   const r = plan({ ids: ['A-2', 'A-1'] });
   assert.deepEqual(r.slices.map((s) => s.id), ['A-1', 'A-2']);
   assert.deepEqual(r.deferred, []);
+});
+
+test('compile은 neon·ag-* 슬라이스에만 review 칸을 넣는다', () => {
+  const root = mkdtempSync(join(tmpdir(), 'labre-round-'));
+  mkdirSync(join(root, 'harness'));
+  writeFileSync(join(root, 'harness/backlog.json'), formatBacklog([card('N-1', 'server', ['services/worker/src/a/**'], '@labre/worker', { model: 'neon', kind: 'read' }), card('W-1', 'app', ['apps/app/src/x/**'], '@labre/app')]));
+  writeFileSync(join(root, 'harness/state.json'), '{}');
+  const r = compile(root, { round: 9, ids: ['N-1', 'W-1'], now: NOW, pkgs: PKGS });
+  assert.equal(r.slices.find((s) => s.id === 'N-1').review, true); // 새 사다리라 stage_new
+  assert.equal('review' in r.slices.find((s) => s.id === 'W-1'), false);
+});
+
+test('finish는 끝에 usage 기록 함수를 한 번 부르고, 실패해도 성공으로 끝낸다', () => {
+  const calls = [];
+  const rootOk = repo();
+  compile(rootOk, { round: 9, ids: ['W-1'], now: NOW, pkgs: PKGS });
+  const okOut = finish(rootOk, {
+    round: 9,
+    result: { securityBlocks: ['W-1'] },
+    now: NOW,
+    recordUsage: (opts) => { calls.push(opts); },
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].root, rootOk);
+  assert.equal(calls[0].round, 9);
+  assert.equal(calls[0].now, NOW);
+  assert.equal(okOut.at(-1), 'usage 기록함');
+
+  const rootFail = repo();
+  compile(rootFail, { round: 9, ids: ['W-1'], now: NOW, pkgs: PKGS });
+  let failCalls = 0;
+  const failOut = finish(rootFail, {
+    round: 9,
+    result: { securityBlocks: ['W-1'] },
+    now: NOW,
+    recordUsage: () => {
+      failCalls++;
+      throw Object.assign(new Error('transcript 폴더 없음'), { code: 'ENOENT' });
+    },
+  });
+  assert.equal(failCalls, 1);
+  assert.deepEqual(failOut.slice(0, -1), okOut.slice(0, -1));
+  assert.equal(failOut.at(-1), 'usage 기록 건너뜀: ENOENT');
+  assert.equal(readFileSync(join(rootFail, 'harness/claims.json'), 'utf8').trim(), '{}');
+  assert.equal(readJsonl(join(rootFail, 'harness/timing.jsonl')).at(-1).phase, 'round_end');
 });

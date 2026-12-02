@@ -114,6 +114,13 @@ class QABase: XCTestCase {
         if e.exists { fail(step) }
     }
 
+    /// 화면 왼쪽 끝에서 오른쪽으로 밀기(iOS 뒤로 밀기). 1초 기다려 전환이 끝나게 한다(D-266).
+    func swipeBackFromEdge() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     func check(_ cond: Bool, _ step: String) {
         if !cond { fail(step) }
     }

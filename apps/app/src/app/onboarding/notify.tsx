@@ -11,6 +11,8 @@ export default function Screen() {
       onBack={() => router.back()}
       onDone={() => {
         finish();
+        // 스택에 남은 온보딩 화면(시작·학과)을 걷어낸 뒤 홈으로 간다. 안 걷으면 뒤로 밀기가 학과·학년을 다시 꺼낸다(D-266).
+        if (router.canDismiss()) router.dismissAll();
         router.replace('/');
       }}
     />

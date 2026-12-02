@@ -306,6 +306,22 @@ test('실시간 에이전트 신호: 단계 줄 → agent start/end, key는 fini
   const keys = g.calls.map((c) => c.args).filter((a) => a[0] === 'agent').map((a) => `${a[a.indexOf('--key') + 1]} ${a[a.indexOf('--role') + 1]} ${a.includes('--card')} ${a[a.indexOf('--model') + 1]}`);
   assert.deepEqual(keys, ['round-7:D-901:review:1 review true opus', 'round-7:D-901:fix:1 fix true opus', 'round-7:verify:1 verify false haiku']);
 
+  // 순서: agent start → card phase
+  const order = g.calls.map((c) => c.args.slice(0, 2).join(' '));
+  assert.deepEqual(order.slice(0, 4), ['agent start', 'card phase', 'agent start', 'card phase']);
+
+  // review_end → agent end 한 번, key는 start와 같다, 허용 목록 통과
+  appendFileSync(join(root2, 'harness/timing.jsonl'), JSON.stringify(T(5, 'D-901', 'review_end')) + '\n');
+  const before = g.calls.length;
+  assert.equal(onPhase('D-901', 'review_end', { ...g.opts, root: root2 }), 'sent');
+  const rEnds = g.calls.slice(before).map((c) => c.args);
+  assert.deepEqual(rEnds, [['agent', 'end', '--project', 'labre', '--run', 'round-7', '--key', 'round-7:D-901:review:1', '--status', 'ok', '--result', '끝남']]);
+  assert.equal(g.warns.length, 0);
+  // review_start가 없거나 라운드 밖이면 보내지 않는다
+  const none = fake();
+  assert.equal(onPhase('D-901', 'review_end', { ...none.opts, root: harnessRoot({ timing: [T(0, '-', 'round_start', { round: 7 })] }) }), 'skipped');
+  assert.equal(none.calls.length, 0);
+
   // 라운드 밖(round_start 없음, 또는 round_end 뒤)에는 보내지 않는다
   for (const timing of [[T(1, 'D-901', 'builder_start')], [T(0, '-', 'round_start', { round: 7 }), T(1, 'D-901', 'builder_start'), T(2, '-', 'round_end', { round: 7 })]]) {
     const h = fake();

@@ -500,8 +500,8 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     }),
     [live, respond, dockedTask],
   );
-  // '작업 중' 칩: 돌고 있는 작업이 있으면 위쪽 오른쪽에, 누르면 그 작업의 라이브 뷰.
-  const runningTask = snap ? activeTaskId(snap.tasks) : null;
+  // '작업 중' 칩: 돌고 있는 작업이 있으면 위쪽 오른쪽에(멈춘 작업 제외, D-295), 누르면 그 작업의 라이브 뷰.
+  const runningTask = snap ? activeTaskId(snap) : null;
   // renderItem·keyExtractor는 고정이고 행은 memo라서, 메시지 하나가 와도 바뀐 행만 다시 그려진다.
   const renderItem = useCallback(
     ({ item }: { item: RowItem }) => {

@@ -2,9 +2,9 @@
 export type LiveAccessMode = 'view' | 'control';
 
 const TASK_ID = /^[\w-]+$/;
-const KERNEL_HOST = /(^|\.)onkernel\.com$/;
+const KERNEL_HOST = /^([a-z0-9-]+\.)*(onkernel\.com|kernel\.sh)$/;
 
-/** Kernel 라이브 뷰 호스트(https, onkernel.com 하위)만 true. WebView 이동 제한에도 쓴다. */
+/** Kernel 라이브 뷰 호스트(https, 포트 443·8443, onkernel.com·kernel.sh 하위)만 true. WebView 이동 제한에도 쓴다. */
 export function isKernelHost(url: string): boolean {
   try {
     const u = new URL(url);
@@ -12,6 +12,7 @@ export function isKernelHost(url: string): boolean {
       u.protocol === 'https:' &&
       u.username === '' &&
       u.password === '' &&
+      (u.port === '' || u.port === '8443') &&
       KERNEL_HOST.test(u.hostname)
     );
   } catch {

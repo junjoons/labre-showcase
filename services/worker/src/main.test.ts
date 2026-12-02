@@ -1,16 +1,18 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 86개
+// 남긴 것: 시험 이름 88개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
 //   it: opens credential_fill only when the task token key exists
 //   it: wires the service role affiliation prefs (D-20) into the runner
+//   it: wires the service role account pick memory (D-271, 038) into the runner
 //   it: intake marks the picked message read and toggles typing around the reply (D-33)
 //   it: without a live AI consent row the assembled intake and runner never reach the model (D-71)
 //   it: remembers through the assembled intake: memories read, memory_worker_create RPC, card row, cached memory block (D-57)
 //   it: refuses a duplicate task_create through the assembled intake using DB course names (D-39)
 //   it: answers attendance from lms_attendance through the assembled intake without a deadline table (D-41)
 //   it: hands runner task ends to the interaction event rules only with the Anthropic key (D-50)
+//   it: fills the blocked reason of a failed task end from the block-reason table (D-275)
 //   it: wires the handoff live view rows into the runner (D-07)
 //   it: startWorker clears leftover live view rows before the runner picks tasks
 //   it: startWorker still starts the runner when clearing fails, and not after stop

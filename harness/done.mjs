@@ -69,7 +69,7 @@ if (result === 'pass') {
     git('config', '--local', 'user.email', '<가림:이메일>');
     const files = new Set(changed);
     if (unverified) files.add('docs/UNVERIFIED.md');
-    for (const f of ['harness/state.json', 'harness/progress.md', 'harness/metrics.jsonl', 'harness/lessons.md', 'harness/backlog.json', 'harness/live-budget.json', 'docs/RULINGS.md', 'docs/NEEDS_USER.md']) {
+    for (const f of ['harness/state.json', 'harness/progress.md', 'harness/metrics.jsonl', 'harness/lessons.md', 'harness/backlog.json', 'harness/live-budget.json', 'harness/neon.json', 'harness/neon-ladder.json', 'harness/neon-metrics.jsonl', 'harness/neon-lessons.md', 'docs/RULINGS.md', 'docs/NEEDS_USER.md']) {
       if (existsSync(root + f)) files.add(f);
     }
     const list = [...files];

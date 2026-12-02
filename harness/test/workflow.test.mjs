@@ -54,6 +54,39 @@ test('throughput wip 1에서 다른 그룹의 deps를 기다려도 교착되지 
   assert.equal(result.pass, 2);
 });
 
+test('neon 카드: agent()에 neon을 넘기지 않고 Sonnet neon-runner가 돌리며, 채택 안 되면 sonnet/high로 처음부터, 그래도 막히면 opus', async () => {
+  const slices = [s('X', 'core', { model: 'neon', effort: 'high' }), s('Y', 'core', { model: 'neon', effort: 'medium' })];
+  const { result, calls } = await runWorkflow({ round: 9, slices }, {
+    verdict: (id, o) => (id === 'X' ? { status: 'pass' } : { status: o.model === 'opus' ? 'pass' : 'blocked' }),
+  });
+  assert.ok(calls.every((c) => c.model !== 'neon'));
+  const runner = calls.filter((c) => /neon-runner\.md/.test(c.prompt));
+  assert.deepEqual(runner.map((c) => [c.label, c.model]), [['X', 'sonnet'], ['Y', 'sonnet']]);
+  assert.match(runner[0].prompt, /^SLICE:X\n/);
+  assert.match(runner[0].prompt, /--round 9/);
+  const y = calls.filter((c) => c.prompt.startsWith('SLICE:Y') && /builder\.md/.test(c.prompt));
+  assert.deepEqual(y.map((c) => [c.label, c.model, c.effort]), [['Y+', 'sonnet', 'high'], ['Y++', 'opus', 'high']]);
+  assert.match(y[0].prompt, /neon\.mjs settle Y fallback/);
+  assert.ok(!calls.some((c) => c.prompt.startsWith('SLICE:X') && /builder\.md/.test(c.prompt)));
+  assert.equal(result.pass, 2);
+});
+
+test('ag-sonnet·ag-opus 카드도 neon 카드와 같은 길: Sonnet neon-runner가 돌리고, 채택 안 되면 ag-sonnet은 sonnet/high(막히면 opus), ag-opus는 opus/high로 처음부터', async () => {
+  const slices = [s('P', 'core', { model: 'ag-sonnet', effort: 'high' }), s('Q', 'core', { model: 'ag-opus', effort: 'medium' }), s('R', 'core', { model: 'ag-sonnet', effort: 'low' })];
+  const { result, calls } = await runWorkflow({ round: 11, slices }, {
+    verdict: (id, o) => ({ status: id === 'R' || o.label.endsWith('+') ? 'pass' : 'blocked' }),
+  });
+  assert.ok(calls.every((c) => !['neon', 'ag-sonnet', 'ag-opus'].includes(c.model)));
+  const runner = calls.filter((c) => /neon-runner\.md/.test(c.prompt));
+  assert.deepEqual(runner.map((c) => [c.label, c.model]), [['P', 'sonnet'], ['Q', 'sonnet'], ['R', 'sonnet']]);
+  for (const c of runner) assert.match(c.prompt, /--round 11/);
+  const builders = calls.filter((c) => /builder\.md/.test(c.prompt));
+  assert.deepEqual(builders.map((c) => [c.label, c.model, c.effort]).sort(), [['P+', 'sonnet', 'high'], ['Q+', 'opus', 'high']]);
+  assert.match(builders.find((c) => c.label === 'P+').prompt, /neon\.mjs settle P fallback/);
+  assert.match(builders.find((c) => c.label === 'Q+').prompt, /neon\.mjs settle Q fallback/);
+  assert.equal(result.pass, 3);
+});
+
 for (const mode of ['normal', 'throughput']) {
   test(`${mode}: risk high는 opus/high 보안 리뷰, BLOCK이면 opus 수정, blocked면 상위 모델 재시도`, async () => {
     const slices = [s('H', 'core', { risk: 'high' }), s('N', 'app', { model: 'haiku' })];

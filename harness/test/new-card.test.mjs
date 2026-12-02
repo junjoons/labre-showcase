@@ -129,17 +129,35 @@ test('CLI: 검사에 실패하면 종료 코드 1과 이유를 낸다', () => {
   assert.match(out.stderr, /lane/);
 });
 
-test('대시보드 필드: epic·plain을 받아 한 줄 형식으로 넣고, 없거나 어긋나면 경고만 한다', () => {
+test('대시보드 필드: epic·plain을 받아 한 줄 형식으로 넣고, 없으면 경고만, 규칙 위반은 거부한다', () => {
   const { epic, plain, ...bare } = base();
   const none = validateCard(bare, EXISTING, { packages: PKGS });
   assert.deepEqual(none.errors, []);
   assert.match(none.warnings.join('\n'), /epic 없음/);
   assert.match(none.warnings.join('\n'), /plain 없음/);
-  const odd = validateCard(base({ epic: 'billing', plain: 'D-12 harness dash 연결을 아주 길게 늘여 쓴 설명 문장으로 사십 자를 넘겨 본다' }), EXISTING, { packages: PKGS });
-  assert.deepEqual(odd.errors, []);
-  assert.match(odd.warnings.join('\n'), /billing.*큰 일 표/);
-  assert.match(odd.warnings.join('\n'), /30자 안팎/);
-  assert.match(odd.warnings.join('\n'), /카드 번호나 영문/);
+
+  // plain 30자(공백 포함) 통과, 31자 거절
+  const plain30 = '가나다라 '.repeat(5) + '가나다라마';
+  const plain31 = '가나다라 '.repeat(5) + '가나다라마바';
+  assert.equal([...plain30].length, 30);
+  assert.equal([...plain31].length, 31);
+  assert.deepEqual(validateCard(base({ plain: plain30 }), EXISTING, { packages: PKGS }).errors, []);
+  assert.deepEqual(validateCard(base({ plain: plain30 }), EXISTING, { packages: PKGS }).warnings, []);
+  assert.match(validateCard(base({ plain: plain31 }), EXISTING, { packages: PKGS }).errors.join('\n'), /30자 이내/);
+
+  // plain 'D-12 …', 'Neon …' 시작 거절, 한글 시작 통과
+  assert.match(validateCard(base({ plain: 'D-12 대시보드 연결 다듬기' }), EXISTING, { packages: PKGS }).errors.join('\n'), /카드 번호나 영문/);
+  assert.match(validateCard(base({ plain: 'Neon 빌더 규칙 조이기' }), EXISTING, { packages: PKGS }).errors.join('\n'), /카드 번호나 영문/);
+  assert.deepEqual(validateCard(base({ plain: '한글로 시작하는 쉬운 제목' }), EXISTING, { packages: PKGS }).errors, []);
+
+  // epic 표 밖 거절, allowNewEpic이면 경고만
+  const unknownEpic = validateCard(base({ epic: 'billing' }), EXISTING, { packages: PKGS });
+  assert.match(unknownEpic.errors.join('\n'), /billing.*큰 일 표/);
+  assert.deepEqual(unknownEpic.warnings, []);
+  const allowedEpic = validateCard(base({ epic: 'billing' }), EXISTING, { packages: PKGS, allowNewEpic: true });
+  assert.deepEqual(allowedEpic.errors, []);
+  assert.match(allowedEpic.warnings.join('\n'), /billing.*큰 일 표/);
+
   assert.match(validateCard(base({ epic: 'UI 다듬기' }), EXISTING, { packages: PKGS }).errors.join(), /epic/);
   assert.match(validateCard(base({ plain: 'a\nb' }), EXISTING, { packages: PKGS }).errors.join(), /plain/);
   assert.deepEqual(validateCard(base(), EXISTING, { packages: PKGS }).warnings, []);
@@ -151,6 +169,76 @@ test('대시보드 필드: epic·plain을 받아 한 줄 형식으로 넣고, �
   assert.deepEqual(Object.keys(r.card).slice(0, 4), ['id', 'title', 'epic', 'plain']);
   const r2 = registerCard(bare, { root, packages: PKGS, commit: false });
   assert.equal('epic' in r2.card || 'plain' in r2.card, false); // 없는 필드를 빈 배열로 채우지 않는다
+  assert.throws(() => registerCard(base({ epic: 'billing' }), { root, packages: PKGS, commit: false }), /큰 일 표/);
+  const r3 = registerCard(base({ epic: 'billing' }), { root, packages: PKGS, commit: false, allowNewEpic: true });
+  assert.equal(r3.card.epic, 'billing');
+  assert.match(r3.warnings.join('\n'), /billing.*큰 일 표/);
   const text = readFileSync(join(root, 'harness/backlog.json'), 'utf8');
   assert.equal(text, formatBacklog(JSON.parse(text)));
+
+  // CLI --allow-new-epic
+  const cliCard = JSON.stringify(base({ epic: 'billing', verify: 'harness' }));
+  const rejected = spawnSync(process.execPath, [NEW_CARD, cliCard, '--dry-run'], { encoding: 'utf8' });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /billing.*큰 일 표/);
+  const accepted = spawnSync(process.execPath, [NEW_CARD, cliCard, '--dry-run', '--allow-new-epic'], { encoding: 'utf8' });
+  assert.equal(accepted.status, 0);
+  assert.match(accepted.stderr, /경고:.*billing.*큰 일 표/);
+});
+
+test('model: Fable은 이유를 밝혀 거부하고, neon은 risk high를 거부한다', () => {
+  for (const model of ['fable', 'Fable', 'FABLE-5.1']) {
+    assert.match(validateCard(base({ model }), EXISTING, { packages: PKGS }).errors.join(), /Fable은 카드·서브에이전트에 배정하지 않는다/, model);
+  }
+  const high = validateCard(base({ model: 'neon', kind: 'read', risk: 'high' }), EXISTING, { packages: PKGS });
+  assert.match(high.errors.join(), /neon은 risk high/);
+  assert.deepEqual(validateCard(base({ model: 'neon', kind: 'read' }), EXISTING, { packages: PKGS }).errors, []);
+});
+
+test('kind: neon 카드에는 필수이고 지금 사다리 단계보다 높으면 거부한다. 다른 카드는 받되 쓰지 않는다', () => {
+  assert.match(validateCard(base({ model: 'neon' }), EXISTING, { packages: PKGS }).errors.join(), /kind/);
+  assert.match(validateCard(base({ model: 'neon', kind: 'big' }), EXISTING, { packages: PKGS }).errors.join(), /kind: read\|test\|narrow\|normal/);
+  const tooHigh = validateCard(base({ model: 'neon', kind: 'narrow' }), EXISTING, { packages: PKGS, neonStage: 'test' });
+  assert.match(tooHigh.errors.join(), /지금 Neon 단계는 test\. Claude 모델로 등록하거나 사다리가 오를 때까지 기다린다/);
+  assert.deepEqual(validateCard(base({ model: 'neon', kind: 'test' }), EXISTING, { packages: PKGS, neonStage: 'test' }).errors, []);
+  assert.deepEqual(validateCard(base({ kind: 'normal' }), EXISTING, { packages: PKGS }).errors, []);
+
+  const root = repo();
+  writeFileSync(join(root, 'harness/neon-ladder.json'), JSON.stringify({ stage: 'read' }));
+  assert.throws(() => registerCard(base({ model: 'neon', kind: 'test' }), { root, packages: PKGS, commit: false }), /지금 Neon 단계는 read/);
+  const r = registerCard(base({ model: 'neon', kind: 'read' }), { root, packages: PKGS, commit: false });
+  assert.equal(r.card.kind, 'read');
+  const text = readFileSync(join(root, 'harness/backlog.json'), 'utf8');
+  assert.equal(text, formatBacklog(JSON.parse(text))); // 한 줄 형식 그대로
+  assert.equal('kind' in registerCard(base(), { root, packages: PKGS, commit: false }).card, false);
+});
+
+test('ag-sonnet·ag-opus: risk normal, effort low|medium|high, kind 필수, 모델별 사다리 단계 안에서만 받는다', () => {
+  const check = (o, opts = {}) => validateCard(base({ kind: 'narrow', ...o }), EXISTING, { packages: PKGS, ...opts });
+  for (const model of ['ag-sonnet', 'ag-opus']) {
+    for (const effort of ['low', 'medium', 'high']) assert.deepEqual(check({ model, effort }).errors, [], `${model} ${effort}`);
+    for (const effort of ['xhigh', 'max']) assert.match(check({ model, effort }).errors.join(), /effort.*low\|medium\|high.*xhigh·max/, `${model} ${effort}`);
+    assert.match(check({ model, risk: 'high' }).errors.join(), new RegExp(`${model}은 risk high`));
+    assert.match(validateCard(base({ model }), EXISTING, { packages: PKGS }).errors.join(), /kind/);
+  }
+  // 모델 키가 따로: neon 단계가 낮아도 ag 단계(기본 narrow)는 따로 본다
+  assert.deepEqual(check({ model: 'ag-sonnet' }, { neonStage: 'read' }).errors, []);
+  assert.match(check({ model: 'ag-opus', kind: 'normal' }).errors.join(), /지금 ag-opus 단계는 narrow\. Claude 모델로 등록하거나 사다리가 오를 때까지 기다린다/);
+  assert.deepEqual(check({ model: 'ag-opus', kind: 'normal' }, { stages: { 'ag-opus': 'normal' } }).errors, []);
+  assert.match(check({ model: 'ag-sonnet', kind: 'test' }, { stages: { 'ag-sonnet': 'read' } }).errors.join(), /지금 ag-sonnet 단계는 read/);
+  // neon은 xhigh·max를 그대로 받는다
+  assert.deepEqual(validateCard(base({ model: 'neon', kind: 'read', effort: 'max' }), EXISTING, { packages: PKGS }).errors, []);
+  // Fable 거부는 그대로
+  assert.match(validateCard(base({ model: 'ag-fable' }), EXISTING, { packages: PKGS }).errors.join(), /Fable은/);
+});
+
+test('ag 카드 등록은 neon-ladder.json의 그 모델 키(없으면 neon.json agStartStage)를 단계로 쓴다', () => {
+  const root = repo();
+  const card = (o) => base({ model: 'ag-sonnet', kind: 'narrow', effort: 'high', ...o });
+  assert.throws(() => registerCard(card({ kind: 'normal' }), { root, packages: PKGS, commit: false }), /지금 ag-sonnet 단계는 narrow/);
+  assert.equal(registerCard(card(), { root, packages: PKGS, commit: false }).card.model, 'ag-sonnet');
+  writeFileSync(join(root, 'harness/neon-ladder.json'), JSON.stringify({ stage: 'read', 'ag-sonnet': { stage: 'normal', streak: 0, fallbacks: 0 } }));
+  assert.equal(registerCard(card({ kind: 'normal' }), { root, packages: PKGS, commit: false }).card.kind, 'normal');
+  assert.throws(() => registerCard(card({ model: 'ag-opus', kind: 'normal' }), { root, packages: PKGS, commit: false }), /지금 ag-opus 단계는 narrow/);
+  assert.throws(() => registerCard(card({ effort: 'xhigh' }), { root, packages: PKGS, commit: false }), /xhigh/);
 });

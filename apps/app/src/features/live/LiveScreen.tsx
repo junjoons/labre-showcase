@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { isKernelHost } from './liveAccess';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useHandoffLive } from './useHandoffLive';
-import { Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
+import { TOUCH_EVERY_MS, finishFlow, takeOverFlow } from './handoffFlow';
 import { WebView } from 'react-native-webview';
 import { Text, useTheme } from '../../theme';
 import {
@@ -13,6 +13,7 @@ import {
   nextMode,
   webviewTouchable,
   type LiveMode,
+  liveNavAllowed,
 } from './liveModel';
 import { supabaseTarget } from '../auth/appAuth';
 import { Screen } from '../../components/Screen';
@@ -31,18 +32,23 @@ export function LiveScreen({ taskId }: { taskId?: string }) {
 function SheetButton({
   title,
   primary,
+  disabled,
   onPress,
 }: {
   title: string;
   primary?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={{
+        opacity: disabled ? 0.5 : 1,
         flex: 1,
         minHeight: 50,
         borderRadius: 25,
@@ -64,21 +70,29 @@ function LiveSheet({
   stop,
   takeOver,
   mine,
+  busy = false,
   onStop,
   onToggle,
 }: {
   stop: boolean;
   takeOver: boolean;
   mine: boolean;
+  /** 서버 응답을 기다리는 동안 두 번 누름을 막는다 */
+  busy?: boolean;
   onStop: () => void;
   onToggle: () => void;
 }) {
   return (
     <Glass style={{ marginHorizontal: 8, marginBottom: 8, borderRadius: 38, padding: 20, gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {stop ? <SheetButton title="중지" onPress={onStop} /> : null}
+        {stop ? <SheetButton title="중지" disabled={busy} onPress={onStop} /> : null}
         {takeOver ? (
-          <SheetButton title={mine ? '다시 맡길게' : '내가 할게'} primary onPress={onToggle} />
+          <SheetButton
+            title={mine ? '다 했어요' : '내가 할게'}
+            primary
+            disabled={busy}
+            onPress={onToggle}
+          />
         ) : null}
       </View>
     </Glass>
@@ -89,11 +103,8 @@ function LiveLayout({ status, web, sheet }: { status: string; web: ReactNode; sh
   const { colors } = useTheme();
   return (
     <Screen>
-      <ScreenHeader />
+      <ScreenHeader title="라이브 뷰" />
       <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, gap: 12 }}>
-        <Text variant="largeTitle" style={{ fontWeight: '700' }} accessibilityRole="header">
-          라이브 뷰
-        </Text>
         <Text variant="subhead" style={{ color: colors.fg2 }}>
           {status}
         </Text>
@@ -111,6 +122,37 @@ function HandoffLive({ taskId }: { taskId: string }) {
   const live = data instanceof SupabaseProvider ? data : null;
   const snap = useLiveChat(data);
   const { state, load } = useHandoffLive(taskId);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const ready = state.phase === 'ready';
+  // 화면이 뜨면 한 번, 보는 동안 앱이 활성일 때 2분마다 서버 시한을 다시 잰다(D-279)
+  useEffect(() => {
+    if (!ready) return;
+    void data.handoffTouch(taskId);
+    const t = setInterval(() => {
+      if (AppState.currentState === 'active') void data.handoffTouch(taskId);
+    }, TOUCH_EVERY_MS);
+    return () => clearInterval(t);
+  }, [ready, taskId, data]);
+  const toggle = async (controlling: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      if (controlling) {
+        const r = await finishFlow(data, taskId);
+        setNotice(r.notice);
+        if (r.back) {
+          if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }
+      } else {
+        setNotice((await takeOverFlow(data, taskId, load)).notice);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
   const controlling = state.phase === 'ready' && state.mode === 'control';
   const show = liveControls({
     screen: state.phase === 'ready',
@@ -119,13 +161,14 @@ function HandoffLive({ taskId }: { taskId: string }) {
   return (
     <LiveLayout
       status={
-        state.phase !== 'ready'
+        notice ??
+        (state.phase !== 'ready'
           ? state.phase === 'loading'
             ? '불러오는 중이에요'
             : '지금은 볼 화면이 없어요'
           : controlling
             ? '내가 조작 중 · 에이전트 멈춤'
-            : '보기 전용 · 에이전트가 작업 중'
+            : '보기 전용 · 에이전트가 작업 중')
       }
       web={
         state.phase === 'ready' && show.box ? (
@@ -134,8 +177,11 @@ function HandoffLive({ taskId }: { taskId: string }) {
           >
             <WebView
               source={{ uri: state.url }}
-              originWhitelist={['https://*.onkernel.com']}
-              onShouldStartLoadWithRequest={(r) => isKernelHost(r.url)}
+              originWhitelist={['https://*.onkernel.com', 'https://*.kernel.sh']}
+              onShouldStartLoadWithRequest={(r) => liveNavAllowed(r.url, r.isTopFrame !== false)}
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              keyboardDisplayRequiresUserAction={!controlling}
               setSupportMultipleWindows={false}
               incognito
             />
@@ -148,11 +194,12 @@ function HandoffLive({ taskId }: { taskId: string }) {
             stop={show.stop}
             takeOver={show.takeOver}
             mine={controlling}
+            busy={busy}
             onStop={() => {
               void live?.cancelTask(taskId);
               if (router.canGoBack()) router.back();
             }}
-            onToggle={() => void load(controlling ? 'view' : 'control')}
+            onToggle={() => void toggle(controlling)}
           />
         ) : null
       }
@@ -199,7 +246,11 @@ function MockLive({ taskId: _taskId }: { taskId?: string }) {
           takeOver
           mine={mode === 'mine'}
           onStop={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-          onToggle={() => setMode(nextMode(mode))}
+          onToggle={() => {
+            if (mode !== 'mine') return setMode(nextMode(mode));
+            if (router.canGoBack()) router.back();
+            else router.replace('/');
+          }}
         />
       }
     />

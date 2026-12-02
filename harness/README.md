@@ -10,12 +10,13 @@
 | `node harness/done.mjs <id> pass\|blocked "메모" [--unverified "내용"]` | 상태·진행 갱신, pass면 카드 paths와 레인 패키지 안의 바뀐 파일만 커밋 |
 | `node harness/usage.mjs [--since ISO] [--until ISO] [--round n] [--session id] [--projects dir] [--no-write]` | transcript 토큰 집계(하네스 슬라이스·컨트롤타워 본문·마커 없는 서브 몫, 새 칸 `whole`), `metrics.jsonl`에 라운드당 한 줄. `--no-write`는 쓰지 않고 다시 세기만 한다 |
 | `node harness/round-summary.mjs` | `{mode, cases[], reviewDue[]}` 출력. 관리자 모드 결정, reviewDue는 리뷰 표시 없는 risk high pass(호출자가 리뷰를 돌린다) |
-| `node harness/new-card.mjs '<JSON>' [--no-commit] [--dry-run]` | 카드 등록 한 번에: 스키마 검사, 다음 빈 id(milestone 접두어), backlog lock 안에서 한 줄 형식 쓰기, 그 파일만 커밋 |
+| `node harness/new-card.mjs '<JSON>' [--no-commit] [--dry-run] [--allow-new-epic]` | 카드 등록 한 번에: 스키마 검사, 다음 빈 id(milestone 접두어), backlog lock 안에서 한 줄 형식 쓰기, 그 파일만 커밋 |
 | `node harness/round.mjs compile --round N [--ids A,B \| --from-queue]` | Workflow args JSON(`{round, mode, wip, slices}`). 모드 자동 복귀 판정, 진행 중 표(claims.json) 기록 |
 | `node harness/round.mjs queue add\|remove\|show <id...>` | 준비 큐(queue.json). 다음 라운드에 넣을 카드 |
 | `node harness/mode.mjs status\|on\|off\|check` | 처리량 모드 스위치(아래) |
 | `node harness/timing.mjs --round N` | 슬라이스별 대기·빌드·verify·리뷰 시간, 평균·최대 동시 진행 |
 | `node harness/round.mjs finish --round N --result '…' [--journal <journal.jsonl>]` | (대시보드가 켜져 있으면) Workflow journal의 에이전트 시작·끝, 라운드 끝, 유료 실행 횟수·지출을 대시보드로. journal을 안 주면 라운드 시작 뒤 바뀐 것 중 이 라운드 카드를 띄운 것을 찾는다 |
+| `node harness/neon.mjs run\|fix\|settle\|status\|doctor\|setup --print\|enable\|disable` | Neon([보조 모델 연동 세부 가림])·[보조 모델 연동 세부 가림] 안의 Claude(ag-sonnet, ag-opus) [보조 모델 연동 세부 가림] 빌더 실행·검증·지표. enable·disable·doctor는 `--model <모델>`(아래 'Neon 빌더') |
 | `node harness/dash.mjs job start\|end …` · `dash.mjs check` | 라운드 밖 작업을 대시보드에 알리기(컨트롤타워가 손으로) · 모든 호출 모양을 `--dry-run`으로 실제 명령에 돌려 걸러 내기 확인(보내지 않음) |
 
 ## 라운드
@@ -48,9 +49,11 @@
 
 ## 카드 등록
 - 등록 전용 에이전트 없이 누구나 `new-card.mjs` 한 번으로 등록한다. id를 빼면 milestone 접두어의 다음 번호가 붙는다. 보안 경계 paths인데 risk normal이면 경고한다.
-- 카드 키: `id`(선택), `title`, `epic`, `plain`, `milestone`, `lane`, `deps`, `model`, `effort`, `risk`, `paths`, `docs`, `acceptance`, `verify`. `epic`과 `plain`은 개발 대시보드용이고 없어도 등록되지만 경고한다.
-  - `epic`: 큰 일 id. 표 `chat`(대화 품질) `notify`(먼저 알리기) `ui`(UI 다듬기) `rec`(수업 녹음) `web`(웹 작업과 승인) `vault`(금고·보안) `ops`(운영 환경과 서버) `test`(테스터 배포) `repo`(제출용 저장소). 표 밖 id는 받되 경고한다(대시보드에서 '분류 안 됨').
-  - `plain`: 주인이 바로 읽을 쉬운 말 한 줄, 30자 안팎. 카드 번호나 영문 개발 용어로 시작하지 않는다. 대시보드에 가는 제목은 이것뿐이다(`title`·`acceptance`·`paths`는 가지 않는다).
+- 카드 키: `id`(선택), `title`, `epic`, `plain`, `milestone`, `lane`, `deps`, `model`, `effort`, `risk`, `paths`, `docs`, `acceptance`, `verify`, `kind`(선택). `epic`과 `plain`은 개발 대시보드용이고 없어도 등록되지만 경고한다.
+  - `model`: `haiku`|`sonnet`|`opus`|`neon`|`ag-sonnet`|`ag-opus`. Fable은 카드·서브에이전트에 배정하지 않는다(new-card가 이유를 밝혀 거부). `neon`·`ag-*`는 risk normal만 받고 `ag-*`는 effort가 low|medium|high만이다(xhigh·max는 이유를 밝혀 거부).
+  - `kind`: 일의 종류 `read`(읽기·정리) → `test`(시험 작성) → `narrow`(좁은 구현) → `normal`(보통 카드). `model: neon`·`ag-*`이면 필수이고 지금 그 모델의 사다리 단계(`neon-ladder.json`, ag-*는 모델 키)보다 높으면 거부한다. 다른 카드는 받되 쓰지 않는다. 대시보드로 보내지 않는다. Neon이 실패해 Claude로 돌아가도 카드의 `model` 값은 고치지 않는다(실제 실행 모델은 `neon-metrics.jsonl`에 남는다).
+  - `epic`: 큰 일 id. 표 `chat`(대화 품질) `notify`(먼저 알리기) `ui`(UI 다듬기) `rec`(수업 녹음) `web`(웹 작업과 승인) `vault`(금고·보안) `ops`(운영 환경과 서버) `test`(테스터 배포) `repo`(제출용 저장소). 표 밖 id는 거부하며, 새 큰 일은 `--allow-new-epic`을 주면 경고만 하고 받는다(대시보드에 따로 알린다).
+  - `plain`: 주인이 바로 읽을 쉬운 말 한 줄, 30자 이내(공백 포함). 30자를 넘거나 `D-`+숫자·영문 글자로 시작하면 거부한다(없으면 경고만). 대시보드에 가는 제목은 이것뿐이다(`title`·`acceptance`·`paths`는 가지 않는다).
   - 옛 카드는 고치지 않는다(대시보드 쪽이 분류해 넣었다).
 
 ## 개발 대시보드 연결 (`dash.mjs`)
@@ -58,7 +61,7 @@
 - 켜고 끄기: `harness/dash.json`의 `mode` = `off`(기본) | `dry`(모든 호출에 `--dry-run`, 보내지 않고 모양만 검사) | `on`. 환경 변수 `LABRE_DASH=0`이 늘 이기고, `node --test` 안과 `CI`에서는 꺼진다(verify가 시험에 `LABRE_DASH=0`을 넘긴다).
 - 실패해도 하네스는 멈추지 않는다: 호출마다 4초 제한, 결과 무시, 종료 코드 3(걸러 내기)만 한 줄 경고.
 - 보내는 필드는 허용 목록뿐: 카드 id·epic·plain·상태·risk(high면 `--risk high --sensitive`)·단계·정해진 한 줄 결과('통과', '막힘', '검증 실패', '보안 리뷰에서 막힘' 등)·짧은 커밋 해시·라운드 번호·에이전트 키·역할·모델. 빌더 note·오류 본문·원 제목은 보내지 않는다.
-- 실시간: 카드 등록(new-card → card upsert queued), 라운드 시작(compile → round start), 카드 단계(timing.jsonl 줄 → card phase build/verify/review/fix/integrate), 카드 끝(done → card done 또는 blocked), 통합 확인(integration-verify → event). 에이전트 시작·끝도 실시간이다(라운드 진행 중일 때만): builder_start·review_start·fix_start·통합 확인의 첫 integration_verify 줄 → `agent start`(역할 builder/review/fix/verify, 모델), done → 그 빌더·fix의 `agent end`, 통합 확인 결과 → verify의 `agent end`. 리뷰의 끝은 결과(막힘 여부)를 실시간에 몰라서 보내지 않고 finish가 닫는다. 라운드 끝에 몰아서: journal로 에이전트 목록을 채우기(`devdash push`, 실시간을 놓친 것과 리뷰 끝), 라운드 끝(round end), 유료 실행 횟수·지출(live-budget.json → `usage set labre:chat-eval|chat-judge|anthropic|kernel|stt`). Workflow 스크립트는 셸을 부를 수 없어 journal은 끝에 읽는다.
+- 실시간: 카드 등록(new-card → card upsert queued), 라운드 시작(compile → round start), 카드 단계(timing.jsonl 줄 → card phase build/verify/review/fix/integrate), 카드 끝(done → card done 또는 blocked), 통합 확인(integration-verify → event). 에이전트 시작·끝도 실시간이다(라운드 진행 중일 때만): builder_start·review_start·fix_start·통합 확인의 첫 integration_verify 줄 → `agent start`(역할 builder/review/fix/verify, 모델), done → 그 빌더·fix의 `agent end`, 통합 확인 결과 → verify의 `agent end`. 리뷰의 끝은 timing 줄 review_end에서 `agent end`('끝남', 막힘 여부는 모르니 결과는 finish가 고친다)로 보내고, 단계 줄은 `agent start` → `card phase` 순서로 보낸다(망루가 agent 변화로 큰 일을 다시 묶는다). 라운드 끝에 몰아서: journal로 에이전트 목록을 채우기(`devdash push`, 실시간을 놓친 것과 리뷰 끝), 라운드 끝(round end), 유료 실행 횟수·지출(live-budget.json → `usage set labre:chat-eval|chat-judge|anthropic|kernel|stt`). Workflow 스크립트는 셸을 부를 수 없어 journal은 끝에 읽는다.
 - 에이전트 key는 실시간과 몰아 보내기가 같다: `round-N:<카드>:<역할>:<그 라운드에서 몇 번째>`(통합 확인은 `round-N:verify:1`). 같은 key라 대시보드에는 하나로 보이고, 이미 보낸 것을 finish가 다시 보내도 한 번만 반영된다. 빌더가 timing 줄 없이 죽어 재시도하면 번호가 어긋나 하나가 '도는 중'으로 남을 수 있고 라운드 끝 신호가 닫는다.
 - 라운드 밖 작업: `node harness/dash.mjs job start --id job-<종류>-<이름>-<MMDD> --kind research|build|server|eval|design|other --title "쉬운 말" [--epic …] --host mac|server|cloud`, 끝나면 `job end --id … --status ok|failed [--result "한 줄"]`. `--dry-run`을 붙이면 모양만 본다.
 - 작은 수정은 컨트롤타워가 builder를 `SLICE:new`로 바로 띄워도 된다. 빌더가 카드를 등록하고 이어서 구현한다(builder.md). risk high가 되면 등록만 하고 라운드로 돌린다(보안 리뷰는 Workflow에 있다).
@@ -83,3 +86,7 @@
 4. 사용자 기기 확인에서 나온 버그는 새 카드로 큐 앞에 넣는다(fix-forward, 되돌리지 않는다).
 5. Workflow가 중간에 죽어 finish를 못 했으면 `round.mjs release --round N`. claim은 6시간 뒤 저절로 무효다.
 6. 단계 시간은 `timing.mjs --round N`으로 본다. 평균 동시 진행(빌드 시간 합/벽시계)이 처리량 모드의 효과 지표다.
+
+## Neon 빌더 (`neon.mjs`, D-268)
+
+(보안 관련: 생략)

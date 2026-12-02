@@ -35,6 +35,16 @@ const brief = (id, extra) => `SLICE:${id}
 const UP = { haiku: 'sonnet', sonnet: 'opus' }
 const securityBlocks = []
 
+// model neon·ag-sonnet·ag-opus 카드: agent()에 그 값을 모델로 넘기지 않는다. Sonnet 검수자(neon-runner)가 neon.mjs로 [보조 모델 연동 세부 가림]를 부르고 하네스 사실로 판정한다.
+// [보조 모델 연동 세부 가림] 실행이 채택되지 않으면(fail·꺼짐·검수 거부) 같은 카드를 Claude 빌더가 처음부터 한다: sonnet/high, 그래도 막히면 UP 표대로 opus
+const NEON_FALLBACK = { model: 'sonnet', effort: 'high' }
+// [보조 모델 연동 세부 가림]로 도는 카드(neon, [보조 모델 연동 세부 가림] 안의 Claude ag-sonnet·ag-opus). ag-opus는 폴백도 opus/high로 처음부터
+const AGY_FALLBACK = { neon: NEON_FALLBACK, 'ag-sonnet': NEON_FALLBACK, 'ag-opus': { model: 'opus', effort: 'high' } }
+const neonBrief = (id, model, light) => `SLICE:${id}
+작업 디렉터리: ${ROOT}. 이 밖에서 작업하지 마라.
+.claude/agents/neon-runner.md를 읽고 그대로 따라 슬라이스 ${id} 하나를 [보조 모델 연동 세부 가림](카드 model ${model})로 돌리고 검수하라. 라운드 번호는 ${round}다(--round ${round}).
+${light ? '가벼운 모드다(neon-runner.md의 \'가벼운 모드\' 절). 수락 조건 대조와 교훈 쓰기는 하지 않고 하네스 판정만 보며, settle은 --light를 붙인다.\n' : ''}결과는 {id, status, note}로 돌려라. status는 agy 결과를 채택해 done.mjs pass를 기록했을 때만 pass, 아니면 blocked이고 note는 한 줄이다.`
+
 // 처리량 모드의 동시 슬라이스 상한(wip). 의존 대기는 슬롯을 잡기 전에 끝내므로 서로 막히지 않는다
 let running = 0
 const waiters = []
@@ -51,14 +61,32 @@ for (const s of slices) settled[s.id] = new Promise((r) => { resolvers[s.id] = r
 const inRound = new Set(slices.map((s) => s.id))
 
 async function build(s) {
-  const opts = { label: s.id, phase: 'Build', schema: RESULT, model: s.model, effort: s.effort }
-  let r = await agent(brief(s.id), opts)
+  if (AGY_FALLBACK[s.model]) {
+    const fb = AGY_FALLBACK[s.model]
+    // D-309: review가 false(표본 밖)면 Haiku 가벼운 모드. review 칸이 없으면(옛 compile 출력) 지금처럼 검수한다
+    const light = s.review === false
+    const n = await agent(neonBrief(s.id, s.model, light), { label: s.id, phase: 'Build', schema: RESULT, model: light ? 'haiku' : 'sonnet', effort: light ? 'low' : 'medium' })
+    if (n && n.status === 'pass') return n
+    const why = n ? n.note : 'neon-runner가 응답 없이 종료됨'
+    log(`${s.id} ${s.model} 채택 안 됨, Claude ${fb.model}로 처음부터: ${why}`)
+    return buildClaude(
+      { ...s, ...fb },
+      `Neon 시도는 채택되지 않았다: ${why}\n먼저 \`node harness/neon.mjs settle ${s.id} fallback --reason fallback\`을 한 번 실행한다(이미 정리됐으면 그냥 넘어간다). Neon 변경은 공유 트리에 남지 않으니 이어받지 말고 카드를 처음부터 구현하라.`,
+      `${s.id}+`,
+    )
+  }
+  return buildClaude(s)
+}
+
+async function buildClaude(s, extra, label = s.id) {
+  const opts = { label, phase: 'Build', schema: RESULT, model: s.model, effort: s.effort }
+  let r = await agent(brief(s.id, extra), opts)
   if ((!r || r.status === 'blocked') && UP[s.model]) {
     const why = r ? r.note : '이전 에이전트가 응답 없이 종료됨'
     log(`${s.id} 막힘, ${UP[s.model]}로 재시도: ${why}`)
     r = await agent(
       brief(s.id, `이전 시도는 blocked였다: ${why}\n작업 트리에 남은 결과를 이어받아 원인을 고쳐라. 완료되면 done.mjs를 pass로 다시 호출한다.`),
-      { label: `${s.id}+`, phase: 'Build', schema: RESULT, model: UP[s.model], effort: 'high' },
+      { label: `${label}+`, phase: 'Build', schema: RESULT, model: UP[s.model], effort: 'high' },
     )
   }
   return r || { id: s.id, status: 'blocked', note: '에이전트 종료' }

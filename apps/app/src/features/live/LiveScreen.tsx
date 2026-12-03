@@ -1,13 +1,17 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { useHandoffLive } from './useHandoffLive';
 import { AppState, Pressable, View } from 'react-native';
 import { TOUCH_EVERY_MS, finishFlow, takeOverFlow } from './handoffFlow';
 import { WebView } from 'react-native-webview';
+import { TOUCH_MIN } from '../../components/display';
+import { Icon } from '../../components/icons';
 import { Text, useTheme } from '../../theme';
 import {
+  KEYBOARD_FOCUS_JS,
   MOCK_LIVE_FIELDS,
   MOCK_LIVE_TITLE,
+  TAP_FOCUS_JS,
   agentRunning,
   liveControls,
   nextMode,
@@ -60,6 +64,33 @@ function SheetButton({
     >
       <Text variant="headline" style={{ color: primary ? colors.accentFg : colors.fg }}>
         {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** 조작 모드에서 라이브 뷰 페이지 안 입력칸에 포커스를 줘 iOS 키보드를 띄운다(D-331) */
+function KeyboardButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="키보드 열기"
+      onPress={onPress}
+      style={{
+        alignSelf: 'center',
+        minHeight: TOUCH_MIN,
+        borderRadius: TOUCH_MIN / 2,
+        paddingHorizontal: 18,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: colors.fill,
+      }}
+    >
+      <Icon name="keyboard" size={20} color={colors.fg} />
+      <Text variant="headline" style={{ color: colors.fg }}>
+        키보드
       </Text>
     </Pressable>
   );
@@ -122,6 +153,7 @@ function HandoffLive({ taskId }: { taskId: string }) {
   const live = data instanceof SupabaseProvider ? data : null;
   const snap = useLiveChat(data);
   const { state, load } = useHandoffLive(taskId);
+  const webRef = useRef<ComponentRef<typeof WebView>>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const ready = state.phase === 'ready';
@@ -167,25 +199,38 @@ function HandoffLive({ taskId }: { taskId: string }) {
             ? '불러오는 중이에요'
             : '지금은 볼 화면이 없어요'
           : controlling
-            ? '내가 조작 중 · 에이전트 멈춤'
+            ? '내가 조작 중 · 에이전트 멈춤 · 칸을 누른 뒤 아래 키보드 버튼을 누르세요'
             : '보기 전용 · 에이전트가 작업 중')
       }
       web={
         state.phase === 'ready' && show.box ? (
-          <View
-            style={{ flex: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.fill }}
-          >
-            <WebView
-              source={{ uri: state.url }}
-              originWhitelist={['https://*.onkernel.com', 'https://*.kernel.sh']}
-              onShouldStartLoadWithRequest={(r) => liveNavAllowed(r.url, r.isTopFrame !== false)}
-              allowsInlineMediaPlayback
-              mediaPlaybackRequiresUserAction={false}
-              keyboardDisplayRequiresUserAction={!controlling}
-              setSupportMultipleWindows={false}
-              incognito
-            />
-          </View>
+          <>
+            <View
+              style={{
+                flex: 1,
+                borderRadius: 12,
+                overflow: 'hidden',
+                backgroundColor: colors.fill,
+              }}
+            >
+              <WebView
+                key={state.mode}
+                ref={webRef}
+                injectedJavaScript={controlling ? TAP_FOCUS_JS : undefined}
+                source={{ uri: state.url }}
+                originWhitelist={['https://*.onkernel.com', 'https://*.kernel.sh']}
+                onShouldStartLoadWithRequest={(r) => liveNavAllowed(r.url, r.isTopFrame !== false)}
+                allowsInlineMediaPlayback
+                mediaPlaybackRequiresUserAction={false}
+                keyboardDisplayRequiresUserAction={!controlling}
+                setSupportMultipleWindows={false}
+                incognito
+              />
+            </View>
+            {controlling ? (
+              <KeyboardButton onPress={() => webRef.current?.injectJavaScript(KEYBOARD_FOCUS_JS)} />
+            ) : null}
+          </>
         ) : null
       }
       sheet={

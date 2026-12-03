@@ -10,3 +10,5 @@ export * from './alerts';
 export * from './chips';
 export * from './links';
 export * from './recording';
+export * from './school-login';
+export * from './student-deadline';

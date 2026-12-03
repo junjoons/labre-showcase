@@ -32,3 +32,13 @@ export function liveNavAllowed(url: string, isTopFrame: boolean): boolean {
   if (isKernelHost(url)) return true;
   return !isTopFrame && (url === 'about:blank' || url === 'about:srcdoc');
 }
+
+// 조작 모드에서 iOS 키보드를 띄운다(D-331). 입력은 사용자가 WebView 안에서 직접 치고,
+// 이 스크립트는 값을 읽거나 내보내지 않는다(리스너·postMessage·fetch 없음).
+const FOCUS_BODY = `var b=Array.prototype.slice.call(document.querySelectorAll('button,[role="button"]')).filter(function(e){return /keyboard/i.test((e.getAttribute('name')||'')+' '+(e.getAttribute('aria-label')||'')+' '+(e.textContent||''));})[0];
+if(b){b.click();}else{var i=document.querySelectorAll('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file])')[0];if(i){i.focus({preventScroll:true});}}`;
+
+export const KEYBOARD_FOCUS_JS = `(function(){${FOCUS_BODY}})();true;`;
+
+/** 원격 화면을 누른 사용자 동작(touchend) 안에서 같은 포커스를 부른다. 한 번만 등록 */
+export const TAP_FOCUS_JS = `(function(){if(window.__labreTapFocus){return;}window.__labreTapFocus=true;document.addEventListener('touchend',function(ev){var t=ev&&ev.target;if(t&&t.closest&&t.closest('button,[role="button"]')){return;}${FOCUS_BODY}},true);})();true;`;

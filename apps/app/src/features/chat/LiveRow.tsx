@@ -10,11 +10,20 @@ import { MemoryForgottenChip, MemorySavedChip } from './cards/MemoryChips';
 import { OtpCard } from './cards/OtpCard';
 import { RoutineCancelledCard, RoutineSavedCard } from './cards/RoutineCards';
 import { ResultCard } from './cards/ResultCard';
+import { SchoolLoginCard, type SchoolLoginTake } from './cards/SchoolLoginCard';
 import { TaskCard } from './cards/TaskCard';
 import { Bubble, TypingBubble } from './Bubble';
 import { taskActionsVisible, taskStatusLine, type LiveItem } from './liveModel';
 import type { ApprovalScope } from './cards/taskCardModel';
 import { MotionRow } from './motion';
+
+/** 대화 안 학교 계정 연결 카드 처리기(D-318이 연결). 없으면 카드 버튼이 막힌다 */
+export interface SchoolLoginActions {
+  onConnect?: (cardId: string, take: SchoolLoginTake) => void;
+  onLater?: (cardId: string) => void;
+  error?: string | null;
+  saving?: boolean;
+}
 
 /** 행이 쓰는 동작. 화면이 한 번만 만들어 넘기므로 행 props가 바뀌지 않는다 */
 export interface RowActions {
@@ -25,6 +34,7 @@ export interface RowActions {
   cancelTask: (taskId: string) => void;
   /** 입력창 위에 떠 있는 승인. 그 작업의 카드 버튼을 숨긴다 */
   docked: { taskId: string | null } | null;
+  schoolLogin?: SchoolLoginActions;
 }
 
 function Content({
@@ -121,6 +131,20 @@ function Content({
       return <RoutineCancelledCard id={item.id} refId={item.ref} />;
     case 'lecture':
       return <LectureCard recordingId={item.recordingId} />;
+    case 'school_login': {
+      const sl = actions.schoolLogin;
+      return (
+        <SchoolLoginCard
+          site={item.site}
+          variant={item.variant}
+          state={item.state}
+          onConnect={sl?.onConnect ? (take) => sl.onConnect!(item.cardId, take) : undefined}
+          onLater={sl?.onLater ? () => sl.onLater!(item.cardId) : undefined}
+          error={sl?.error}
+          saving={sl?.saving}
+        />
+      );
+    }
   }
 }
 

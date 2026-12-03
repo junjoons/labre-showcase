@@ -7,7 +7,7 @@ import type { RecordingApi } from './recordings';
 
 export type { Clock };
 
-export type DeadlineSource = 'LMS' | '학사' | '학과' | '공과대학' | '학생회' | '구두';
+export type DeadlineSource = 'LMS' | '학사' | '학과' | '공과대학' | '학생회' | '구두' | '직접';
 export type DeadlineTag = 'D-1' | '변경' | '확인 필요' | '선택' | '일반';
 export type ReportReason = 'not-target' | 'done' | 'wrong-date' | 'other';
 

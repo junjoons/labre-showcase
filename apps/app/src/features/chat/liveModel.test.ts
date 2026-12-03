@@ -13,11 +13,20 @@ import {
   taskStatusLine,
   typingChange,
   type ChatSnapshot,
+  type LiveInput,
 } from './liveModel';
+import {
+  schoolLoginCardRef,
+  schoolLoginResultRef,
+} from '../../../../../packages/shared/src/schema/school-login-card';
+import {
+  schoolLoginCardBody,
+  schoolLoginResultBody,
+} from '../../../../../packages/shared/src/templates/school-login';
 import { readQaChatFixture } from './qaChatFixture';
 import { handoffCopy, taskCardView } from './cards/taskCardModel';
 
-const snap = (over: Partial<ChatSnapshot> = {}): ChatSnapshot => ({
+const snap = (over: Partial<LiveInput> = {}): LiveInput => ({
   messages: [],
   tasks: [],
   approvals: [],
@@ -364,6 +373,40 @@ describe('buildLive', () => {
   });
 });
 
+describe('buildLive 작업 제목(D-322)', () => {
+  const titleFor = (goal: string | null) => {
+    const [item] = buildLive(
+      snap({
+        tasks: [{ id: 't1', goal, status: 'running', created_at: '2026-03-04T01:00:00Z' }],
+      }),
+    );
+    return item?.kind === 'task' ? item.title : undefined;
+  };
+
+  it('(a) 목표 뒤에 끝·학생 말 줄이 붙어도 첫 줄만 제목으로 쓴다', () => {
+    expect(titleFor('청소 확인\n끝: 제목·날짜를 적어요\n학생 말: 정리해줘')).toBe('청소 확인');
+    expect(titleFor('  청소 확인  \n끝: 제목·날짜를 적어요')).toBe('청소 확인');
+  });
+
+  it('(b) 한 줄 목표는 앞뒤 공백만 떼고 그대로 쓴다', () => {
+    expect(titleFor('LMS 마감 확인')).toBe('LMS 마감 확인');
+    expect(titleFor('  LMS 마감 확인  ')).toBe('LMS 마감 확인');
+  });
+
+  it('(c) 첫 줄이 빈 목표나 null은 작업으로 폴백한다', () => {
+    expect(titleFor(null)).toBe('작업');
+    expect(titleFor('')).toBe('작업');
+    expect(titleFor('   ')).toBe('작업');
+    expect(titleFor('\n끝: 제목·날짜를 적어요')).toBe('작업');
+    expect(titleFor('   \n학생 말: 정리해줘')).toBe('작업');
+  });
+
+  it('(d) [첨부 파일 …] 꼬리가 있는 목표도 첫 줄만 쓴다', () => {
+    expect(titleFor('올려줘\n[첨부 파일 id=f1 이름=a.txt]')).toBe('올려줘');
+    expect(titleFor('올려줘\n세부 지시\n[첨부 파일 id=f1 이름=a.txt]')).toBe('올려줘');
+  });
+});
+
 describe('buildLive 시간순(D-32)', () => {
   const msg = (id: string, direction: string, body: string, at: string) => ({
     id,
@@ -675,7 +718,7 @@ describe('buildLive 루틴 카드(D-60)', () => {
             next_runs: ['2026-11-16T00:00:00.000Z', '2026-11-23T00:00:00.000Z'],
             status: 'active',
           }),
-          row('m2', { type: 'routine_cancelled', ref: 'r3' }, '알림을 취소했어요'),
+          row('m2', { type: 'routine_cancelled', ref: 'r4' }, '알림을 취소했어요'),
         ],
       }),
     );
@@ -688,7 +731,7 @@ describe('buildLive 루틴 카드(D-60)', () => {
         nextRuns: ['2026-11-16T00:00:00.000Z', '2026-11-23T00:00:00.000Z'],
         status: 'active',
       },
-      { id: 'm2', kind: 'routine_cancelled', ref: 'r3' },
+      { id: 'm2', kind: 'routine_cancelled', ref: 'r4' },
     ]);
   });
   it('status가 없으면 켜짐, 다음 실행은 3개까지만', () => {
@@ -758,6 +801,184 @@ describe('buildLive 루틴 카드(D-60)', () => {
       ['labre', '배열 아님'],
       ['labre', '시각 아님'],
       ['labre', '번호 없음'],
+    ]);
+  });
+});
+
+describe('buildLive 같은 알림 카드 정리(D-324)', () => {
+  const saved = (
+    id: string,
+    ref: string,
+    description: string,
+    at: string,
+    status: 'active' | 'paused' = 'active',
+  ) => ({
+    id,
+    direction: 'out',
+    body: description,
+    card: {
+      type: 'routine_saved',
+      ref,
+      description,
+      next_runs: ['2026-12-03T03:00:00.000Z'],
+      status,
+    },
+    created_at: at,
+  });
+  const cancelled = (id: string, ref: string, at: string) => ({
+    id,
+    direction: 'out',
+    body: '알림을 취소했어요',
+    card: { type: 'routine_cancelled', ref },
+    created_at: at,
+  });
+  const chat = (id: string, direction: 'in' | 'out', body: string, at: string) => ({
+    id,
+    direction,
+    body,
+    card: null,
+    created_at: at,
+  });
+
+  it('(a) 같은 ref r1의 08:00 카드 뒤 12:00 카드 → 12:00만 남고 앞은 목록에 없다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 리마인드', '2026-12-02T14:00:00Z'),
+          saved('m2', 'r1', '매일 12:00 · 리마인드', '2026-12-02T14:05:00Z'),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'm2',
+        kind: 'routine_saved',
+        ref: 'r1',
+        description: '매일 12:00 · 리마인드',
+        nextRuns: ['2026-12-03T03:00:00.000Z'],
+        status: 'active',
+      },
+    ]);
+  });
+
+  it('(b) 서로 다른 ref r1·r2 카드 둘은 둘 다 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 아침', '2026-12-02T14:00:00Z'),
+          saved('m2', 'r2', '매일 12:00 · 점심', '2026-12-02T14:05:00Z'),
+        ],
+      }),
+    );
+    expect(items.map((i) => (i.kind === 'routine_saved' ? [i.id, i.ref, i.status] : []))).toEqual([
+      ['m1', 'r1', 'active'],
+      ['m2', 'r2', 'active'],
+    ]);
+  });
+
+  it('(c) r1 카드 뒤 r1 취소 카드 → 앞 카드 status paused, 취소 카드도 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 리마인드', '2026-12-02T14:00:00Z'),
+          cancelled('m2', 'r1', '2026-12-02T14:05:00Z'),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'routine_saved',
+        ref: 'r1',
+        description: '매일 08:00 · 리마인드',
+        nextRuns: ['2026-12-03T03:00:00.000Z'],
+        status: 'paused',
+      },
+      { id: 'm2', kind: 'routine_cancelled', ref: 'r1' },
+    ]);
+  });
+
+  it('(d) 취소 뒤 다시 r1 routine_saved → 마지막 알림 카드만 남고 취소 카드는 그대로', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 리마인드', '2026-12-02T14:00:00Z'),
+          cancelled('m2', 'r1', '2026-12-02T14:05:00Z'),
+          saved('m3', 'r1', '매일 12:00 · 리마인드', '2026-12-02T14:10:00Z'),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      { id: 'm2', kind: 'routine_cancelled', ref: 'r1' },
+      {
+        id: 'm3',
+        kind: 'routine_saved',
+        ref: 'r1',
+        description: '매일 12:00 · 리마인드',
+        nextRuns: ['2026-12-03T03:00:00.000Z'],
+        status: 'active',
+      },
+    ]);
+  });
+
+  it('(e) 사이에 말풍선이 끼어도 같은 규칙이 적용된다', () => {
+    const updated = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 리마인드', '2026-12-02T14:00:00Z'),
+          chat('m2', 'in', '[실사용 대화 가림]', '2026-12-02T14:01:00Z'),
+          chat('m3', 'out', '12시로 바꿨어요.', '2026-12-02T14:01:05Z'),
+          saved('m4', 'r1', '매일 12:00 · 리마인드', '2026-12-02T14:01:06Z'),
+        ],
+      }),
+    );
+    expect(updated.map((i) => [i.id, i.kind])).toEqual([
+      ['m2', 'me'],
+      ['m3', 'labre'],
+      ['m4', 'routine_saved'],
+    ]);
+
+    const paused = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 리마인드', '2026-12-02T14:00:00Z'),
+          chat('m2', 'in', '[실사용 대화 가림]', '2026-12-02T14:01:00Z'),
+          cancelled('m3', 'r1', '2026-12-02T14:01:05Z'),
+        ],
+      }),
+    );
+    expect(paused.map((i) => [i.id, i.kind, 'status' in i ? i.status : undefined])).toEqual([
+      ['m1', 'routine_saved', 'paused'],
+      ['m2', 'me', undefined],
+      ['m3', 'routine_cancelled', undefined],
+    ]);
+  });
+
+  it('(f) 카드 모양이 틀린 행(routineCard가 null)은 말풍선으로 남고 같은 ref 카드에 영향을 주지 않는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          saved('m1', 'r1', '매일 08:00 · 리마인드', '2026-12-02T14:00:00Z'),
+          {
+            id: 'm2',
+            direction: 'out',
+            body: '깨진 카드 본문',
+            card: { type: 'routine_saved', ref: 'r1', description: '', next_runs: [] },
+            created_at: '2026-12-02T14:05:00Z',
+          },
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'routine_saved',
+        ref: 'r1',
+        description: '매일 08:00 · 리마인드',
+        nextRuns: ['2026-12-03T03:00:00.000Z'],
+        status: 'active',
+      },
+      { id: 'm2', kind: 'labre', text: '깨진 카드 본문' },
     ]);
   });
 });
@@ -1125,5 +1346,227 @@ describe('buildLive 수업 정리 카드(D-220)', () => {
       const items = buildLive(snap({ messages: [msg('m1', ref)] }));
       expect(items.map((i) => i.kind)).toEqual(['labre']);
     }
+  });
+});
+
+describe('buildLive 학교 계정 연결 카드(D-317)', () => {
+  const NOW = Date.parse('2026-12-03T12:00:00Z');
+  const CID1 = '11111111-1111-4111-8111-111111111111';
+  const CID2 = '22222222-2222-4222-8222-222222222222';
+  const FUTURE = '2026-12-04T12:00:00Z';
+  const PAST = '2026-12-03T11:59:59Z';
+
+  const cardRow = (
+    id: string,
+    cardId: string,
+    at: string,
+    over: {
+      expires_at?: string;
+      variant?: 'connect' | 'fix_item';
+      card?: unknown;
+      card_ref?: string | null;
+      body?: string | null;
+    } = {},
+  ) => ({
+    id,
+    direction: 'out',
+    body: over.body !== undefined ? over.body : schoolLoginCardBody('hanyang'),
+    card_ref: over.card_ref !== undefined ? over.card_ref : schoolLoginCardRef(cardId),
+    card:
+      over.card !== undefined
+        ? over.card
+        : {
+            type: 'school_login',
+            site: 'hanyang',
+            card_id: cardId,
+            expires_at: over.expires_at ?? FUTURE,
+            ...(over.variant ? { variant: over.variant } : {}),
+          },
+    created_at: at,
+  });
+
+  const resultRow = (
+    id: string,
+    cardId: string,
+    result: 'saved' | 'cancelled',
+    at: string,
+    over: { direction?: string; card?: unknown } = {},
+  ) => ({
+    id,
+    direction: over.direction ?? 'in',
+    body: schoolLoginResultBody(result),
+    card_ref: schoolLoginResultRef(cardId),
+    card:
+      over.card !== undefined
+        ? over.card
+        : { type: 'school_login_result', card_id: cardId, result },
+    created_at: at,
+  });
+
+  it('유효한 카드 행은 school_login 항목으로 바꾼다(variant 기본 connect, fix_item 유지)', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          cardRow('m1', CID1, '2026-12-03T11:00:00Z'),
+          cardRow('m2', CID2, '2026-12-03T11:05:00Z', { variant: 'fix_item' }),
+        ],
+      }),
+      NOW,
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'school_login',
+        site: 'hanyang',
+        cardId: CID1,
+        expiresAt: FUTURE,
+        variant: 'connect',
+        state: 'superseded',
+      },
+      {
+        id: 'm2',
+        kind: 'school_login',
+        site: 'hanyang',
+        cardId: CID2,
+        expiresAt: FUTURE,
+        variant: 'fix_item',
+        state: 'active',
+      },
+    ]);
+  });
+
+  it('모양이 틀린 카드 행은 글 말풍선으로 남고 기존 카드 상태에 영향을 주지 않는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          cardRow('m1', CID1, '2026-12-03T11:00:00Z'),
+          cardRow('m2', CID2, '2026-12-03T11:01:00Z', {
+            card: { type: 'school_login', site: 'unknown', card_id: CID2, expires_at: FUTURE },
+            body: '사이트 틀림',
+          }),
+          cardRow('m3', CID2, '2026-12-03T11:02:00Z', {
+            card: {
+              type: 'school_login',
+              site: 'hanyang',
+              card_id: CID2,
+              expires_at: FUTURE,
+              origin: 'https://evil.example',
+            },
+            body: '모르는 칸',
+          }),
+          cardRow('m4', CID2, '2026-12-03T11:03:00Z', {
+            card: { type: 'school_login', site: 'hanyang', card_id: CID1, expires_at: FUTURE },
+            body: 'ref와 id 불일치',
+          }),
+          cardRow('m5', CID2, '2026-12-03T11:04:00Z', {
+            card_ref: 'school_login:not-a-uuid',
+            body: '잘못된 ref',
+          }),
+        ],
+      }),
+      NOW,
+    );
+    expect(items[0]).toMatchObject({ id: 'm1', kind: 'school_login', state: 'active' });
+    expect(items.slice(1).map((i) => [i.kind, 'text' in i ? i.text : ''])).toEqual([
+      ['labre', '사이트 틀림'],
+      ['labre', '모르는 칸'],
+      ['labre', 'ref와 id 불일치'],
+      ['labre', '잘못된 ref'],
+    ]);
+  });
+
+  it('상태 다섯 가지(active·done·dismissed·expired·superseded)를 도출한다', () => {
+    const active = buildLive(
+      snap({ messages: [cardRow('m1', CID1, '2026-12-03T11:00:00Z')], schoolAccount: 'none' }),
+      NOW,
+    );
+    expect(active).toMatchObject([{ kind: 'school_login', state: 'active' }]);
+
+    const doneByResult = buildLive(
+      snap({
+        messages: [
+          cardRow('m1', CID1, '2026-12-03T11:00:00Z'),
+          resultRow('r1', CID1, 'saved', '2026-12-03T11:01:00Z'),
+        ],
+      }),
+      NOW,
+    );
+    expect(doneByResult).toMatchObject([{ id: 'm1', kind: 'school_login', state: 'done' }]);
+
+    const dismissed = buildLive(
+      snap({
+        messages: [
+          cardRow('m1', CID1, '2026-12-03T11:00:00Z'),
+          resultRow('r1', CID1, 'cancelled', '2026-12-03T11:01:00Z'),
+        ],
+      }),
+      NOW,
+    );
+    expect(dismissed).toMatchObject([{ id: 'm1', kind: 'school_login', state: 'dismissed' }]);
+
+    const expired = buildLive(
+      snap({
+        messages: [cardRow('m1', CID1, '2026-12-03T11:00:00Z', { expires_at: PAST })],
+      }),
+      NOW,
+    );
+    expect(expired).toMatchObject([{ id: 'm1', kind: 'school_login', state: 'expired' }]);
+
+    const superseded = buildLive(
+      snap({
+        messages: [
+          cardRow('m1', CID1, '2026-12-03T11:00:00Z'),
+          cardRow('m2', CID2, '2026-12-03T11:05:00Z'),
+        ],
+      }),
+      NOW,
+    );
+    expect(superseded.map((i) => (i.kind === 'school_login' ? [i.id, i.state] : []))).toEqual([
+      ['m1', 'superseded'],
+      ['m2', 'active'],
+    ]);
+  });
+
+  it('schoolAccount가 connected면 결과 행 없이도 done이다', () => {
+    const items = buildLive(
+      snap({
+        messages: [cardRow('m1', CID1, '2026-12-03T11:00:00Z')],
+        schoolAccount: 'connected',
+      }),
+      NOW,
+    );
+    expect(items).toMatchObject([{ id: 'm1', kind: 'school_login', state: 'done' }]);
+  });
+
+  it('결과 행(school_login_result, direction in)은 말풍선 목록에 나오지 않고, 카드가 없어도 죽지 않는다', () => {
+    const withCard = buildLive(
+      snap({
+        messages: [
+          cardRow('m1', CID1, '2026-12-03T11:00:00Z'),
+          resultRow('r1', CID1, 'saved', '2026-12-03T11:01:00Z'),
+          resultRow('r2', CID2, 'cancelled', '2026-12-03T11:02:00Z'),
+        ],
+      }),
+      NOW,
+    );
+    expect(withCard.map((i) => i.id)).toEqual(['m1']);
+    expect(withCard.some((i) => i.kind === 'me')).toBe(false);
+
+    const orphanOnly = buildLive(
+      snap({
+        messages: [
+          resultRow('r1', CID1, 'saved', '2026-12-03T11:01:00Z'),
+          {
+            id: 'm2',
+            direction: 'in',
+            body: '마감 알려줘',
+            card: null,
+            created_at: '2026-12-03T11:02:00Z',
+          },
+        ],
+      }),
+      NOW,
+    );
+    expect(orphanOnly).toEqual([{ id: 'm2', kind: 'me', text: '마감 알려줘', read: false }]);
   });
 });

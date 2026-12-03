@@ -1,9 +1,21 @@
 import type { ChatSnapshot, TaskRow } from '../../data/supabase/chatTypes';
 import type { ApprovalRow } from '../../data/supabase/chatTypes';
+import {
+  parseSchoolLoginRef,
+  schoolLoginCardSchema,
+  schoolLoginResultCardSchema,
+  type SchoolLoginCardVariant,
+  type SchoolLoginResult,
+  type SchoolLoginSite,
+} from '../../../../../packages/shared/src/schema/school-login-card';
 import { approvalView, orderDoneOf, type ApprovalValue, type OrderDoneLine } from './approvalView';
 import { parseMarkdown } from './markdown';
 
 export type { ChatSnapshot };
+
+export type SchoolLoginState = 'active' | 'done' | 'dismissed' | 'expired' | 'superseded';
+export type SchoolAccountState = 'connected' | 'none' | 'wrong_item' | null;
+export type LiveInput = ChatSnapshot & { schoolAccount?: SchoolAccountState };
 
 export type LiveItem =
   /** plain: 템플릿·DB 필드(작업 제목 등)로 만든 문구라 Markdown 없이 글자 그대로 그린다(규칙 6) */
@@ -64,6 +76,16 @@ export type LiveItem =
   | { id: string; kind: 'routine_cancelled'; ref: string }
   /** 수업 정리가 끝났다는 말풍선 아래 작은 카드(card_ref lecture:<녹음 id>, D-220) */
   | { id: string; kind: 'lecture'; recordingId: string }
+  /** 대화 안 학교 계정 연결 카드(card_ref school_login:<uuid>, P41) */
+  | {
+      id: string;
+      kind: 'school_login';
+      site: SchoolLoginSite;
+      cardId: string;
+      expiresAt: string;
+      variant: SchoolLoginCardVariant;
+      state: SchoolLoginState;
+    }
   /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
   | { id: string; kind: 'typing' };
 
@@ -139,12 +161,39 @@ export function routineCard(id: string, card: unknown): LiveItem | null {
 
 const LECTURE_REF = /^lecture:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
+type ParsedSchoolLoginCard = {
+  id: string;
+  site: SchoolLoginSite;
+  cardId: string;
+  expiresAt: string;
+  variant: SchoolLoginCardVariant;
+};
+
+/** card_ref가 school_login:<uuid>이고 card가 schoolLoginCardSchema에 맞으면 꺼낸다. 틀리면 null이라 글 말풍선 */
+function schoolLoginCard(
+  id: string,
+  cardRef: string | null | undefined,
+  card: unknown,
+): ParsedSchoolLoginCard | null {
+  const ref = parseSchoolLoginRef(cardRef);
+  if (!ref || ref.kind !== 'card') return null;
+  const parsed = schoolLoginCardSchema.safeParse(card);
+  if (!parsed.success || parsed.data.card_id !== ref.cardId) return null;
+  return {
+    id,
+    site: parsed.data.site,
+    cardId: parsed.data.card_id,
+    expiresAt: parsed.data.expires_at,
+    variant: parsed.data.variant,
+  };
+}
+
 const RESULT_REF = 'result:';
 /** 워커가 비밀번호 감지로 작업을 막고 남기는 안내 행. card.task_id로 그 작업과 이어진다 */
 const SECURE_LOGIN_REF = 'secure_login';
 
-/** 첨부 작업의 목표 글에 붙은 `[첨부 파일 ...]` 줄은 제목에서 뺀다 */
-const titleOf = (goal: string | null) => goal?.split('\n[첨부 파일')[0]?.trim() || '작업';
+/** 작업 목표의 첫 줄만 제목으로 쓴다(뒤에 붙는 `끝: …`·`학생 말: …`·`[첨부 파일 …]` 줄은 뺀다) */
+const titleOf = (goal: string | null) => goal?.split('\n')[0]?.trim() || '작업';
 
 /** 첨부와 함께 보낸 말은 body가 비고 card.text에 있다(수신 루프가 같은 말로 작업을 또 만들지 않게) */
 function textOf(m: ChatSnapshot['messages'][number]): string | null {
@@ -165,14 +214,34 @@ function resultItem(id: string, text: string, card: unknown): LiveItem {
  * 실제 행을 대화 항목으로. 메시지와 작업·승인 카드를 생성 시각 하나로 합친 단일 타임라인이다(같은 시각이면 id 순).
  * 워커 방향은 in/out이다. 승인 행에는 시각이 없어 자기 작업의 생성 시각 바로 뒤에 두고, 작업을 못 찾으면 끝에 둔다.
  */
-export function buildLive(s: ChatSnapshot, nowMs: number = Date.now()): LiveItem[] {
+export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] {
+  const schoolAccount: SchoolAccountState = s.schoolAccount ?? null;
+  const loginResults = new Map<string, SchoolLoginResult>();
+  for (const m of s.messages) {
+    if (m.direction !== 'in') continue;
+    const ref = parseSchoolLoginRef(m.card_ref);
+    if (!ref || ref.kind !== 'result') continue;
+    const parsed = schoolLoginResultCardSchema.safeParse(m.card);
+    if (!parsed.success || parsed.data.card_id !== ref.cardId) continue;
+    if (loginResults.get(ref.cardId) !== 'saved') {
+      loginResults.set(ref.cardId, parsed.data.result);
+    }
+  }
   const done = new Set(s.tasks.filter((t) => t.status === 'done').map((t) => t.id));
   const reported = new Set<string>();
   const entries: Entry[] = [];
   for (const m of s.messages) {
+    // 결과 행(school_login_result:<uuid>, direction in)은 짝 카드 상태 도출에만 쓰고 말풍선으로 내보내지 않는다(설계서 10-1).
+    const slRef = parseSchoolLoginRef(m.card_ref);
+    if (m.direction === 'in' && slRef?.kind === 'result') continue;
+    const at = timeOf(m.created_at);
+    const slCard = schoolLoginCard(m.id, m.card_ref, m.card);
+    if (slCard) {
+      entries.push({ at, item: { kind: 'school_login', ...slCard, state: 'active' } });
+      continue;
+    }
     const text = textOf(m);
     if (!text) continue;
-    const at = timeOf(m.created_at);
     const taskId = m.card_ref?.startsWith(RESULT_REF) ? m.card_ref.slice(RESULT_REF.length) : null;
     if (taskId) reported.add(taskId);
     // 막힘 안내 행이 작업 id를 들고 있으면 그 작업의 보고다. 실패 문장이 따로 또 나오지 않는다.
@@ -276,7 +345,12 @@ export function buildLive(s: ChatSnapshot, nowMs: number = Date.now()): LiveItem
       : x.at < y.at
         ? -1
         : 1;
-  const items = groupBubbles(entries.sort(order));
+  const items = deriveSchoolLoginStates(
+    collapseRoutines(groupBubbles(entries.sort(order))),
+    loginResults,
+    schoolAccount,
+    nowMs,
+  );
   // 읽음은 학생이 보낸 가장 최근 말풍선 하나에만. 그 행의 read_at이 차 있을 때다.
   const lastMine = [...items].reverse().find((i) => i.kind === 'me');
   const readAt = new Map(s.messages.map((m) => [m.id, m.read_at]));
@@ -324,6 +398,67 @@ function groupBubbles(sorted: Entry[]): LiveItem[] {
     open = ok;
     lastAt = at;
   });
+  return out;
+}
+
+/**
+ * 같은 알림 번호(ref)의 옛 'routine_saved' 카드를 정리한다(D-324, 앱 표시만. DB 행은 그대로).
+ * 뒤에 같은 ref의 'routine_saved'가 있으면 앞 카드는 목록에서 빼고,
+ * 뒤에 같은 ref의 'routine_cancelled'만 있으면 앞 카드를 'paused'(꺼짐)로 바꿔 보인다.
+ * 'routine_cancelled' 카드와 다른 ref의 카드는 그대로 둔다.
+ */
+function collapseRoutines(items: LiveItem[]): LiveItem[] {
+  const laterSaved = new Set<string>();
+  const laterCancelled = new Set<string>();
+  const out: LiveItem[] = [];
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]!;
+    if (item.kind === 'routine_saved') {
+      if (laterSaved.has(item.ref)) continue;
+      laterSaved.add(item.ref);
+      out.push(
+        laterCancelled.has(item.ref) && item.status !== 'paused'
+          ? { ...item, status: 'paused' }
+          : item,
+      );
+    } else {
+      if (item.kind === 'routine_cancelled') laterCancelled.add(item.ref);
+      out.push(item);
+    }
+  }
+  return out.reverse();
+}
+
+/** 학교 계정 연결 카드의 상태를 도출한다(행을 고치지 않음). 뒤쪽(최신)부터 훑어 같은 사이트의 더 새 카드가 있으면 superseded */
+function deriveSchoolLoginStates(
+  items: LiveItem[],
+  results: Map<string, SchoolLoginResult>,
+  schoolAccount: SchoolAccountState,
+  nowMs: number,
+): LiveItem[] {
+  const seenSite = new Set<SchoolLoginSite>();
+  const out: LiveItem[] = new Array(items.length);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]!;
+    if (item.kind !== 'school_login') {
+      out[i] = item;
+      continue;
+    }
+    const superseded = seenSite.has(item.site);
+    seenSite.add(item.site);
+    const result = results.get(item.cardId);
+    const state: SchoolLoginState =
+      result === 'saved' || schoolAccount === 'connected'
+        ? 'done'
+        : result === 'cancelled'
+          ? 'dismissed'
+          : timeOf(item.expiresAt) <= nowMs
+            ? 'expired'
+            : superseded
+              ? 'superseded'
+              : 'active';
+    out[i] = { ...item, state };
+  }
   return out;
 }
 

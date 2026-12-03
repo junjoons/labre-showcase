@@ -2134,5 +2134,85 @@
   "status": "pass",
   "note": "neon: probe_undecided stage 하위 코드 4종과 before= 로그 추가, 시험 6건, 동작 불변",
   "at": "2026-12-02T13:36:17.224Z"
+ },
+ "D-313": {
+  "status": "pass",
+  "note": "neon: 수집·감시·출결 실패 로그에 이유 코드(lmsFailureCode), 부분 실패 구별, log-health는 접두 일치로 그대로 실패 집계",
+  "at": "2026-12-03T10:17:42.508Z"
+ },
+ "D-314": {
+  "status": "pass",
+  "note": "neon: 자료 0건+상한 초과 시 createTask 대신 continueInBackground, first-load 시험 5건",
+  "at": "2026-12-03T10:24:18.257Z"
+ },
+ "D-315": {
+  "status": "pass",
+  "note": "neon(light): 학교 계정 카드 스키마·고정 사이트·card_ref·템플릿과 시험 추가, verify 통과",
+  "at": "2026-12-03T11:00:39.013Z"
+ },
+ "D-324": {
+  "status": "pass",
+  "note": "neon: buildLive collapseRoutines, 시험 a-f, 기존 시험 ref 충돌만 r4로 조정",
+  "at": "2026-12-03T11:04:52.062Z"
+ },
+ "D-325": {
+  "status": "pass",
+  "note": "neon: similar_active 사실 칸 추가, 시험 a~f",
+  "at": "2026-12-03T11:06:02.589Z"
+ },
+ "D-322": {
+  "status": "pass",
+  "note": "neon: titleOf 첫 줄만, 시험 a~d 추가",
+  "at": "2026-12-03T11:07:17.718Z"
+ },
+ "D-321": {
+  "status": "pass",
+  "note": "neon: internal 재로그인 ok 조용히 종료, 시험 추가",
+  "at": "2026-12-03T11:10:24.970Z"
+ },
+ "D-330": {
+  "status": "pass",
+  "note": "neon: DeadlineSource 직접, SOURCES student, 폐기 제외 필터, 시험 추가",
+  "at": "2026-12-03T11:12:55.861Z"
+ },
+ "D-327": {
+  "status": "pass",
+  "note": "neon: studentDeadlineSavedText, 5 tests, reuses shortWhen/formatDay",
+  "at": "2026-12-03T11:13:01.369Z"
+ },
+ "D-331": {
+  "status": "pass",
+  "note": "조작 모드 키보드 버튼+touchend 포커스 주입, 스크립트 값 단언 시험. 실기기 미확인, Kernel 버튼·입력칸 없으면 대체 없음",
+  "at": "2026-12-03T11:14:59.531Z"
+ },
+ "D-328": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-03T11:21:20.533Z"
+ },
+ "D-323": {
+  "status": "pass",
+  "note": "마감 조회 대체 맡김 목표에 끝 줄(DEADLINE_FALLBACK_DONE_WHEN) 추가, 시험 4건과 기존 시험 갱신",
+  "at": "2026-12-03T11:30:40.667Z"
+ },
+ "D-317": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-03T11:30:58.741Z"
+ },
+ "D-326": {
+  "status": "pass",
+  "note": "도구 설명(accept_offer·schedule/update/cancel)과 update·cancel say.scope 사실 칸, TF01~03 장면·형식시험. SYSTEM엔 내부사정 금지 줄 없음(규칙19 interaction.ts:1924는 막힘 사유, 코드 필터 bubbles.ts:849, 심판 G1). 토큰 비용 상한 두 곳과 stale runner 400 단언 갱신",
+  "at": "2026-12-03T11:48:16.717Z"
+ },
+ "D-329": {
+  "status": "pass",
+  "note": "deadline_add 도구(student-deadline.ts, 관문·저장·템플릿 한 줄), 마감 답 student_added·출처 글, main·평가 러너 연결, TF04~06 장면",
+  "at": "2026-12-03T11:57:51.603Z"
+ },
+ "D-316": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-03T12:07:39.377Z"
  }
 }

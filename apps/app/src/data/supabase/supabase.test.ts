@@ -495,6 +495,34 @@ describe('SupabaseProvider', () => {
     ]);
     expect(w.deadlines[0]).toMatchObject({ ymd: '2026-03-25', time: '23:59' });
   });
+  it('학생이 직접 알려 준 마감(kind student)은 출처 직접으로 들어가고, 폐기·완료는 빠지며, 모르는 kind는 학과로 남는다(D-330)', async () => {
+    const base = {
+      title: '동아리 발표 준비',
+      course: null,
+      kind: 'student',
+      due_at: '2026-03-25T14:59:00Z',
+      reason: '직접 추가한 마감',
+      response: null,
+      status: '확정',
+      notice_items: null,
+    };
+    const { p } = provider(() => [
+      { ...base, id: 's1', due_time_unknown: true },
+      { ...base, id: 's2', due_time_unknown: false },
+      { ...base, id: 's-discarded', status: '폐기' },
+      { ...base, id: 's-done', status: '완료' },
+      { ...base, id: 'u-unknown', kind: 'unknown_kind' },
+      { ...base, id: 'u-null', kind: null },
+    ]);
+    const w = await p.getWeek('2026-03-23');
+    expect(w.deadlines.map((d) => [d.id, d.source, d.timeUnknown])).toEqual([
+      ['s1', '직접', true],
+      ['s2', '직접', undefined],
+      ['u-unknown', '학과', undefined],
+      ['u-null', '학과', undefined],
+    ]);
+    expect(w.deadlines[0]).toMatchObject({ ymd: '2026-03-25', time: '23:59', originalUrl: '' });
+  });
   it('오류 응답은 던진다', async () => {
     const p = new SupabaseProvider({
       url: 'https://<가림:supabase-주소>',

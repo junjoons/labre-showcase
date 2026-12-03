@@ -77,6 +77,7 @@ const SOURCES: Record<string, DeadlineSource> = {
   college: '공과대학',
   council: '학생회',
   oral: '구두',
+  student: '직접',
 };
 const DAY = 86400000;
 const KST = 9 * 3600000;
@@ -290,7 +291,7 @@ export class SupabaseProvider implements DataProvider {
       `user_items?select=${ITEM_SELECT}&due_at=gte.${from.toISOString()}&due_at=lt.${to.toISOString()}&order=due_at`,
     )) as ItemRow[];
     const items = rows
-      .filter((r) => r.status !== DONE_STATUS && r.submitted !== true)
+      .filter((r) => r.status !== DONE_STATUS && r.status !== '폐기' && r.submitted !== true)
       .map(toDeadline)
       .filter((d) => !d.reported);
     return {

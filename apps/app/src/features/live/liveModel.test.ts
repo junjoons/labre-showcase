@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as model from './liveModel';
 import {
+  KEYBOARD_FOCUS_JS,
   MOCK_LIVE_FIELDS,
+  TAP_FOCUS_JS,
   agentRunning,
   liveControls,
   liveNavAllowed,
@@ -66,5 +68,85 @@ describe('liveNavAllowed', () => {
     expect(liveNavAllowed('about:blank', false)).toBe(true);
     expect(liveNavAllowed('about:srcdoc', false)).toBe(true);
     expect(liveNavAllowed('https://evil.example/', false)).toBe(false);
+  });
+});
+
+type Fake = { click: number; focus: number; focusOpts?: unknown };
+function fakeDocument(buttonTexts: string[], hasInput: boolean) {
+  const f: Fake = { click: 0, focus: 0 };
+  const buttons = buttonTexts.map((t) => ({
+    textContent: t,
+    getAttribute: () => null,
+    click: () => void (f.click += 1),
+  }));
+  const input = {
+    focus: (o?: unknown) => {
+      f.focus += 1;
+      f.focusOpts = o;
+    },
+  };
+  const listeners: Record<string, (e?: unknown) => void> = {};
+  const doc = {
+    querySelectorAll: (sel: string) =>
+      sel.includes('textarea') ? (hasInput ? [input] : []) : buttons,
+    addEventListener: (type: string, fn: (e?: unknown) => void) => void (listeners[type] = fn),
+  };
+  return { doc, f, listeners };
+}
+const run = (js: string, doc: unknown, win: object = {}) =>
+  new Function('document', 'window', 'js', 'return eval(js);')(doc, win, js);
+
+describe('키보드 포커스 스크립트(D-331)', () => {
+  it('Keyboard 버튼 클릭 분기와 입력칸 focus 분기가 둘 다 있고 true로 끝난다', () => {
+    expect(KEYBOARD_FOCUS_JS).toMatch(/keyboard/i);
+    expect(KEYBOARD_FOCUS_JS).toContain('.click()');
+    expect(KEYBOARD_FOCUS_JS).toContain('textarea');
+    expect(KEYBOARD_FOCUS_JS).toContain('preventScroll');
+    expect(KEYBOARD_FOCUS_JS.trim().endsWith('true;')).toBe(true);
+  });
+  it('값을 읽거나 밖으로 내보내는 코드가 없다', () => {
+    for (const js of [KEYBOARD_FOCUS_JS, TAP_FOCUS_JS]) {
+      for (const bad of [
+        '.value',
+        'innerText',
+        'postMessage',
+        'fetch',
+        'XMLHttpRequest',
+        "addEventListener('key",
+        "addEventListener('input",
+        'console',
+      ])
+        expect(js).not.toContain(bad);
+    }
+  });
+  it('TAP_FOCUS_JS는 touchend 캡처 리스너를 한 번만 등록한다', () => {
+    expect(TAP_FOCUS_JS).toContain("'touchend'");
+    const { doc, f, listeners } = fakeDocument([], true);
+    const win: Record<string, unknown> = {};
+    run(TAP_FOCUS_JS, doc, win);
+    expect(typeof listeners.touchend).toBe('function');
+    const first = listeners.touchend;
+    run(TAP_FOCUS_JS, doc, win);
+    expect(listeners.touchend).toBe(first);
+    listeners.touchend?.({ target: {} });
+    expect(f.focus).toBe(1);
+  });
+  it('Keyboard 버튼이 있으면 click만 부른다', () => {
+    const { doc, f } = fakeDocument(['Reset', 'Keyboard'], true);
+    expect(run(KEYBOARD_FOCUS_JS, doc)).toBe(true);
+    expect(f.click).toBe(1);
+    expect(f.focus).toBe(0);
+  });
+  it('버튼이 없으면 첫 입력칸에 focus를 부른다', () => {
+    const { doc, f } = fakeDocument(['Reset'], true);
+    expect(run(KEYBOARD_FOCUS_JS, doc)).toBe(true);
+    expect(f.click).toBe(0);
+    expect(f.focus).toBe(1);
+    expect(f.focusOpts).toEqual({ preventScroll: true });
+  });
+  it('버튼도 입력칸도 없으면 아무것도 하지 않고 true', () => {
+    const { doc, f } = fakeDocument([], false);
+    expect(run(KEYBOARD_FOCUS_JS, doc)).toBe(true);
+    expect(f.click + f.focus).toBe(0);
   });
 });

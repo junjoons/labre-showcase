@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 94개
+// 남긴 것: 시험 이름 99개
 // describe: hy.login 스킬 작업 (D-09)
 //   it: main.ts 러너(runQueued)가 queued 스킬 작업을 집어 LLM 없이 로그인하고 LMS를 확인한다
 //   it: 자동 사용 항목이면 승인을 기다리지 않는다. 학생이 응답하지 않아도 끝까지 간다
@@ -94,3 +94,8 @@
 //   it: lms_unreached: LMS에 못 닿으면 clearSession 뒤 주소는 at=에, 막힌 주소는 before=에 남긴다(쿼리·숫자 가림)
 //   it: rules_failed: HY_LOGIN_VERIFY 실패면 stage=rules_failed와 clearSession 전 주소를 남긴다
 //   it: replay_failed: 들어가 보기 재생이 실패하면 stage=replay_failed와 clearSession 전 주소를 남긴다
+// describe: 내부 재로그인(internal): 성공(ok)일 때 조용히 끝낸다 (D-321)
+//   it: internal 작업 ok → 대화 메시지 0건, 작업 status done, onTaskEnd 호출 0
+//   it: internal 작업 bad_password·no_lms → 지금처럼 결과 카드 1건
+//   it: internal 없는 작업 ok → 지금처럼 SKILL_REPORT.ok 카드와 onTaskEnd 호출
+//   it: 무인+internal ok → 대화 메시지 0건, 작업 status done, onTaskEnd 호출 0

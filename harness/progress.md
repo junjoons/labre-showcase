@@ -425,3 +425,19 @@
 - D-311 pass 학번 계정 확인이 늘 '판정 불가'가 되는 문제 고치기(운영 LMS 자동 수집 실패 유력 원인): termVerdict가 학기(term)의 날짜만 읽는데 실제 즐겨찾기 강의 응답은 날짜가 강의(course)에 있음 → 강의 날짜를 먼저, 없으면 학기 날짜: neon: termVerdict 강의 날짜 우선, 학기 날짜 대체, 시험 추가
 - D-310 pass 라운드 끝(round.mjs finish)에 사용량 지표 기록(usage.mjs)을 자동으로 붙이기: 컨트롤타워가 손으로 돌리다 빠뜨려 라운드 182~199 기록이 비었음, 실패해도 finish는 계속: neon: finish 끝에 recordUsage 주입 호출, 실패해도 계속, usage.mjs export 함수화
 - D-312 pass 학교 로그인 '판정 불가' 실패가 어디서 막혔는지 로그에 남기기: probe_undecided에 단계 하위 코드(rules_failed·lms_unreached·verdict_unknown·replay_failed)와 세션 지우기 전 호스트+경로를 붙임(값·이름 없음): neon: probe_undecided stage 하위 코드 4종과 before= 로그 추가, 시험 6건, 동작 불변
+- D-313 pass LMS 수집 실패 이유를 로그에 남기기: 게시판·자료 수집 회차(lms_collect.round.failed), 감시 읽기(watch.read_failed), 출결 읽기 실패에 이유 코드를 붙이고, 마감 동기화가 성공했는데 출결만 실패하면 '부분'으로 적기(값·이름 없음): neon: 수집·감시·출결 실패 로그에 이유 코드(lmsFailureCode), 부분 실패 구별, log-health는 접두 일치로 그대로 실패 집계
+- D-314 pass 처음 연결한 학생의 첫 마감 질문: 받아 둔 자료가 없고 새 조회가 45초를 넘기면 브라우저 작업을 따로 띄우지 말고, 뒤에서 도는 조회(로그인·수집)를 이어 기다렸다가 끝나면 이어서 알려 주기(continueInBackground 재사용): neon: 자료 0건+상한 초과 시 createTask 대신 continueInBackground, first-load 시험 5건
+- D-315 pass 대화 안 학교 계정 연결 카드 1(공용, P41): 카드·결과 zod 스키마, 고정 사이트 목록(한양대만, origin은 HY_LOGIN_ORIGIN에서만), card_ref 도우미, 카드·결과 행 고정 글 + 시험: neon(light): 학교 계정 카드 스키마·고정 사이트·card_ref·템플릿과 시험 추가, verify 통과
+- D-324 pass 알림을 고치거나 끈 뒤 앞서 올라온 알림 카드가 그대로 남지 않게: 같은 알림 번호의 새 '알림' 카드가 있으면 앞 카드는 대화에서 지우고, 뒤에 '취소' 카드가 있으면 앞 카드는 '꺼짐'으로 보여 준다(앱 buildLive): neon: buildLive collapseRoutines, 시험 a-f, 기존 시험 ref 충돌만 r4로 조정
+- D-325 pass 알림을 만들거나 고친 결과에 '같은 이름의 켜진 알림이 이미 있음' 사실 칸을 더해, 모델이 새로 만들기 대신 고치기·끄기를 고를 재료를 준다(schedule_routine·accept_offer·update_routine 결과): neon: similar_active 사실 칸 추가, 시험 a~f
+- D-322 pass 작업 진행 카드 제목은 작업 목표의 첫 줄만 보여 주기: 목표 뒤에 붙는 '끝: …'·'학생 말: …' 줄이 카드에 새지 않게(앱 buildLive titleOf): neon: titleOf 첫 줄만, 시험 a~d 추가
+- D-321 pass 마감을 묻는 중 뒤에서 도는 학교 로그인이 대화에 '완료' 카드를 올리지 않게: 워커가 자기 일로 하는 재로그인(createSelfRelogin)이 만든 hy.login 스킬 작업은 성공(ok)일 때 결과 카드·작업 끝 사건 없이 조용히 끝내고, 실패·넘겨받기 카드는 그대로 둔다: neon: internal 재로그인 ok 조용히 종료, 시험 추가
+- D-330 pass 이번 주 화면에서 학생이 직접 알려 준 마감(user_items kind 'student')을 '직접' 출처 칩으로 보여 주기: DeadlineSource에 '직접' 추가하고 SOURCES 표에 student를 더해 '학과'로 잘못 표시되지 않게(앱 DataProvider·시험): neon: DeadlineSource 직접, SOURCES student, 폐기 제외 필터, 시험 추가
+- D-327 pass 학생이 글로 알려 준 마감을 적어 둔 뒤 대화에 올릴 한 줄 템플릿: 과목·제목·마감 날짜·시각을 DB 행 값에서만 채우는 studentDeadlineSavedText(시각을 말하지 않았으면 날짜만): neon: studentDeadlineSavedText, 5 tests, reuses shortWhen/formatDay
+- D-331 pass 라이브 뷰에서 '내가 조작 중'일 때 키보드가 안 뜨는 문제: 눈에 띄는 앱 '키보드' 버튼을 두고, 원격 화면을 누를 때와 버튼을 누를 때 Kernel 라이브 뷰 페이지 안의 입력칸에 포커스를 줘 iOS 키보드를 띄운다(입력은 지금처럼 원격 페이지로만 간다): 조작 모드 키보드 버튼+touchend 포커스 주입, 스크립트 값 단언 시험. 실기기 미확인, Kernel 버튼·입력칸 없으면 대체 없음
+- D-328 pass 학생이 글로 알려 준 마감을 담는 저장소 포트(user_items kind 'student' 행만 넣기·지우기, 마이그레이션 없음)와 RLS 정책 시험: (보안 관련: 생략)
+- D-323 pass 마감 조회가 바로 실패해 브라우저 작업으로 넘어갈 때(받아 둔 자료 0건) 작업 목표에 '끝' 줄을 붙여, 실행 에이전트가 로그인 확인이 아니라 마감 제목·과목·날짜를 보고하게 한다(taskGoalOf의 done_when 재사용): 마감 조회 대체 맡김 목표에 끝 줄(DEADLINE_FALLBACK_DONE_WHEN) 추가, 시험 4건과 기존 시험 갱신
+- D-317 pass 대화 안 학교 계정 연결 카드 3(앱 화면, P41): 대화 타임라인이 카드 행을 school_login 항목으로 바꾸고 상태(활성·연결됨·미룸·만료·대체됨)를 도출, 결과 행은 말풍선으로 그리지 않음, 카드 껍데기와 접힌 모습(금고 함수 호출 없음): (보안 관련: 생략)
+- D-326 pass 알림 시간을 다른 때로 바꿔 달라는 말에 새 알림을 또 만들거나 '[실사용 대화 가림]' 같은 내부 사정을 말하지 않게: 알림 도구 설명·결과 사실 칸으로 고치고(대화 지침 SYSTEM 본문은 건드리지 않음) 평가 장면 TF01~TF03: 도구 설명(accept_offer·schedule/update/cancel)과 update·cancel say.scope 사실 칸, TF01~03 장면·형식시험. SYSTEM엔 내부사정 금지 줄 없음(규칙19 interaction.ts:1924는 막힘 사유, 코드 필터 bubbles.ts:849, 심판 G1). 토큰 비용 상한 두 곳과 stale runner 400 단언 갱신
+- D-329 pass 학생이 글로 알려 준 마감(예: '[실사용 대화 가림]')을 마감 항목으로 적어 두는 대화 도구 deadline_add: 날짜·시각은 학생 글에서만 풀고, 저장 뒤 DB 행으로 템플릿 한 줄을 올리며, 이번 주 화면과 마감 답에 함께 나온다(user_items kind 'student'): deadline_add 도구(student-deadline.ts, 관문·저장·템플릿 한 줄), 마감 답 student_added·출처 글, main·평가 러너 연결, TF04~06 장면
+- D-316 pass 대화 안 학교 계정 연결 카드 2(서버, P41): (보안 관련: 생략)

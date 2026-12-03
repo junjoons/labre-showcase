@@ -5,6 +5,7 @@ import { deadlineLineSchema, replyToneSchema } from './memory';
 export * from './enums';
 export * from './memory';
 export * from './routine';
+export * from './school-login-card';
 
 const id = z.string().uuid();
 const ts = z.string().datetime({ offset: true });

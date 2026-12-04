@@ -17,6 +17,9 @@ export interface TaskRow {
   status: string;
   created_at: string;
   finished_at?: string | null;
+  /** 요청 단계(043). 서버가 새 칸을 안 주면 없다: 옛 응답으로 본다 */
+  stage?: string | null;
+  block?: { reason_code?: string; fact_line?: string; student_needed?: boolean } | null;
 }
 export interface ApprovalRow {
   id: string;

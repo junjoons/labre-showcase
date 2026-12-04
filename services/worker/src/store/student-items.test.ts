@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 14개
+// 남긴 것: 시험 이름 23개
 // describe: createMemoryStudentItems
 //   it: insert는 같은 id가 있으면 덮지 않는다(멱등)
 //   it: insert는 이미 있는 lms·oral 행과 id가 겹쳐도 덮지 않는다
@@ -14,3 +14,12 @@
 //   it: countActive는 user_items에서 user_id·kind student와 폐기·완료 제외 필터로 센다
 //   it: 잘못된 입력이면 client를 부르지 않고 던진다
 //   it: 저장소 실패는 storeFailure로 동작 코드와 분류만 싣는다(본문 없음)
+// describe: listOpen (D-403 마감 읽기 어댑터)
+//   it: ① 두 학생과 다른 kind 행이 섞여도 해당 학생의 student 행만 돌려준다(Supabase 필터 확인 포함)
+//   it: ② 폐기·완료·done status 행은 빠지고 pending 및 status 없는 행은 나온다
+//   it: ③ due_at 오름차순으로 정렬한다
+//   it: ④ 상한 100개를 넘으면 due_at이 가장 가까운 100개만 돌려준다
+//   it: ⑤ 세 구현(Supabase·메모리·워커 저장소)이 같은 입력에 같은 결과를 돌려준다
+//   it: ⑥ Supabase 판이 오류를 받으면 storeFailure 분류 오류로 던지고 오류 글에 title·course 값이 없다
+//   it: ⑦ UUID가 아닌 userId는 세 구현 모두 student_items.bad_id로 던진다
+//   it: ⑧ facts-reader의 StudentDeadlineReader에 대입되고 createFactsReader.list가 마감 항목을 같은 모양으로 돌려준다

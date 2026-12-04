@@ -3,6 +3,9 @@ import {
   isDeadlineLine,
   memoryCardSchema,
   memoryKindSchema,
+  memoryOriginSchema,
+  memorySchema,
+  originFromSource,
   memoryScopeSchema,
   memoryStatusSchema,
   messageSchema,
@@ -103,5 +106,36 @@ describe('기억 스키마(D-57)', () => {
         card: { type: 'memory_saved', ref: 'm1', body: '답은 짧게' },
       }).card,
     ).toEqual({ type: 'memory_saved', ref: 'm1', body: '답은 짧게' });
+  });
+});
+
+describe('기억 출처(042)', () => {
+  const row = {
+    seq: 1,
+    kind: 'rule',
+    body: '답은 짧게',
+    slot: 'reply.length',
+    scope: 'global',
+    status: 'active',
+  };
+  it('origin 다섯 값만 파싱하고 모르는 값은 거절한다', () => {
+    expect(memoryOriginSchema.options).toEqual([
+      'student_said',
+      'card_pick',
+      'code_computed',
+      'external',
+      'model_inferred',
+    ]);
+    for (const origin of memoryOriginSchema.options)
+      expect(memorySchema.parse({ ...row, origin }).origin).toBe(origin);
+    for (const bad of ['explicit', 'inferred', '', 'Student_said', null])
+      expect(memorySchema.safeParse({ ...row, origin: bad }).success, String(bad)).toBe(false);
+    expect(memorySchema.safeParse(row).success).toBe(false);
+  });
+  it('옛 source에서 출처를 정한다', () => {
+    expect(originFromSource('explicit')).toBe('student_said');
+    expect(originFromSource('correction')).toBe('student_said');
+    expect(originFromSource('app_edit')).toBe('student_said');
+    expect(originFromSource('inferred')).toBe('model_inferred');
   });
 });

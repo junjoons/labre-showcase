@@ -140,6 +140,8 @@ describe('SupabaseProvider 기억(D-58)', () => {
               scope: 'global',
               source: 'explicit',
               created_at: '2026-11-09T01:00:00Z',
+              origin: 'card_pick',
+              created_by: 'fact_tool',
             },
             {
               seq: 4,
@@ -161,6 +163,8 @@ describe('SupabaseProvider 기억(D-58)', () => {
         scope: 'global',
         source: 'explicit',
         createdAt: '2026-11-09T01:00:00Z',
+        origin: 'card_pick',
+        createdBy: 'fact_tool',
       },
     ]);
     expect(o.settings).toEqual({ deadlineLine: '{title} · {due}', replyTone: 'banmal' });

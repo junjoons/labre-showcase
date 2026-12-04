@@ -121,7 +121,15 @@ export interface MemoryItem {
   createdAt: string;
   /** 근거가 된 학생의 말(memories.evidence_quote). 없으면 null이나 생략 */
   evidenceQuote?: string | null;
+  /** memories.origin(D-362). 없는 옛 서버 응답이면 생략하고 화면이 source에서 정한다 */
+  origin?: MemoryOrigin;
+  /** memories.created_by: chat_agent, consolidator, app, proposal, review, fact_tool. 생략 가능 */
+  createdBy?: string;
 }
+
+/** 기억의 출처. packages/shared의 ORIGINS와 같은 다섯 낱말 */
+export type MemoryOrigin =
+  'student_said' | 'card_pick' | 'code_computed' | 'external' | 'model_inferred';
 
 /** 기억 화면의 설정 표시 행(profiles). 지우기 대상이 아니라 대화로 바꾼다. */
 export interface MemorySettings {

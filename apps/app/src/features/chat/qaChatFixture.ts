@@ -2,6 +2,7 @@
 // launch arg `-qaChatFixture markdown|order|resultmd|empty|emptytyping …` 로 대화 화면에 고정 스냅샷을 그린다. 실제 학생 데이터 없음.
 import { useEffect, useRef, useState } from 'react';
 import type { ChatSnapshot, MessageRow } from '../../data/supabase/chatTypes';
+import { QA_TASK_SNAPSHOTS } from './cards/qaTaskScene';
 
 const MARKDOWN_REPLY = [
   '## 이번 주 정리',
@@ -356,6 +357,7 @@ const agentApproval = (action: string, summary: string) => ({
   summary,
   status: 'pending',
 });
+Object.assign(SNAPSHOTS, QA_TASK_SNAPSHOTS);
 SNAPSHOTS.task = {
   messages: agentMessages,
   tasks: [agentTask('running')],

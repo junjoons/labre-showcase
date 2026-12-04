@@ -54,7 +54,7 @@ export function handoffCopy(
     ? {
         tag: null,
         title: '작업이 중간에 멈췄어요.',
-        body: '시간이 오래 걸려서 멈췄어요. 다시 시키려면 대화에서 한 번 더 말씀해 주세요.',
+        body: '시간이 오래 걸려서 멈췄어요. 같은 일을 이어서 다시 해 볼게요.',
         openLive: false,
         finish: false,
       }
@@ -87,4 +87,38 @@ export function taskCardView(p: {
     showOpenLive: active && Boolean(p.hasOpenLive) && !p.handoffLive,
     showStop: active && Boolean(p.hasStop),
   };
+}
+
+export const SLOW_AFTER_MS = 60_000;
+
+const STAGE_LINE: Record<string, string> = {
+  reading_fresh: '학교 사이트에서 새로 읽고 있어요',
+  login: '학교에 로그인하는 중이에요',
+  browser: '학교 사이트에서 찾는 중이에요',
+  waiting_student: '직접 해 주실 단계예요',
+};
+
+/**
+ * 요청 단계 표시(D-380). stage가 없거나 done이면 null: 기존 카드·결과 카드 그대로.
+ * 60초를 넘기면 같은 카드 안에 slow 한 줄을 더한다(말풍선·알림 아님). blocked는 서버 fact_line을 그대로 쓴다.
+ */
+export function taskProgress(p: {
+  stage?: string | null;
+  block?: { fact_line?: string; student_needed?: boolean } | null;
+  startedAtMs?: number;
+  nowMs: number;
+}): { line: string; slow: string | null } | null {
+  if (p.stage === 'blocked') {
+    const fact = p.block?.fact_line;
+    return fact ? { line: fact, slow: null } : null;
+  }
+  const line = p.stage ? STAGE_LINE[p.stage] : undefined;
+  if (!line) return null;
+  const slow =
+    p.stage !== 'waiting_student' &&
+    p.startedAtMs !== undefined &&
+    p.nowMs - p.startedAtMs > SLOW_AFTER_MS
+      ? '조금 오래 걸리고 있어요'
+      : null;
+  return { line, slow };
 }

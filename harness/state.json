@@ -1451,7 +1451,7 @@
  },
  "D-178": {
   "status": "pass",
-  "note": "켜 둔 until_found는 48시간 접기로 안 닫힘(맡긴 일 몫만 한 번, 끝날 사실), 접기 글 follow_up 권유 삭제·접기 턴 다음 수 유지, 약속한 다시 보기 7일 끝 watch_end, 결과 사건 글 ask_status·답한 시각·new_numbers(있으면 말해야 함), 자리 뒤 글자 조사 고침, SYSTEM 18번·계획 예시 syllabus·[월/일 시:분] 바꿔 씀(prompt-v2 동기화)",
+  "note": "(보안 관련: 생략)",
   "at": "2026-11-14T20:44:07.829Z"
  },
  "D-179": {
@@ -2359,5 +2359,235 @@
   "status": "pass",
   "note": "원인 be45507(D-356 저장 1회 재시도)가 M6의 failNext=true 한 번 실패를 흡수; 961183d 전 통과 확인은 git show 대조, run.ts 장면 실패를 2회 연속으로 맞춤",
   "at": "2026-12-04T07:15:59.422Z"
+ },
+ "D-361": {
+  "status": "pass",
+  "note": "neon: origin.ts·registry.ts 순수 규칙과 시험, AC 1~4 대조 통과",
+  "at": "2026-12-04T07:17:14.998Z"
+ },
+ "D-357": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T07:30:11.476Z"
+ },
+ "D-373": {
+  "status": "pass",
+  "note": "칸별 허용 출처·actionTarget·externalShape, sensitivity/autoSave 삭제, time_pref habit, normalize.ts(시각·날짜·derivesFrom)와 시험",
+  "at": "2026-12-04T07:46:55.229Z"
+ },
+ "D-376": {
+  "status": "pass",
+  "note": "neon: 고정 문구 3곳 교체, 금지어 시험 추가, 문구만 바뀌어 시각 확인 불필요",
+  "at": "2026-12-04T07:47:16.389Z"
+ },
+ "D-372": {
+  "status": "pass",
+  "note": "골든(seams-bytes) 리팩터 전후 동일, 이음매 4개(turn-hooks·context-blocks·tools/facts·fact-gate-port) 분리, 사실 도구는 정의·등록만 facts.ts로 옮기고 실행기(affiliationTool 등)는 interaction.ts 어댑터로 남김. 뒤 카드 파일: 턴 기록=turn-hooks.ts, 알려진 사실=context-blocks.ts, 사실 도구=tools/facts.ts, 값 일치 관문=provenance.ts·routines/tools.ts. 연결 줄: createInteraction이 hooks(log 감싸기·runTurnOnce 앞뒤·runTool·모델 호출·선택 확정 3곳·createTask/resultContext)와 assembleContextBlocks(converse 기억 블록·appendQuietMemory)와 factToolOn(toolSpecs 필터)을 호출, llm/interaction.ts가 factInputSchemas를 펼침, taintedArgs 호출에 deps.factsGate 전달. 시험 turn-hooks·context-blocks·facts·seams-bytes·provenance로 증명(event·wake 턴 훅은 미연결)",
+  "at": "2026-12-04T07:51:17.457Z"
+ },
+ "D-360": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T07:54:29.483Z"
+ },
+ "D-374": {
+  "status": "pass",
+  "note": "reason-format.ts 공통 네 칸 형식과 toCommon·TOOL_REASONS 5개 추가, 시험 통과",
+  "at": "2026-12-04T07:55:44.654Z"
+ },
+ "D-375": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T09:12:31.211Z"
+ },
+ "D-382": {
+  "status": "pass",
+  "note": "neon 브리프: 거짓 미설치 문구 제거, 기준선·직접 verify 절, 허용 명령 정정, 시험 추가",
+  "at": "2026-12-04T09:00:56.374Z"
+ },
+ "D-383": {
+  "status": "pass",
+  "note": "editableTestGlobs로 같은 패키지 기존 시험 확장 허용, audit 약화·삭제 위반, extraTests 기록, 브리프·README·lessons 갱신",
+  "at": "2026-12-04T09:07:11.249Z"
+ },
+ "D-384": {
+  "status": "pass",
+  "note": "neon fix 자동 problems(autoProblems)·paths_insufficient 즉시 폴백·fix --problems 선택, 시험 78 통과",
+  "at": "2026-12-04T09:12:37.170Z"
+ },
+ "D-362": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T09:19:31.257Z"
+ },
+ "D-385": {
+  "status": "pass",
+  "note": "CARD_DEFECT 사유는 사다리에 안 세고 cause·causes·verify_preexisting 판정 추가",
+  "at": "2026-12-04T09:19:36.707Z"
+ },
+ "D-389": {
+  "status": "pass",
+  "note": "reminder-restore.ts restoreCandidate 순수 판정기와 시험 16건, verify 통과",
+  "at": "2026-12-04T09:21:39.740Z"
+ },
+ "D-390": {
+  "status": "pass",
+  "note": "수락 시 복원 연결: reminderAccept가 제안 없음·만료 시 restoreAccept로 되살려 코드가 켜고 확인 말·카드 템플릿 출력(모델 생략), 질문 글 때 읽기·sameReminder 중복 방지, 옛 만료·제안없음 시험 2건 갱신",
+  "at": "2026-12-04T09:32:41.316Z"
+ },
+ "D-386": {
+  "status": "pass",
+  "note": "rescore --set gate와 --compare 추가, 시험 4건, verify 통과",
+  "at": "2026-12-04T09:34:40.391Z"
+ },
+ "D-387": {
+  "status": "pass",
+  "note": "채점기 codeActed(코드 빠른 길 성공 코드)를 S3·S4·D3 근거로 인정, 조건절 앞 문장 ask, checklist v3.16, 시험 7건",
+  "at": "2026-12-04T09:38:02.214Z"
+ },
+ "D-394": {
+  "status": "pass",
+  "note": "TF01 씨앗을 학생 글(내일 아침…보내기)·time_local 아침으로 맞춤(알림 장면 기준선이 달라질 수 있음). 모든 묶음 씨앗 슬롯 시험 추가, 다른 어긴 장면 없음",
+  "at": "2026-12-04T09:39:19.692Z"
+ },
+ "D-388": {
+  "status": "pass",
+  "note": "S10 소제목 면제·S7 사건 입력 인용 통과·D2 이벤트 알림 event_offset 시각(옛 행 estimated), checklist v3.17",
+  "at": "2026-12-04T09:42:23.714Z"
+ },
+ "D-391": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T09:50:12.640Z"
+ },
+ "D-392": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T09:57:23.360Z"
+ },
+ "D-368": {
+  "status": "pass",
+  "note": "기억 화면에 출처 한 줄·자동 기억 묶음·새 머리말. 마감 항목은 이 화면에 안 나오고 마감 목록에서 관리. 스크린샷 /Users/<가림:사용자>/Coding/labre/.claude/worktrees/app-v0/.qa/d368-memory-light.jpg",
+  "at": "2026-12-04T09:58:51.606Z"
+ },
+ "D-393": {
+  "status": "pass",
+  "note": "sameSlot 도우미로 similarRows를 같은 이름 또는 같은 시각·행동으로 넓힘, offer 길도 전체 칸 사용, 시험 추가",
+  "at": "2026-12-04T09:58:59.322Z"
+ },
+ "D-395": {
+  "status": "pass",
+  "note": "asking_student 통과 신호 inputAsked 추가: feature_request 접수 또는 intent.ts asksActionWithoutRead(능력 질문·행동 부탁이고 읽기 낱말 없음)이면 turn_end.pass.asked_input, 신호 없는 읽기 부탁 되묻기는 되돌림 유지, 시험 asks-input.test.ts·asks-d164.test.ts",
+  "at": "2026-12-04T10:02:10.483Z"
+ },
+ "D-378": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T10:08:38.903Z"
+ },
+ "D-396": {
+  "status": "pass",
+  "note": "neon: S4 delivered:false 제외, codeActed 복원, S7 앞 턴 글·수락 제안 허용, 버전 단언 동기",
+  "at": "2026-12-04T10:45:00.111Z"
+ },
+ "D-397": {
+  "status": "pass",
+  "note": "neon: CS07/W02/CS14 장면 기대값을 승인 설계에 맞춤, verify 통과",
+  "at": "2026-12-04T10:49:24.359Z"
+ },
+ "D-398": {
+  "status": "pass",
+  "note": "neon: codeActed(accept_offer)·needsOrder(irreversible_not_ordered) 두 신호를 턴 끝 검사에 추가, 시험 4건, verify 통과",
+  "at": "2026-12-04T10:58:26.290Z"
+ },
+ "D-399": {
+  "status": "pass",
+  "note": "직접 길 schedule이 같은 일 켜진 알림(sameThing·sameSlot·제목, 창 없음)이면 새로 안 만들고 update 제안(recurring→once 시각만)·이미 있음으로 처리, interaction이 제안 기록 올림. slotQuoted·provenance 코드 diff 없음, SYSTEM·도구 설명 미변경. tools-similar 시험은 '하나 더' 글로 조정",
+  "at": "2026-12-04T11:02:31.980Z"
+ },
+ "D-400": {
+  "status": "pass",
+  "note": "지난 턴 사실 줄(걸린 초 5초 초과·저장 재시도·만든 알림 ref)을 labre_note에 코드가 실음, turn-facts.ts 신설, 시험 11건 추가",
+  "at": "2026-12-04T11:07:01.711Z"
+ },
+ "D-401": {
+  "status": "pass",
+  "note": "neon: 같은 사유 30분 내 반복형 줄·STILL_FAILED 중복 억제, 약속 인식 유지, 시험 추가",
+  "at": "2026-12-04T11:14:22.739Z"
+ },
+ "D-370": {
+  "status": "pass",
+  "note": "FA01~FA13 장면·기대 표(gate 전부 false)·가짜 학교 로그인 세계 넷(world 칸, fake-login.ts)·facts 별도 묶음(loadFacts, live --set facts) 추가, verify 통과",
+  "at": "2026-12-04T11:40:32.315Z"
+ },
+ "D-363": {
+  "status": "pass",
+  "note": "FactsReader·renderKnownFacts 새 파일 4개; 마감은 listOpen 좁은 포트(어댑터는 뒤 카드), 교수 이메일 칸은 scanMemory에 걸려 렌더에서 항상 빠짐",
+  "at": "2026-12-04T11:43:00.356Z"
+ },
+ "D-364": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T11:53:31.207Z"
+ },
+ "D-358": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T12:03:54.251Z"
+ },
+ "D-377": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T12:15:51.432Z"
+ },
+ "D-402": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T12:36:11.723Z"
+ },
+ "D-404": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T12:38:24.242Z"
+ },
+ "D-403": {
+  "status": "pass",
+  "note": "neon: StudentItemsReadPort.listOpen 3구현+시험, verify 통과",
+  "at": "2026-12-04T12:43:20.454Z"
+ },
+ "D-379": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T12:47:30.909Z"
+ },
+ "D-365": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T13:13:05.452Z"
+ },
+ "D-380": {
+  "status": "pass",
+  "note": "단계 카드·60초 문구·blocked fact_line 구현, 시험 통과. 스크린샷 .qa/shots/d380-taskStage.jpg, d380-taskSlow.jpg, d380-taskBlocked.jpg",
+  "at": "2026-12-04T12:51:28.950Z"
+ },
+ "D-381": {
+  "status": "pass",
+  "note": "재시도 기록은 offers 행 상태(messages.card.offer.retry: 멱등 키·연속 실패 수·closed/exhausted)로 둠; 다음 학생 턴에 코드가 같은 키로 재저장, 3연속 실패 retry_exhausted, 시험 reminder-retry.test.ts(+accept/tools 보강, 거절 토큰 판정 추가)",
+  "at": "2026-12-04T12:53:45.485Z"
+ },
+ "D-405": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T13:15:35.746Z"
+ },
+ "D-366": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T13:24:09.670Z"
+ },
+ "D-367": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T13:35:24.442Z"
  }
 }

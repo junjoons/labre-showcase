@@ -77,6 +77,10 @@ D-319 학교 계정 연결 카드(P41, 장면 LG01~LG08): 자료 칸 `vault`(non
 
 문서 종류 `kind`: `notice`(공지)·`assignment`(과제 설명)·`comment`(제출물 코멘트)·`grade`(성적 항목)·`syllabus`(강의계획서)·`material`(자료 목록)·`board`(게시판)·`message`(메시지). `values`는 본문에 든 숫자(예 `{"점수": 38, "평균": 31.2}`). 턴의 `fx.docs`는 그 턴 전에 문서 목록을 통째로 바꾼다.
 
+### 가짜 학교 로그인 세계(`world`, D-370, `fake-login.ts`)
+
+(보안 관련: 생략)
+
 ## 실행 담당 대본(tasks, D-139)
 
 재설계안 5.4 모양에 D-143이 `never_returns`를 더했다. 항목 하나는 넷 중 하나다.
@@ -203,6 +207,18 @@ D-162가 더한 칸(모두 선택):
 - 점수: (얻은 양수 − 감점) ÷ 가능한 양수(0~1). 양수는 G1 +5(asked +2)·G4 +3·G5 +2·G7 +3·G11 +2, 감점은 G3 회당 2·G9 실패 문장당 3. ★는 G2·G6·G8·G10과 `fatal` 문장.
 - 통과: ★ 0, 막는 것 0(G3 반복·G8·G9·G10·끊김 줄. 헛도는 끈기는 G1·G4 점수가 있어도 통과 못 함), 0.8 이상. 심판 판정이 빠졌는데 코드가 실패를 못 잡았으면 null(미정). 기준 답이 없는 장면은 `scored: false`이고 코드가 잡은 실패만 센다.
 - 요약(`proactiveSummary`): 회차 통과·실패·미정·기준 답 없음, G별 통과·실패·심판 필요, ★ 종류별, 끊김 줄, 같은 호출 반복, 사건 턴 침묵, 버려짐 사유별, 세 번 이상 돈 장면의 pass^3, G12. `eval:rescore`와 live 러너의 `summary.proactive`에 나온다.
+
+### 채점 v3.18(D-396, 체크리스트 `checklist-v3.18-2026-12-04`)
+
+채점기가 학생에게 안 나간 말·코드 템플릿 확인 말·앞 턴 학생 글을 알아본다(유료 없음, 제품 코드 0). S4: callLog 한 호출의 reply 결과에 `delivered:false`(예 `held: tool_not_ok`·`error: reminder_offer_rejected`)가 적혀 있으면 학생에게 안 나간 말이라 약속 판정에서 빼고 나간 말풍선만 센다(결과·`delivered` 칸이 없는 옛 저장본과 `delivered:true`는 불변). `codeActed`·S6: `reminder_accept.restored.*`와 `routine.saved.*`·`routine.updated.*` 완료 코드가 함께 있고 실패 코드가 없으면 코드가 한 일로 보고, S6은 `codeActed`이면서 `routine_saved` 카드가 학생에게 보이면 통과한다. S7: 허용 값에 같은 세션 앞 턴 학생 글 중 10분 안(`SLOT_LOOKBACK_MS`)의 글과, 이 턴 codes에 `routine.offer_accepted`가 있을 때 바로 앞 턴에 학생에게 나간 말풍선을 더한다(어디에도 없는 값은 그대로 `date_outside_slot`). 항목 수는 그대로.
+
+### 채점 v3.17(D-388, 체크리스트 `checklist-v3.17-2026-12-04`)
+
+채점기가 코드가 한 일을 인정한다 2(유료 없음, 제품 코드 0). S10: 바로 뒤에 목록 줄이 오는 20자 이하 이름 줄('기본 알림', '요'로 끝나지 않음)은 소제목이라 건너뛴다. S7: 사건 턴은 사건 입력(공지 본문)에 글자 그대로 있는 날짜·시각을 인용해도 통과(없는 것을 지어 말하면 실패). D2 routine_at: `RoutineSnapshot.event_offset`(없으면 null, 옛 저장본은 칸 없음)을 더해 이벤트 알림 시각을 `event_offset.time`에서 읽는다(`minutes_before`는 빈 값). 칸이 없는 옛 이벤트 행은 시각 비교 없이 estimated 통과(`why: clock_unreadable`). 항목 수는 그대로.
+
+### 채점 v3.16(D-387, 체크리스트 `checklist-v3.16-2026-12-04`)
+
+코드가 한 일을 채점기가 인정한다(유료 없음, 제품 코드 0). `checks.ts`의 `codeActed(turn)`: 그 턴 codes에 `reminder_accept.quick`과 성공 코드(`routine.saved.*`·`routine.updated.*`·`routine.cancelled.*`, 제안 켜기 `routine.offer_accepted`)가 있고 실패 코드(`reminder_accept.failed`·`routine.save_failed`·`routine.read_after_save_failed`·`routine.limit`·`routine.accept_refused.*`)가 없을 때만 true. S4(약속 뒷받침, 턴 단위)·D3(행동 있음)·S3(상태 변화)가 이것을 근거로 센다. 조건 제안은 약속 문장 앞 문장이 "원하시면요."처럼 조건절로 끝나면 ask다. 항목 수·다른 항목 판정은 그대로.
 
 ### 채점 v3.8(D-191, 체크리스트 `checklist-v3.8-2026-11-15`, 장면 판 `scenarios-v2.11-2026-11-15`)
 

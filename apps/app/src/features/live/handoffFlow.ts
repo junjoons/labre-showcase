@@ -1,6 +1,7 @@
 import type { LiveAccessMode } from './liveAccess';
 
-export const HANDOFF_TIMEOUT_NOTICE = '시간이 지나 멈췄어요. 다시 시키려면 대화에서 말씀해 주세요.';
+export const HANDOFF_TIMEOUT_NOTICE =
+  '직접 하셔야 하는 단계에서 기다리다 멈췄어요. 준비되시면 이어서 할 수 있어요.';
 
 /** 라이브 뷰가 부르는 서버 쪽 셋(DataProvider의 일부) */
 export interface HandoffApi {

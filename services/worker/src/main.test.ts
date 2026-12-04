@@ -1,17 +1,20 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 88개
+// 남긴 것: 시험 이름 94개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
 //   it: opens credential_fill only when the task token key exists
 //   it: wires the service role affiliation prefs (D-20) into the runner
 //   it: wires the service role account pick memory (D-271, 038) into the runner
+//   it: D-366 hands the same facts reader to the runner and to the conversation context blocks
+//   it: D-367 hands the facts gate to the conversation so a tool arg equal to a trusted ledger row passes by value
 //   it: intake marks the picked message read and toggles typing around the reply (D-33)
 //   it: without a live AI consent row the assembled intake and runner never reach the model (D-71)
 //   it: remembers through the assembled intake: memories read, memory_worker_create RPC, card row, cached memory block (D-57)
 //   it: refuses a duplicate task_create through the assembled intake using DB course names (D-39)
 //   it: answers attendance from lms_attendance through the assembled intake without a deadline table (D-41)
 //   it: hands runner task ends to the interaction event rules only with the Anthropic key (D-50)
+//   it: D-379 passes the agent report of a finished task to the event as data, never of a failed one
 //   it: fills the blocked reason of a failed task end from the block-reason table (D-275)
 //   it: wires the handoff live view rows into the runner (D-07)
 //   it: startWorker clears leftover live view rows before the runner picks tasks
@@ -88,3 +91,6 @@
 //   it: 정리 루프는 첫 차례를 바로, 그 뒤 30초마다 돌고 앞 차례가 끝나지 않았으면 건너뛴다
 //   it: 등록(D-219)은 Supabase만 있으면 키·스위치와 상관없이 켜고 startWorker가 루프를 켠다
 //   it: startWorker가 정리 루프를 켠다
+// describe: turnTraceHooksFromEnv (D-358)
+//   it: is off unless LABRE_TURN_TRACE=owner, the owner id and a Supabase client are all there
+//   it: gives the hooks when all three are there, and the worker still builds with the switch on

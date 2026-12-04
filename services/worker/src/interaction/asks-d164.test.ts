@@ -1,10 +1,15 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 34개
+// 남긴 것: 시험 이름 41개
 // describe: asking_student
 //   it: 부탁이 없거나 시도가 없으면 되돌림(찾지도 않고 묻기), 남은 칸은 모든 종류 + 맡김
 //   it: 마감 읽기 하나라도 불렀으면 통과(학생만 아는 것을 묻는 것)
 //   it: 맡김만 했거나 뒤에서 읽기만 묶였어도 통과
 //   it: consentOffered true + asking_student + 시도·맡김·읽기 모두 0 → pass true, consent true (D-336)
+//   it: inputAsked true + asking_student + 시도 0 → pass true, input true, 로그용 consent 아님 (D-395)
+//   it: inputAsked true여도 promised·laterAsked 검사는 그대로 돈다 (D-395)
+//   it: needsOrder true + asking_student + 시도 0 → pass true, order true (D-398)
+//   it: needsOrder true여도 promised·laterAsked·답 모양 검사는 그대로 돈다 (D-398)
+//   it: needsOrder true여도 not_found + 시도 0은 지금처럼 되돌림 (D-398)
 //   it: 같은 입력에서 consentOffered 없음·false → asking_student 되돌림 유지 (D-336)
 //   it: consentOffered true여도 not_found + 시도 0은 지금처럼 되돌림 (D-336)
 //   it: consentOffered true + asking_student여도 promised·laterAsked·답 모양 검사는 그대로 돈다 (D-336)
@@ -21,6 +26,8 @@
 //   it: 근거 없이 사실 꼴 → unsupported 되돌림. 사실 꼴이 없으면 통과
 //   it: 읽은 결과(0건 포함)나 최근 찾은 사실이 있으면 통과
 //   it: 실패한 읽기만 있으면 근거가 아니다
+//   it: codeActed true + answered + factShaped + 시도·사실 0 → 통과, false면 unsupported 유지 (D-398)
+//   it: codeActed true + answered여도 promised·laterAsked·답 모양 검사는 그대로 돈다 (D-398)
 // describe: working
 //   it: 도는 일이 있어야 통과, 없으면 working_without_task
 // describe: 남은 칸

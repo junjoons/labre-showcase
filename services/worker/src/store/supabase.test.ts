@@ -1,10 +1,12 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 32개
+// 남긴 것: 시험 이름 34개
 // describe: Supabase 저장소
 //   it: get은 id로 한 행을 읽고 없으면 null이다
 //   it: list는 필터를 열 조건으로 바꾸고 null은 is.null이다
 //   it: put은 upsert, delete는 id 조건 삭제다
 //   it: 실패하면 코드만 싣고 행 내용은 싣지 않는다
+//   it: 요청 단계(043)는 stage·block 두 칸만 id 조건으로 update한다
+//   it: 요청 단계 쓰기가 실패하면 코드만 싣는다
 //   it: 포트의 모든 저장소가 맞는 테이블을 가리킨다
 // describe: 철회 RPC 어댑터
 //   it: claim은 user_id를 userId로 바꾸고 complete와 prune을 부른다

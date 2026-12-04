@@ -17,6 +17,7 @@ import type {
   DeadlineItem,
   DeadlineSource,
   MemoryItem,
+  MemoryOrigin,
   MemoryOverview,
   Profile,
   ServiceStatus,
@@ -74,6 +75,13 @@ export interface SupabaseDeps {
 export type ApprovalDecision = 'approved' | 'denied';
 export type ApprovalScope = 'once' | 'task' | 'until' | 'always';
 
+const MEMORY_ORIGINS: MemoryOrigin[] = [
+  'student_said',
+  'card_pick',
+  'code_computed',
+  'external',
+  'model_inferred',
+];
 const MEMORY_KINDS: MemoryItem['kind'][] = ['rule', 'like', 'dislike', 'pattern', 'entity', 'fact'];
 const REASONS: ReportReason[] = ['not-target', 'done', 'wrong-date', 'other'];
 const SOURCES: Record<string, DeadlineSource> = {
@@ -458,7 +466,7 @@ export class SupabaseProvider implements DataProvider {
         'messages?select=id,direction,body,card,card_ref,created_at,read_at&order=created_at.desc&limit=50',
       ),
       this.call(
-        'tasks?select=id,goal,status,created_at,finished_at&order=created_at.desc&limit=20',
+        'tasks?select=id,goal,status,created_at,finished_at,stage,block&order=created_at.desc&limit=20',
       ),
       // 카드 줄에 쓰는 evidence 조각만 json 경로로 읽는다(D-243). 화면 캡처 id·identity·grants는 안 읽는다.
       // 넘겨받기 행의 phase·deadline_at은 손댈 화면이 살아 있는지 가르는 데 쓴다(D-262)
@@ -631,7 +639,7 @@ export class SupabaseProvider implements DataProvider {
   async getMemories(): Promise<MemoryOverview> {
     const [rows, prof] = await Promise.all([
       this.call(
-        'memories?select=seq,kind,body,scope,source,created_at,evidence_quote&order=created_at.desc&limit=500',
+        'memories?select=seq,kind,body,scope,source,created_at,evidence_quote,origin,created_by&order=created_at.desc&limit=500',
       ),
       this.call('profiles?select=deadline_line,reply_tone&limit=1'),
     ]);
@@ -644,6 +652,8 @@ export class SupabaseProvider implements DataProvider {
         source: string;
         created_at: string;
         evidence_quote: string | null;
+        origin?: string | null;
+        created_by?: string | null;
       }[]
     )
       .filter((r) => (MEMORY_KINDS as string[]).includes(r.kind))
@@ -655,6 +665,10 @@ export class SupabaseProvider implements DataProvider {
         source: r.source,
         createdAt: r.created_at,
         evidenceQuote: r.evidence_quote,
+        origin: (MEMORY_ORIGINS as string[]).includes(r.origin ?? '')
+          ? (r.origin as MemoryOrigin)
+          : undefined,
+        createdBy: r.created_by ?? undefined,
       }));
     const p = (prof as { deadline_line: string | null; reply_tone: string }[] | null)?.[0];
     return {

@@ -67,3 +67,30 @@ export const memoryCardSchema = z.discriminatedUnion('type', [
   memoryForgottenCardSchema,
 ]);
 export type MemoryCard = z.infer<typeof memoryCardSchema>;
+
+/** 출처 표시(042). packages/shared/src/facts/origin.ts의 ORIGINS와 같은 낱말 */
+export const memoryOriginSchema = z.enum([
+  'student_said',
+  'card_pick',
+  'code_computed',
+  'external',
+  'model_inferred',
+]);
+export type MemoryOrigin = z.infer<typeof memoryOriginSchema>;
+
+/** 옛 source에서 출처를 정한다(042 마이그레이션 채우기와 같은 규칙) */
+export function originFromSource(source: string): MemoryOrigin {
+  return source === 'inferred' ? 'model_inferred' : 'student_said';
+}
+
+/** memories 행 모양(042까지). 앱·워커가 읽는 칸만 */
+export const memorySchema = z.object({
+  seq: z.number().int().positive(),
+  kind: memoryKindSchema,
+  body: z.string().min(2).max(160),
+  slot: z.string().nullable(),
+  scope: memoryScopeSchema,
+  status: memoryStatusSchema,
+  origin: memoryOriginSchema,
+});
+export type Memory = z.infer<typeof memorySchema>;

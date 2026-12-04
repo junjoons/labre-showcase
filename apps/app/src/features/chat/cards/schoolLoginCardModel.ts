@@ -63,7 +63,7 @@ export function schoolLoginCardView(input: SchoolLoginCardViewInput): SchoolLogi
     return {
       collapsed: true,
       state: 'expired',
-      line: '연결 시간이 지났어요. 다시 말씀해 주세요',
+      line: '연결 시간이 지났어요. 로그인 연결을 이어서 다시 만들어 볼게요.',
     };
   }
   if (input.state === 'superseded') {

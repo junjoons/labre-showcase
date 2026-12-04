@@ -107,8 +107,13 @@ describe('schoolLoginCardView', () => {
     expect(expired).toEqual({
       collapsed: true,
       state: 'expired',
-      line: '연결 시간이 지났어요. 다시 말씀해 주세요',
+      line: '연결 시간이 지났어요. 로그인 연결을 이어서 다시 만들어 볼게요.',
     });
+    const expiredLine = expired.collapsed && expired.state !== 'done' ? expired.line : '';
+    for (const w of ['다시 말씀', '다시 말해', '다시 시키려면', '한 번 더 말씀']) {
+      expect(expiredLine).not.toContain(w);
+    }
+    expect(expiredLine).toMatch(/요\.$/);
 
     const superseded = schoolLoginCardView({ ...base, state: 'superseded' });
     expect(superseded.collapsed).toBe(true);

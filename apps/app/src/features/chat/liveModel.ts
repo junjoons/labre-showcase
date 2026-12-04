@@ -21,7 +21,17 @@ export type LiveItem =
   /** plain: 템플릿·DB 필드(작업 제목 등)로 만든 문구라 Markdown 없이 글자 그대로 그린다(규칙 6) */
   | { id: string; kind: 'me' | 'labre'; text: string; read?: boolean; plain?: boolean }
   /** live: 넘겨받을 화면이 살아 있다(라이브 뷰 버튼). stalled: 넘겨받기가 시간이 지나 멈췄다 */
-  | { id: string; kind: 'task'; taskId: string; title: string; live: boolean; stalled: boolean }
+  | {
+      id: string;
+      kind: 'task';
+      taskId: string;
+      title: string;
+      live: boolean;
+      stalled: boolean;
+      stage?: string | null;
+      block?: TaskRow['block'];
+      startedAtMs?: number;
+    }
   | {
       id: string;
       kind: 'approval';
@@ -302,6 +312,7 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
           taskId: t.id,
           title,
           ...taskScreen(s, t.id, nowMs),
+          ...(t.stage ? { stage: t.stage, block: t.block ?? null, startedAtMs: created } : {}),
         },
       });
     }

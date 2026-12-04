@@ -3203,6 +3203,40 @@
     "sttUsd": 0
    },
    "settledAt": "2026-12-04T06:34:54.630Z"
+  },
+  {
+   "id": "<가림:uuid-212>",
+   "command": "live:chat-eval",
+   "status": "aborted",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T07:32:30.876Z",
+   "pid": 48219,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T07:39:12.181Z"
+  },
+  {
+   "id": "<가림:uuid-213>",
+   "command": "live:chat-eval",
+   "status": "aborted",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T10:14:26.944Z",
+   "pid": 66375,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T10:21:20.216Z"
   }
  ]
 }

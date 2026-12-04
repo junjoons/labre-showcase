@@ -7,6 +7,7 @@ import {
   formatRemaining,
   handoffCopy,
   taskCardView,
+  taskProgress,
 } from './taskCardModel';
 
 describe('approvalScope', () => {
@@ -85,11 +86,15 @@ describe('handoffCopy', () => {
     expect(c).toEqual({
       tag: null,
       title: '작업이 중간에 멈췄어요.',
-      body: '시간이 오래 걸려서 멈췄어요. 다시 시키려면 대화에서 한 번 더 말씀해 주세요.',
+      body: '시간이 오래 걸려서 멈췄어요. 같은 일을 이어서 다시 해 볼게요.',
       openLive: false,
       finish: false,
     });
     expect(JSON.stringify(c)).not.toContain('직접');
+    for (const w of ['다시 말씀', '다시 말해', '다시 시키려면', '한 번 더 말씀']) {
+      expect(c.body).not.toContain(w);
+    }
+    expect(c.body).toMatch(/요\.$/);
   });
 });
 
@@ -147,5 +152,46 @@ describe('taskCardView', () => {
     const handoff = handoffCopy('학생이 직접 해야 하는 단계입니다.', true);
     const stallNotices = [task.line, handoff.title].filter((t) => Boolean(t && t.includes('멈')));
     expect(stallNotices).toEqual(['작업이 중간에 멈췄어요.']);
+  });
+});
+
+describe('taskProgress (D-380)', () => {
+  const T0 = 1_000_000;
+  const at = (sec: number) => T0 + sec * 1000;
+
+  it('단계별 해요체 한 줄', () => {
+    const line = (stage: string) => taskProgress({ stage, startedAtMs: T0, nowMs: at(1) })?.line;
+    expect(line('reading_fresh')).toBe('학교 사이트에서 새로 읽고 있어요');
+    expect(line('login')).toBe('학교에 로그인하는 중이에요');
+    expect(line('browser')).toBe('학교 사이트에서 찾는 중이에요');
+    expect(line('waiting_student')).toBe('직접 해 주실 단계예요');
+  });
+
+  it('59초까지는 오래 걸림 줄이 없고 61초부터 같은 카드에 더한다', () => {
+    const slow = (sec: number) =>
+      taskProgress({ stage: 'browser', startedAtMs: T0, nowMs: at(sec) })?.slow;
+    expect(slow(59)).toBeNull();
+    expect(slow(61)).toBe('조금 오래 걸리고 있어요');
+  });
+
+  it('stage가 없는 옛 응답은 null(기존 카드)', () => {
+    expect(taskProgress({ stage: null, startedAtMs: T0, nowMs: at(90) })).toBeNull();
+    expect(taskProgress({ startedAtMs: T0, nowMs: at(90) })).toBeNull();
+  });
+
+  it('blocked는 fact_line을 그대로, student_needed false면 다시 말하라는 문장이 없다', () => {
+    const v = taskProgress({
+      stage: 'blocked',
+      block: { fact_line: '학교 사이트가 점검 중이에요.', student_needed: false },
+      startedAtMs: T0,
+      nowMs: at(120),
+    });
+    expect(v?.line).toBe('학교 사이트가 점검 중이에요.');
+    expect(v?.slow).toBeNull();
+    expect(JSON.stringify(v)).not.toMatch(/다시 말씀|다시 말해|다시 요청/);
+  });
+
+  it('done이면 null(기존 결과 카드)', () => {
+    expect(taskProgress({ stage: 'done', startedAtMs: T0, nowMs: at(1) })).toBeNull();
   });
 });

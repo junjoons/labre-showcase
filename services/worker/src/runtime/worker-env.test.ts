@@ -1,10 +1,11 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 18개
+// 남긴 것: 시험 이름 19개
 // describe: worker env loader
 //   it: parses KEY=VALUE lines, comments, quotes and export prefixes
 //   it: returns only the names the worker needs
 //   it: passes the bubble-check revert switch (D-83) through when set
 //   it: passes the title-screen switch (D-102) through when set
+//   it: passes the owner turn-trace switch (D-358) through when set
 //   it: passes the new-item alerts switch (D-158) through when set
 //   it: passes the LMS store switch and the egress cap (D-182) through when set
 //   it: 받아쓰기 이름(D-215)을 고르고 키는 선택 목록에만 있다

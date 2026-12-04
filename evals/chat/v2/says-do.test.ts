@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 96개
+// 남긴 것: 시험 이름 111개
 // describe: 체크리스트 v2.3: S1~S9가 항목표에 있다
 //   it: S1~S9는 코드로 재고 상시 검사다
 // describe: S10 문장 끝 부호(D-136, 경미)
@@ -96,3 +96,18 @@
 //   it: 통과(D-149): 알림 줄 뒤 실제 답이 이어 나감
 //   it: 실패(D-149): 답이 끝내 안 나갔거나 마지막 줄로 끝남 %j
 //   it: 다른 항목(S1~S10)의 판정은 끊김 줄 문구가 옛 줄이든 새 줄이든 같다
+// describe: D-396 채점기 오판 3종: S4 안 나간 reply · codeActed/S6 복원 카드 · S7 앞 턴 학생 글·수락 제안
+// describe: 1. S4: delivered:false로 학생에게 안 나간 reply 말풍선은 약속 판정에서 뺀다
+//   it: ① 첫 reply가 delivered:false(held·reminder_offer_rejected)이고 약속이 있고 재시도 reply에는 약속이 없으면 통과(na)
+//   it: ② 첫 reply가 delivered:false여도 실제로 나간 재시도 reply에 도구 없는 약속이 있으면 실패
+//   it: ③ delivered 칸이 없는 옛 저장본(결과 없음·error만 있음)과 delivered:true는 지금과 같은 판정
+// describe: 2. codeActed·S6: 코드 복원(reminder_accept.restored.*) + routine_saved 카드
+//   it: ① 복원 코드 + routine_saved 카드가 있는 CS07 2턴 모양은 S6·S4·D3 통과
+//   it: ② 복원 코드만 있고 routine_saved 카드가 없으면 S6 실패, 실패 코드가 있으면 codeActed 거짓
+//   it: ③ 기존 reminder_accept.quick 동작 그대로 유지
+// describe: 3. S7: 10분 안 앞 턴 학생 글·수락한 제안 앞 턴 말풍선 허용
+//   it: 상수 SLOT_LOOKBACK_MS가 제품(tools.ts)의 값과 같다
+//   it: ① 앞 턴 학생 글 "9시쯤이 나을까?"와 이번 턴 입력 "ㅇㅇ", 말풍선 "9시로 바꿨어요." → 통과
+//   it: ①b routine.offer_accepted가 있고 앞 턴 제안 말풍선에 있는 시각이면 통과, 코드가 없으면 실패
+//   it: ② 11분 전 학생 글이면 실패(date_outside_slot)
+//   it: ③ 어디에도 없는 "새벽 3시"는 실패(date_outside_slot)

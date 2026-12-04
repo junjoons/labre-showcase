@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '../../../components/display';
 import { Text, useTheme } from '../../../theme';
-import { taskCardView } from './taskCardModel';
+import { SLOW_AFTER_MS, taskCardView, taskProgress } from './taskCardModel';
 
 /**
  * 작업 진행 카드(받은 말풍선 색, 모서리 22). 제목 + 한 줄 상태 + 라이브 뷰·중지.
@@ -15,6 +16,9 @@ export function TaskCard({
   handoffLive = false,
   onOpenLive,
   onStop,
+  stage,
+  block,
+  startedAtMs,
 }: {
   title: string;
   line?: string | null;
@@ -23,10 +27,24 @@ export function TaskCard({
   handoffLive?: boolean;
   onOpenLive?: () => void;
   onStop?: () => void;
+  /** 요청 단계(D-380). 없으면 기존 한 줄 */
+  stage?: string | null;
+  block?: { fact_line?: string; student_needed?: boolean } | null;
+  startedAtMs?: number;
 }) {
   const { colors } = useTheme();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // 60초 문구는 시계가 그 시각을 넘을 때 한 번만 다시 그린다
+  useEffect(() => {
+    if (startedAtMs === undefined || !stage) return;
+    const wait = startedAtMs + SLOW_AFTER_MS + 1 - Date.now();
+    if (wait <= 0) return;
+    const id = setTimeout(() => setNowMs(Date.now()), wait);
+    return () => clearTimeout(id);
+  }, [startedAtMs, stage]);
+  const progress = line ? taskProgress({ stage, block, startedAtMs, nowMs }) : null;
   const view = taskCardView({
-    line,
+    line: progress?.line ?? line,
     actions,
     hasOpenLive: Boolean(onOpenLive),
     handoffLive,
@@ -45,6 +63,11 @@ export function TaskCard({
         {view.line ? (
           <Text variant="subhead" style={{ color: colors.fg2 }}>
             {view.line}
+          </Text>
+        ) : null}
+        {progress?.slow ? (
+          <Text variant="subhead" style={{ color: colors.fg2 }}>
+            {progress.slow}
           </Text>
         ) : null}
       </View>

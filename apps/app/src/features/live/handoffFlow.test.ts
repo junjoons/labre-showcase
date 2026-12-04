@@ -27,6 +27,18 @@ function world(rpc: Record<string, boolean>) {
   return { p, hits, load };
 }
 
+describe('넘겨받기 시간 초과 문구', () => {
+  it('학생에게 다시 말해 달라고 넘기지 않고 해요체 한 문장 이상이다', () => {
+    expect(HANDOFF_TIMEOUT_NOTICE).toBe(
+      '직접 하셔야 하는 단계에서 기다리다 멈췄어요. 준비되시면 이어서 할 수 있어요.',
+    );
+    for (const w of ['다시 말씀', '다시 말해', '다시 시키려면', '한 번 더 말씀']) {
+      expect(HANDOFF_TIMEOUT_NOTICE).not.toContain(w);
+    }
+    expect(HANDOFF_TIMEOUT_NOTICE).toMatch(/요\.$/);
+  });
+});
+
 describe('넘겨받기 왕복(막힘 → 직접 풀기 → 이어서 진행)', () => {
   it('내가 할게 → 다 했어요: 요청이 한 번씩, 조작 주소를 받고 화면을 닫는다', async () => {
     const w = world({ handoff_take_over: true, handoff_finish: true });

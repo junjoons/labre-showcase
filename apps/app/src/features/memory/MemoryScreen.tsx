@@ -11,6 +11,7 @@ import {
   DELETE_NOTE,
   MEMORY_FOOTNOTE,
   MEMORY_INTRO,
+  memoryGroups,
   memoryRows,
   type MemoryRowView,
 } from './memoryModel';
@@ -46,7 +47,7 @@ function Row({ row, onDelete }: { row: MemoryRowView; onDelete: () => void }) {
           </Text>
         ) : null}
         <Text variant="footnote" style={{ color: colors.fg2 }}>
-          {row.date}
+          {row.meta}
         </Text>
       </View>
       <Pressable
@@ -90,7 +91,7 @@ export function MemoryScreen() {
     () => (overview?.items ?? []).filter((m) => !hidden.includes(m.seq)),
     [overview, hidden],
   );
-  const rows = useMemo(() => memoryRows(items), [items]);
+  const groups = useMemo(() => memoryGroups(items), [items]);
 
   // 되돌리기 바는 몇 초만 보인다. 지운 것은 서버에서 이미 지워졌고 24시간 안은 되돌릴 수 있다.
   useEffect(() => {
@@ -188,15 +189,20 @@ export function MemoryScreen() {
           />
         ) : null}
 
-        {rows.length > 0 ? (
-          <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
-            <View style={{ marginBottom: -1 }}>
-              {rows.map((r) => (
-                <Row key={r.key} row={r} onDelete={() => remove(r.seq)} />
-              ))}
-            </View>
-          </Card>
-        ) : null}
+        {groups.map((g) => (
+          <View key={g.key} style={{ gap: 8 }}>
+            <Text variant="footnote" style={{ color: colors.fg2, paddingHorizontal: 4 }}>
+              {g.title}
+            </Text>
+            <Card style={{ paddingHorizontal: 0, paddingVertical: 0, overflow: 'hidden' }}>
+              <View style={{ marginBottom: -1 }}>
+                {g.rows.map((r) => (
+                  <Row key={r.key} row={r} onDelete={() => remove(r.seq)} />
+                ))}
+              </View>
+            </Card>
+          </View>
+        ))}
 
         {items.length > 0 ? (
           <Pressable

@@ -71,6 +71,9 @@ function Content({
           line={taskStatusLine(item.stalled, item.live)}
           actions={taskActionsVisible(item.taskId, actions.docked)}
           handoffLive={item.live}
+          stage={item.stage}
+          block={item.block}
+          startedAtMs={item.startedAtMs}
           onOpenLive={item.live ? () => openLive(item.taskId) : undefined}
           onStop={() => actions.cancelTask(item.taskId)}
         />

@@ -18,6 +18,8 @@ export const TYPE_SCALE = {
   title2: { size: 21, weight: '700', maxScale: 1.4, tracking: -0.01, leading: 28 / 21 },
   body: { size: 19, weight: '400', maxScale: 1.6, tracking: -0.012, leading: 27 / 19 },
   bodyStrong: { size: 19, weight: '600', maxScale: 1.6, tracking: -0.012, leading: 27 / 19 },
+  chatBody: { size: 17, weight: '400', maxScale: 1.6, tracking: -0.01, leading: 24 / 17 },
+  chatBodyStrong: { size: 17, weight: '600', maxScale: 1.6, tracking: -0.01, leading: 24 / 17 },
   headline: { size: 18, weight: '600', maxScale: 1.5, tracking: -0.01, leading: 24 / 18 },
   statusLine: { size: 17, weight: '400', maxScale: 1.6, tracking: -0.01, leading: 24 / 17 },
   subhead: { size: 16, weight: '400', maxScale: 1.6, tracking: -0.01, leading: 23 / 16 },

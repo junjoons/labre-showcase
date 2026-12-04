@@ -772,7 +772,7 @@ describe('SupabaseProvider 오늘 사용량(D-252)', () => {
 });
 
 describe('SupabaseProvider 넘겨받기 돌려받기(D-279)', () => {
-  const TASK = '<가림:uuid-9>';
+  const TASK = '<가림:uuid-10>';
   const calls3 = [
     ['handoffTakeOver', 'handoff_take_over'],
     ['handoffTouch', 'handoff_touch'],

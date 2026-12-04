@@ -15,6 +15,8 @@ describe('글자 크기 기준(DESIGN.md v3)', () => {
       title2: [21, '700'],
       body: [19, '400'],
       bodyStrong: [19, '600'],
+      chatBody: [17, '400'],
+      chatBodyStrong: [17, '600'],
       headline: [18, '600'],
       statusLine: [17, '400'],
       subhead: [16, '400'],
@@ -34,6 +36,8 @@ describe('글자 크기 기준(DESIGN.md v3)', () => {
     expect(lh('title1')).toBe(34);
     expect(lh('title2')).toBe(28);
     expect(lh('body')).toBe(27);
+    expect(lh('chatBody')).toBe(24);
+    expect(lh('chatBodyStrong')).toBe(24);
     expect(lh('headline')).toBe(24);
     expect(lh('statusLine')).toBe(24);
     expect(lh('subhead')).toBe(23);
@@ -106,5 +110,40 @@ describe('글자 크기 기준(DESIGN.md v3)', () => {
     expect(p.maxFontSizeMultiplier).toBe(1.6);
     expect(p.style.fontSize).toBe(19);
     expect(p.style).not.toHaveProperty('lineHeight');
+  });
+
+  it('대화 글자 단계 chatBody(17/400)·chatBodyStrong(17/600)과 입력창 속성을 제공한다', () => {
+    expect(TYPE_SCALE.chatBody).toEqual({
+      size: 17,
+      weight: '400',
+      maxScale: 1.6,
+      tracking: -0.01,
+      leading: 24 / 17,
+    });
+    expect(TYPE_SCALE.chatBodyStrong).toEqual({
+      size: 17,
+      weight: '600',
+      maxScale: 1.6,
+      tracking: -0.01,
+      leading: 24 / 17,
+    });
+    expect(textStyle('chatBody')).toEqual({
+      fontSize: 17,
+      fontWeight: '400',
+      lineHeight: 24,
+      letterSpacing: 17 * -0.01,
+    });
+    expect(textStyle('chatBodyStrong')).toEqual({
+      fontSize: 17,
+      fontWeight: '600',
+      lineHeight: 24,
+      letterSpacing: 17 * -0.01,
+    });
+    const input = inputTextProps('chatBody');
+    expect(input.allowFontScaling).toBe(true);
+    expect(input.maxFontSizeMultiplier).toBe(1.6);
+    expect(input.style.fontSize).toBe(17);
+    expect(input.style.fontWeight).toBe('400');
+    expect(input.style).not.toHaveProperty('lineHeight');
   });
 });

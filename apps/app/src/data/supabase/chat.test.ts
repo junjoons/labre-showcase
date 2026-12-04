@@ -77,6 +77,41 @@ describe('sendMessage', () => {
   });
 });
 
+describe('sendLoginResult', () => {
+  const CARD = '<가림:uuid-6>';
+  // 014: 학생이 messages에 쓸 수 있는 열
+  const ALLOWED = ['id', 'user_id', 'direction', 'body', 'card', 'card_ref', 'created_at'];
+
+  it.each([
+    ['saved', '한양대 계정을 연결했어요.'],
+    ['cancelled', '나중에 연결할게요.'],
+  ] as const)('%s는 고정 글 body와 결과 card 모양의 in 행 하나만 쓴다', async (result, body) => {
+    const { p, calls } = make();
+    await p.sendLoginResult(CARD, result);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toContain('/rest/v1/messages');
+    const row = JSON.parse(calls[0]!.init.body as string);
+    expect(row).toEqual({
+      user_id: 'u1',
+      direction: 'in',
+      body,
+      card: { type: 'school_login_result', card_id: CARD, result },
+      card_ref: `school_login_result:${CARD}`,
+    });
+    expect(Object.keys(row).every((k) => ALLOWED.includes(k))).toBe(true);
+  });
+  it('카드 id가 uuid가 아니면 아무것도 쓰지 않고 던진다', async () => {
+    const { p, calls } = make();
+    await expect(p.sendLoginResult('not-a-uuid', 'saved')).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+  it('세션이 없으면 아무것도 쓰지 않고 던진다', async () => {
+    const { p, calls } = make(() => null, null);
+    await expect(p.sendLoginResult(CARD, 'saved')).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe('submitOtp', () => {
   it('대기 중인 otp 카드 행의 evidence에만 값을 쓰고 처리 여부를 돌려준다', async () => {
     const { p, calls } = make(() => [{ id: 'a1' }]);
@@ -213,7 +248,7 @@ describe('looksLikeSecret (앱 전송 전 검사)', () => {
     '비밀번호 바꾸는 법 알려줘',
     '로그인이 필요하면 비밀번호를 묻지 말고 보안 로그인 카드를 안내',
     'PW 변경 공지 찾아줘',
-    '<가림:uuid-6>',
+    '<가림:uuid-7>',
     'MAT1001',
     'GEN2052-12',
     '2021012345',

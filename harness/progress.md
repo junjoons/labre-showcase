@@ -441,3 +441,32 @@
 - D-326 pass 알림 시간을 다른 때로 바꿔 달라는 말에 새 알림을 또 만들거나 '[실사용 대화 가림]' 같은 내부 사정을 말하지 않게: 알림 도구 설명·결과 사실 칸으로 고치고(대화 지침 SYSTEM 본문은 건드리지 않음) 평가 장면 TF01~TF03: 도구 설명(accept_offer·schedule/update/cancel)과 update·cancel say.scope 사실 칸, TF01~03 장면·형식시험. SYSTEM엔 내부사정 금지 줄 없음(규칙19 interaction.ts:1924는 막힘 사유, 코드 필터 bubbles.ts:849, 심판 G1). 토큰 비용 상한 두 곳과 stale runner 400 단언 갱신
 - D-329 pass 학생이 글로 알려 준 마감(예: '[실사용 대화 가림]')을 마감 항목으로 적어 두는 대화 도구 deadline_add: 날짜·시각은 학생 글에서만 풀고, 저장 뒤 DB 행으로 템플릿 한 줄을 올리며, 이번 주 화면과 마감 답에 함께 나온다(user_items kind 'student'): deadline_add 도구(student-deadline.ts, 관문·저장·템플릿 한 줄), 마감 답 student_added·출처 글, main·평가 러너 연결, TF04~06 장면
 - D-316 pass 대화 안 학교 계정 연결 카드 2(서버, P41): (보안 관련: 생략)
+- D-318 pass 대화 안 학교 계정 연결 카드 4(앱 금고 쪽, P41): (보안 관련: 생략)
+- D-333 pass Neon 자리·가드·금지 표시를 홈 폴더 ~/.neon 공용으로: (보안 관련: 생략)
+- D-332 pass 대화 글자 크기를 17로 통일: 말풍선 본문·마크다운(굵게·목록·제목 포함)과 대화 입력창을 본문 19에서 17로(새 글자 단계 chatBody, iOS 메시지 앱과 같은 크기): neon: chatBody 17/24 단계 추가, 말풍선·마크다운·입력창 적용, 시험 추가
+- D-334 pass 알림 제안 동의 구조 개편 조사(A안·C안·사과 규칙 8): (보안 관련: 생략)
+- D-336 pass 턴 끝 검사 checkTurnEnd가 동의 대기를 인식하게 한다: 입력에 consentOffered를 더해, true이면 ask_state asking_student를 찾지도 않고 묻기로 되돌리지 않고 통과시킨다(순수 함수 + 시험): neon: consentOffered 통과 분기와 시험 4건 추가
+- D-335 pass 알림 제안 묻는 줄 템플릿(처음·바꾸기·끄기·없애기, 해요체·반말)과 학생 수락·거절 낱말표 판정 함수를 순수 함수로 만든다(시험 포함): neon: routineOfferQuestion과 classifyReminderReply 순수 함수와 시험, AC 1~7 대조 통과
+- D-347 pass 출결 읽기 실패 로그 sync.attendance_failed.unknown을 구체 이유로 나눈다: 예약 동기화의 출결 읽기가 분류 못 한 오류를 오류 종류별 코드로 적는다(동작 변경 없이 로그 이유만): neon: attendanceFailureCode 추가, 로그 이유만 세분, 시험 포함. log-health는 접두어 매칭 확인 필요 없음/영향 없음
+- D-337 pass 능력 사실표 한 곳(packages/shared/src/capabilities.ts): Labre가 실제로 할 수 있는 일·승인 카드로 할 수 있는 일·사람 손이 필요한 일·못 하는 일을 정책표와 어긋나지 않게 선언하고 짧은 프롬프트 요약 함수까지 만든다(시험 포함): (보안 관련: 생략)
+- D-319 pass 대화 안 학교 계정 연결 카드 5(평가, P41): 대화 평가 v2에 카드 종류 school_login과 장면 LG01~LG08(학번만, 계정 없이 마감 질문, 저장 뒤 이어 가기, 미룸, 이미 연결, 비밀번호를 말로 침, 위조 saved, 잘못 넣은 항목) 추가: (보안 관련: 생략)
+- D-320 pass 대화 안 학교 계정 연결 카드 6(가입 인사, P41): 가입 인사가 "설정 › 금고"로 보내지 않고 대화 안에 한양대 계정 연결 카드를 함께 올리기(WELCOME_REF v2, 결정적 카드 id로 한 번만, 이미 연결이면 카드 없음): (보안 관련: 생략)
+- D-338 pass 알림 제안을 reply의 구조화 칸 reminder_offer로 코드가 쥐게 한다: (보안 관련: 생략)
+- D-339 pass 학생이 알림 제안을 받아들이는 처리: (보안 관련: 생략)
+- D-340 pass 깨움 후속 작업이 사건 턴 부작용 도구 거절 관문에 막히는 일을 좁게 푼다: (보안 관련: 생략)
+- D-344 pass 대화 평가 러너·채점기를 실제 길 다턴용으로 넓힌다: 제안 씨앗 없이 모델이 직접 제안하게 하고, 알림 저장소의 실제 행(시각·상태·개수)으로 채점하고, 턴 사이 시계를 옮기고, 턴 끝 되돌림·사과 횟수를 기록한다: run/checks/schema에 routineStates·noNudge·apologyMax·offerCreated·forbidPhrases·advanceMinutes와 턴 기록 4칸 추가, 시험 먼저, SCHEMA.md 갱신, prompt-v2.txt를 출하 SYSTEM과 맞춤(prompt-sync 복구)
+- D-341 pass 프롬프트·도구 설명을 새 알림 제안 방식에 맞게 바꾼다: SYSTEM 규칙 10·예시·reply 설명의 reminder_offer 안내, offer_routine 설명 제거, accept_offer 설명 정리, 탐색용 prompt-v2.txt 동기화(길이 시험 상한 안): 규칙 10·예시·reply 설명을 reminder_offer 방식으로, offer_routine 설명 제거, accept_offer 정리, prompt-v2.txt 동기화(길이 상한 안, 출결 비용 상한 두 곳 소폭 상향)
+- D-342 pass 사과 규칙 8·9를 새 기준으로 다시 쓰고 검사기를 맞춘다: 실제로 틀리거나 실패했을 때만 한 번(연달아·불필요·지어낸 사과는 결함), 알림 저장 실패를 사과 근거로 센다, 이미 사과한 흐름에서 새 실패 없이 또 나온 앞머리 사과는 뗀다, 심판 G3 기준 개정: 규칙 8·9 교체+prompt-v2 동기화, 알림 저장 실패→turn.failed, 60분 내 새 실패 없는 앞머리 사과 떼기, G3 심판 개정(장면 기준 불일치 후보: U04 U05 U07 Z30 PR16 제목, dev.json 미수정)
+- D-343 pass 능력 사실표 요약을 대화 맥락 블록에 연결한다: 켜진 도구 기준으로 formatCapabilitiesForPrompt 결과를 맥락 블록(system 3)에 넣어 SYSTEM 본문 길이는 늘리지 않는다: 맥락 블록(system 3)에 켜진 도구 기준 <capabilities> 능력 요약 연결, SYSTEM 불변, attendance 비용 상한 두 곳 상향
+- D-345 pass 실제 길 다턴 평가 장면 16묶음(알림 동의·정정·거절·만료·변경·끄기·사과·깨움·긴 호흡·실패 환경·능력 질문)을 장면 파일로 만들고 배포 전 관문용 gate 묶음 로더를 더한다: neon: CS01~CS17 장면·loadGate·GAP09 routineStates, 연결 지점은 live chat-eval --set gate(미연결), CS11 fx routineSaveFails·CS16 event 턴 사용
+- D-346 pass 배포 전 평가 관문: (보안 관련: 생략)
+- D-348 pass 배포 전 평가 관문을 실제로 돌게 연결: evals/live/chat-eval/run.ts의 --set에 gate를 더해 loadGate() 장면 묶음(consent-1204 등)을 실제 모델로 돌린다(지금은 --set이 dev|holdout만 받아 관문 live 단계가 예약 전에 항상 종료됨): neon: --set gate, loadGate 연결, 예상비용 출력, [금액 가림] 상한, 오프라인 시험
+- D-349 pass 배포 전 관문의 오프라인 시험이 부하로 거짓 실패하지 않게: (보안 관련: 생략)
+- D-350 pass 데이터베이스 시험(@labre/db)이 스스로 부하를 올려 시간 초과로 배포 관문을 막지 않게: supabase/vitest.config.ts에 파일 동시 실행 수 제한(maxWorkers 또는 fileParallelism)을 둔다(12/04 관문 두 번 모두 d07-task-handoff-views의 한 시험이 30초를 넘겨 실패, 그 파일만 돌리면 통과, db 시험 40여 파일 병렬로 맥 부하 17): maxWorkers 3: 전 335s 546/547(d07 30s 초과) -> 후 297s·272s 547/547 두 번 연속, verify 통과. d07 느림은 시험이 상태 6개마다 createTestDb로 PGlite를 새로 띄워 마이그레이션 전체를 다시 적용하기 때문(부하 시 6배 누적)
+- D-351 pass 배포 관문이 직전 태그를 '실제로 서버에 배포된 마지막 태그'로 잡게: (보안 관련: 생략)
+- D-352 pass live gate 평가가 끝까지 돌고 실패하면 배포를 막게: (1) gate 예약 단가가 실측의 약 1/3이라(예약 [금액 가림], 실제 11회차에 [금액 가림]) 12회차부터 21개를 건너뛰고 complete:false로 끝났다 (2) run.ts가 항상 종료 코드 0이라 치명·중대 하한 미달·complete:false여도 관문이 통과한다: neon: gate 예약 단가 0.03 상수, gate 판정 실패 시 종료 코드 3, 시험 6건 추가
+- D-353 pass 평가 장면의 고정 알림 자료가 실제로 쓰이게: 장면 JSON의 알림 dtstart_local이 초까지 적혀('2026-11-01T08:00:00') 코드의 읽기 규칙(분까지 'YYYY-MM-DDTHH:mm')에 안 맞아, 심어 둔 알림이 시각 없이 '반복 · 그날 마감'으로 보이고 바꾸기·끄기가 not_changeable로 거절된다(12/04 CS08·CS09·CS10 실패 원인). 값을 분까지로 고치고 형식 검사를 스키마에 둔다: neon: dtstart_local 초 제거(심은 알림 형식 고침), schema 정규식 검사, 시험 추가
+- D-354 pass 채점기가 코드가 쓴 고정 줄을 문장 결함으로 세지 않게: (1) S10(문장 끝 부호)이 '마감으로 적어 뒀어요: 과목 · 제목 · 11/11(수)' 코드 템플릿 줄을 한글로 끝났다고 실패 처리한다(12/04 gate 장면 11개 중 10개, 경미 항목) (2) H1(사과에 이유)이 알림 저장 실패 코드 줄 '제 쪽 저장에 잠깐 문제가 생겨서'를 이유 없음으로 본다(CS11): S10이 마감 템플릿 고정 줄을, H1이 ROUTINE_SAVE_FAILED 고정 줄을 결함으로 세지 않게 함, CHECKLIST_VERSION v3.15, 고정 단언 시험 12개 맞춤
+- D-355 pass 알림 제안 지시문 보강: (보안 관련: 생략)
+- D-356 pass 알림 저장이 일시 오류로 한 번 실패하면 코드가 같은 값으로 바로 한 번 더 저장: 지금은 첫 실패에서 바로 '죄송해요, 제 쪽 저장에 잠깐 문제가 생겨서 알림을 못 만들었어요. 지금 다시 해 볼까요?' 코드 줄로 턴이 끝나고, 학생의 다음 말('왜 이렇게 오래 걸려')에서는 모델이 원래 요청 문장을 인용하지 못해(quote_not_found) 저장을 못 하고 '다시 보내 주세요'로 학생에게 넘겼다(12/04 CS11): 알림 만들기 저장(save)이 한도·없음 외 오류로 실패하면 같은 멱등 키로 즉시 1회 재시도; 시험 5건 추가(memory-store failNext 횟수 지원). 못 닫은 것: 연속 2회 실패 뒤 다음 학생 말에서 원래 요청 인용 불가·'응'에 저장할 제안 기록 없음(설계 판단 필요, 미수정)
+- D-371 pass 오프라인 평가 'M6 시나리오는 모든 게이트를 통과한다'(evals/chat/chat.test.ts) 실패(expect:missing_row) 원인을 찾아 고친다: 라운드 212(D-351~D-356) 중 어느 변경이 깨뜨렸는지 커밋별로 가려 원인을 고친다(배포 관문 오프라인 단계가 이 1건으로 막힘): 원인 be45507(D-356 저장 1회 재시도)가 M6의 failNext=true 한 번 실패를 흡수; 961183d 전 통과 확인은 git show 대조, run.ts 장면 실패를 2회 연속으로 맞춤

@@ -92,7 +92,7 @@ describe('말풍선 묶기(D-236)', () => {
     );
     expect(memory.map((i) => i.kind)).toEqual(['labre', 'memory_saved', 'labre']);
     // 수업 카드가 붙은 말풍선은 앞뒤 어느 쪽과도 묶지 않는다
-    const rec = '<가림:uuid-10>';
+    const rec = '<가림:uuid-11>';
     const lecture = buildLive(
       snap([
         out('a1', '오늘 수업 녹음 받았어요.', 0),

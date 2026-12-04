@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { TYPE_SCALE } from '../../theme/textStyle';
 import {
   BULLET_GAP,
   blockGapBefore,
   bubbleCorners,
   bubbleMaxWidth,
+  bubbleTextVariant,
   bubbleWidthStyle,
   bulletColumnWidth,
   listItemBodyStyle,
@@ -136,5 +138,15 @@ describe('bubbleCorners(말풍선 모서리, v3)', () => {
       borderBottomLeftRadius: 8,
       borderBottomRightRadius: 22,
     });
+  });
+});
+
+describe('bubbleTextVariant(말풍선 글자 단계)', () => {
+  it('일반 말풍선은 chatBody(17), 상태 안내는 statusLine(17)을 쓴다', () => {
+    expect(bubbleTextVariant()).toBe('chatBody');
+    expect(bubbleTextVariant(false)).toBe('chatBody');
+    expect(bubbleTextVariant(true)).toBe('statusLine');
+    expect(TYPE_SCALE[bubbleTextVariant()].size).toBe(17);
+    expect(TYPE_SCALE[bubbleTextVariant(true)].size).toBe(17);
   });
 });

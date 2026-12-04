@@ -12,7 +12,7 @@ import { RecordingUploader, buildCreate, defaultCourse, type UploadPort } from '
 import { saveRecConsent } from './recConsent';
 
 const T0 = Date.parse('2026-11-16T01:30:00Z');
-const RID = '<가림:uuid-8>';
+const RID = '<가림:uuid-9>';
 const MB = 1024 * 1024;
 
 function manifest(over: Partial<Manifest> = {}): Manifest {

@@ -36,8 +36,14 @@ export function safeHref(raw: string): string | null {
   return /^https?:\/\/[^/?#]+/i.test(s) ? s : null;
 }
 
-export function headingVariant(level: number): TextVariant {
-  return level <= 1 ? 'title2' : level === 2 ? 'headline' : 'bodyStrong';
+/** 대화 말풍선 기본 본문 단계(17/24) */
+export const CHAT_BODY_VARIANT: TextVariant = 'chatBody';
+/** 대화 말풍선 굵은 본문·제목 단계(17/24, 600) */
+export const CHAT_STRONG_VARIANT: TextVariant = 'chatBodyStrong';
+
+/** 대화 안 마크다운 제목은 어떤 단계든 17pt(chatBodyStrong)를 넘지 않는다. */
+export function headingVariant(_level: number): TextVariant {
+  return CHAT_STRONG_VARIANT;
 }
 
 const PUNCT = /[!-/:-@[-`{-~]/;
@@ -192,7 +198,7 @@ function isBlockStart(line: string): boolean {
   return FENCE.test(line) || HEADING.test(line) || ITEM.test(line);
 }
 
-/** 제목 줄 하나. 옛 앱은 칩 줄도 이 경로로 그린다(level 3 = bodyStrong). */
+/** 제목 줄 하나. 옛 앱은 칩 줄도 이 경로로 그린다(level 3 = chatBodyStrong). */
 export function parseHeading(line: string): { level: number; children: Inline[] } | null {
   const m = HEADING.exec(line);
   return m && m[2] ? { level: m[1]!.length, children: parseInline(m[2]) } : null;

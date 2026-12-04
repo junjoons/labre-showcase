@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef } from 'react';
 import { Animated, useWindowDimensions, View } from 'react-native';
 import ReAnimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Text, useReduceMotion, useTheme } from '../../theme';
-import { bubbleCorners, bubbleWidthStyle } from './bubbleSize';
+import { bubbleCorners, bubbleTextVariant, bubbleWidthStyle } from './bubbleSize';
 import { a11yText, isRich, parseMarkdown } from './markdown';
 import { MarkdownText } from './MarkdownText';
 import { ReduceMotionContext, useSettled } from './motion';
@@ -22,7 +22,7 @@ export function Bubble({
   read?: boolean;
   /** 템플릿·DB 필드로 만든 문구는 Markdown 없이 그대로 */
   plain?: boolean;
-  /** 작업 카드 바로 위 한 문장 상태 안내: 본문(19)보다 한 단계 작은 17/24 */
+  /** 작업 카드 바로 위 한 문장 상태 안내: statusLine(17/24) */
   status?: boolean;
 }) {
   const { colors } = useTheme();
@@ -30,7 +30,7 @@ export function Bubble({
   const mine = from === 'me';
   const reduce = useContext(ReduceMotionContext);
   const settled = useSettled();
-  const variant = status ? 'statusLine' : 'body';
+  const variant = bubbleTextVariant(status);
   const markdown = !mine && !plain;
   const blocks = useMemo(() => (markdown ? parseMarkdown(text) : []), [markdown, text]);
   // 여러 문단(묶은 말풍선 포함)을 VoiceOver가 한 번에 읽는다. 링크가 있으면 문단별로 두어 링크를 따로 누른다(D-236)

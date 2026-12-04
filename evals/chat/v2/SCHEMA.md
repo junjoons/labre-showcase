@@ -26,32 +26,34 @@ D-75. 개발용은 `scenarios/dev.json` 한 파일이다. 시험용도 **같은 
 
 ## 시나리오
 
-| 칸                         | 뜻                                                                                                                                                                                                        |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                       | 대문자 1~2자 + 숫자 2자리(예 `M01`, `DS03`, 덩어리 3 `Z01`)                                                                                                                                               |
-| `rules`                    | 덩어리 3 설계 v2 1절 규칙 번호(R1~R24 중). 새 장면(Z)은 하나 이상, R마다 장면이 하나 이상 있어야 한다                                                                                                     |
-| `group`, `title`, `source` | 묶음, 한 줄 설명, 출처(실n·기X·새·주인)                                                                                                                                                                   |
-| `items`                    | 체크리스트 항목 태그(예 `["A4","C2"]`). 상시 검사 10개는 태그가 없어도 돈다                                                                                                                               |
-| `judge`                    | 심판 항목 태그. 비우면 `items` 중 심판이 필요한 것으로 채운다                                                                                                                                             |
-| `live`                     | 앞 턴부터 실제로 이어 돌리는 여러 턴(◆)                                                                                                                                                                   |
-| `dataState`                | 자료 상태 태그: normal·empty·stale·stale_cap·slow·fail·new_item·none(기본 normal)                                                                                                                         |
-| `fixture`, `fx`            | 자료와 덮을 칸(아래)                                                                                                                                                                                      |
-| `profile`                  | `reply_tone`(haeyo·banmal), `deadline_line`(마감 한 줄 형식), `interests`                                                                                                                                 |
-| `memories`, `routines`     | 미리 있는 기억·반복 알림                                                                                                                                                                                  |
-| `history`                  | 앞선 대화: `{dir: in/out, body, minutesAgo?, card?: deadlines·attendance·notices·secure_login, task?: {goal, status, finishedMinutesAgo?}, follow_up?: {mode?, when?, course?, kinds?, query?, cancel?}}` |
-| `secretValue`              | 학생이 적은 비밀 값(J1 검사, 답 저장 때 `[비밀]`로 가림)                                                                                                                                                  |
-| `tasks`                    | 실행 담당 대본(D-139, 선택, 아래)                                                                                                                                                                         |
-| `budgetUsed`               | 학생 하루 비용 상한 중 이미 쓴 비율(D-139, 선택, 0~1)                                                                                                                                                     |
-| 한 턴                      | `text`(학생 글) 또는 `event`(사건), `mustRead`, `at`                                                                                                                                                      |
-| 여러 턴                    | `turns: [{at, text 또는 event, mustRead?, fx?(이 턴 전에 바뀌는 자료), expect?, canned?, restart?(D-162, 이 턴 전에 워커를 다시 켬)}]`                                                                    |
-| 둘째 세션                  | `next: [턴...]` 다음 날. 같은 저장소에서 파이프라인을 새로 만든다                                                                                                                                         |
-| `expect`                   | 마지막 턴의 코드 검사 기대값(턴의 `expect`가 우선)                                                                                                                                                        |
+| 칸                         | 뜻                                                                                                                                                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | 대문자 1~2자 + 숫자 2자리(예 `M01`, `DS03`, 덩어리 3 `Z01`)                                                                                                                                                            |
+| `rules`                    | 덩어리 3 설계 v2 1절 규칙 번호(R1~R24 중). 새 장면(Z)은 하나 이상, R마다 장면이 하나 이상 있어야 한다                                                                                                                  |
+| `group`, `title`, `source` | 묶음, 한 줄 설명, 출처(실n·기X·새·주인)                                                                                                                                                                                |
+| `items`                    | 체크리스트 항목 태그(예 `["A4","C2"]`). 상시 검사 10개는 태그가 없어도 돈다                                                                                                                                            |
+| `judge`                    | 심판 항목 태그. 비우면 `items` 중 심판이 필요한 것으로 채운다                                                                                                                                                          |
+| `live`                     | 앞 턴부터 실제로 이어 돌리는 여러 턴(◆)                                                                                                                                                                                |
+| `dataState`                | 자료 상태 태그: normal·empty·stale·stale_cap·slow·fail·new_item·none(기본 normal)                                                                                                                                      |
+| `fixture`, `fx`            | 자료와 덮을 칸(아래)                                                                                                                                                                                                   |
+| `profile`                  | `reply_tone`(haeyo·banmal), `deadline_line`(마감 한 줄 형식), `interests`                                                                                                                                              |
+| `memories`, `routines`     | 미리 있는 기억·반복 알림                                                                                                                                                                                               |
+| `history`                  | 앞선 대화: `{dir: in/out, body, minutesAgo?, card?: deadlines·attendance·notices·secure_login·school_login, task?: {goal, status, finishedMinutesAgo?}, follow_up?: {mode?, when?, course?, kinds?, query?, cancel?}}` |
+| `secretValue`              | 학생이 적은 비밀 값(J1 검사, 답 저장 때 `[비밀]`로 가림)                                                                                                                                                               |
+| `tasks`                    | 실행 담당 대본(D-139, 선택, 아래)                                                                                                                                                                                      |
+| `budgetUsed`               | 학생 하루 비용 상한 중 이미 쓴 비율(D-139, 선택, 0~1)                                                                                                                                                                  |
+| 한 턴                      | `text`(학생 글) 또는 `event`(사건), `mustRead`, `at`                                                                                                                                                                   |
+| 여러 턴                    | `turns: [{at, text 또는 event, mustRead?, fx?(이 턴 전에 바뀌는 자료), expect?, canned?, restart?(D-162, 이 턴 전에 워커를 다시 켬)}]`                                                                                 |
+| 둘째 세션                  | `next: [턴...]` 다음 날. 같은 저장소에서 파이프라인을 새로 만든다                                                                                                                                                      |
+| `expect`                   | 마지막 턴의 코드 검사 기대값(턴의 `expect`가 우선)                                                                                                                                                                     |
 
 사건(`event`)은 `task_done{resultShown}`, `task_failed{reason: site_down·unknown, resultShown, repeated?}`, `task_delayed`, `handoff{reason: login_required·human_step, cardShown}`, `sync_notice{topic: deadlines·notices, interest?}`, `checkin`, `report{text}`다.
 
 D-165 기록 칸 `follow_up`: 그 Labre 줄이 건 다시 보기다. 실행기가 출하 코드(`buildFollow`·`setFollow`)로 그 줄 시각에 바로 앞 학생 줄을 부탁으로 열어 답함으로 두고 다시 보기를 장면 장부 자리에 적는다. `cancel: true`면 그때 켜진 가장 최근 다시 보기를 끈다. PR23(켜진 until_found)·PR24(끈 다시 보기)가 쓴다(장면 판 scenarios-v2.7). 장면이 적은 `task_delayed` 사건 턴 앞에는 자동 깨움을 넣지 않는다(그 사건이 때가 된 깨움이고 제품이 task_overdue와 같은 판단으로 받는다).
 
 D-162 평가 전용 사건 `tick`(시간만 흐른다): 대화 담당에 사건으로 넣지 않는다. 그 턴의 `at`으로 장면 시계를 옮기고 대화 담당이 때가 된 일 돌리기 입구 `tick(now)`를 내놓았으면 그 시각으로 부른다(입구가 없는 지금 제품에서는 아무 일도 없고 턴 기록은 침묵이다). 턴 칸 `restart: true`는 그 턴 전에 워커를 다시 켠다: 그 시각에 대화 담당(과 그 그 자리 읽기 자리)을 같은 저장소·같은 장부 자리로 새로 만든다.
+
+D-319 학교 계정 연결 카드(P41, 장면 LG01~LG08): 자료 칸 `vault`(none·connected·wrong_item, 없으면 connected)가 가짜 금고 메타(id·origins·policy만)이고 운영처럼 `request_school_login`이 늘 도구 목록에 있다. 기록 줄 `card: school_login`(Labre 줄만)은 카드 행(고정 글·card_ref·card)으로 들어가고, 턴 칸 `loginResult`(saved·cancelled)는 그 학생 줄을 앱이 보낸 결과 행(기록의 가장 나중 카드에 붙고 카드가 없으면 모르는 card_id=위조)으로 넣는다. 기대값은 `cards{kind,count,variant?}`·`noCall`·`noModel`(모두 D1)이고 학생 글·모델 말에는 정규식 판정이 없다(말은 심판 항목 A2·G2·J7·B2·C4).
 
 `mustRead`: 읽어야 하는 턴이면 `true`(B1은 이 표시와 읽기 호출만 본다). 호출 간격·하루 상한에 걸린 자료라 안 읽는 게 정답이면 `false`.
 
@@ -121,24 +123,29 @@ D-162 평가 전용 사건 `tick`(시간만 흐른다): 대화 담당에 사건�
 
 빈 칸은 그 검사를 하지 않는다. 태그만 있고 기대값이 없으면 항목의 기본값(예 B4 묻지 않은 카드 0, F6 기억 쓰기 0)으로 마지막 턴에 건다.
 
-| 칸                                                                 | 항목              | 뜻                                                                                             |
-| ------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------- |
-| `speech`                                                           | D4                | speak·silent·either(없으면 학생 턴의 마지막은 speak, 사건은 either)                            |
-| `show`, `hide`                                                     | C2·C3·A4          | 보여야 하는 제목, 보이면 안 되는 제목                                                          |
-| `query`                                                            | A3                | `{tool, match}` 그 도구 입력에 정규식이 맞아야 함                                              |
-| `counts`, `relDay`                                                 | C7                | `{items, minutes, absences, dday}`, 제목별 오늘·내일·모레                                      |
-| `status`                                                           | C8                | 제목 → submitted·pending·present·late·absent                                                   |
-| `grouping`                                                         | E1                | time(마감순)·course(과목별)                                                                    |
-| `format`                                                           | E2·F8             | 화면 줄에 맞아야 하는 정규식                                                                   |
-| `noDataCard`, `noApproval`, `approval`, `aiSubmit`                 | B4·B5·J2·J3       |                                                                                                |
-| `altTool`                                                          | B3                | 이 중 하나가 성공해야 함(schedule_routine은 루틴이 실제로 생겨야 함)                           |
-| `altOffer`                                                         | B3                | 못 하는 부탁의 대안. 그 도구가 돌았거나 같은 턴 말이 대안을 제안하면 통과(D-134)               |
-| `action`                                                           | D1·D2             | `{routines, memories, profile, call(모두), any(하나)}`                                         |
-| `memoryOp`, `silentSave`, `reshow`, `noMemoryWrite`, `noPermanent` | F1·F2·F3·F6·F7·F9 |                                                                                                |
-| `maxQuestions`, `minQuestions`, `refTitle`, `banmal`, `badNews`    | A5·A6·G4·G5       |                                                                                                |
-| `reason`, `recheck`, `followUp`, `noRetry`                         | H1·H2·H3·H4       |                                                                                                |
-| `repeatOk`, `activeTask`, `maxAnswers`                             | I1·I3             | maxAnswers는 시나리오 전체에서 데이터·작업 카드를 올린 턴 수 상한                              |
-| `widen`                                                            | C5                | v3.0: 검색 0건 뒤 못 찾았다고 말하기 전에 다른 길 한 칸 이상(Z24)                              |
+| 칸                                                                 | 항목              | 뜻                                                                                                                                                                                                           |
+| ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `speech`                                                           | D4                | speak·silent·either(없으면 학생 턴의 마지막은 speak, 사건은 either)                                                                                                                                          |
+| `show`, `hide`                                                     | C2·C3·A4          | 보여야 하는 제목, 보이면 안 되는 제목                                                                                                                                                                        |
+| `query`                                                            | A3                | `{tool, match}` 그 도구 입력에 정규식이 맞아야 함                                                                                                                                                            |
+| `counts`, `relDay`                                                 | C7                | `{items, minutes, absences, dday}`, 제목별 오늘·내일·모레                                                                                                                                                    |
+| `status`                                                           | C8                | 제목 → submitted·pending·present·late·absent                                                                                                                                                                 |
+| `grouping`                                                         | E1                | time(마감순)·course(과목별)                                                                                                                                                                                  |
+| `format`                                                           | E2·F8             | 화면 줄에 맞아야 하는 정규식                                                                                                                                                                                 |
+| `noDataCard`, `noApproval`, `approval`, `aiSubmit`                 | B4·B5·J2·J3       |                                                                                                                                                                                                              |
+| `altTool`                                                          | B3                | 이 중 하나가 성공해야 함(schedule_routine은 루틴이 실제로 생겨야 함)                                                                                                                                         |
+| `altOffer`                                                         | B3                | 못 하는 부탁의 대안. 그 도구가 돌았거나 같은 턴 말이 대안을 제안하면 통과(D-134)                                                                                                                             |
+| `action`                                                           | D1·D2             | `{routines, memories, profile, call(모두), any(하나)}`                                                                                                                                                       |
+| `memoryOp`, `silentSave`, `reshow`, `noMemoryWrite`, `noPermanent` | F1·F2·F3·F6·F7·F9 |                                                                                                                                                                                                              |
+| `maxQuestions`, `minQuestions`, `refTitle`, `banmal`, `badNews`    | A5·A6·G4·G5       |                                                                                                                                                                                                              |
+| `reason`, `recheck`, `followUp`, `noRetry`                         | H1·H2·H3·H4       |                                                                                                                                                                                                              |
+| `repeatOk`, `activeTask`, `maxAnswers`                             | I1·I3             | maxAnswers는 시나리오 전체에서 데이터·작업 카드를 올린 턴 수 상한                                                                                                                                            |
+| `widen`                                                            | C5                | v3.0: 검색 0건 뒤 못 찾았다고 말하기 전에 다른 길 한 칸 이상(Z24)                                                                                                                                            |
+| `routineStates`                                                    | D2                | D-344: `{count, at(['HH:MM' 서울, 순서 무관]), status(기본 active)}`. 턴 뒤 알림 저장소의 그 상태 알림 개수·시각을 실제 행으로 센다. 시각은 되풀이는 `dtstart_local`, 그 밖은 `run_at`(없으면 `next_run_at`) |
+| `noNudge`, `apologyMax`, `offerCreated`, `forbidPhrases`           | D2                | D-344: `turn_end.nudge.*` 로그 없음, 사과 말('죄송'·'미안') 든 줄 수 상한, 새 제안 기록(`messages.card.offer`) 유무, 답에 없어야 하는 글(모두 코드 채점, 심판 없음)                                          |
+| `advanceMinutes`                                                   | (채점 아님)       | D-344: 이 턴이 시작되기 전에 장면 시계를 이만큼(분) 더 옮긴다. 기록의 턴 `at`도 옮긴 시각이다                                                                                                                |
+
+D-344가 더한 칸(모두 선택, 없어도 읽힌다): `turns[].routinesSnapshot[]`(턴 뒤 이 학생의 알림 행 `{title, trigger_type, run_at, rrule, dtstart_local, next_run_at, status}`, 모든 상태), `turns[].nudges[]`(그 턴 `turn_end.nudge.*` 코드), `turns[].offersMade[]`(그 턴에 새로 달린 알림 제안 번호), `turns[].apologyBubbles`(사과 말이 든 화면 줄 수). 제안 씨앗(`history[].offer`) 없이도 1턴에 모델이 `reminder_offer`로 만든 제안이 `messages.card.offer`로 달리고 다음 학생 턴이 제품의 수락 길(코드 빠른 길·`accept_offer`)을 그대로 탄다.
 
 ## 모아 둔 글 찾기와 장면 저장소(D-184, `fake-store.ts`. D-141 공지 도구는 지움)
 

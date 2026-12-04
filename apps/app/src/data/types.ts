@@ -1,4 +1,5 @@
 import type { Clock } from '../../../../packages/shared/src/ports/index';
+import type { SchoolLoginResult } from '../../../../packages/shared/src/schema/school-login-card';
 import type { MemoryKind, ReplyTone } from '../../../../packages/shared/src/schema/memory';
 import type { RoutineStatus, RoutineTrigger } from '../../../../packages/shared/src/schema/routine';
 import type { RoutineView } from '../../../../packages/shared/src/templates/routine';
@@ -192,4 +193,9 @@ export interface DataProvider extends RecordingApi, LectureApi {
   handoffTouch(taskId: string): Promise<boolean>;
   /** '다 했어요'(handoff_finish). true면 서버가 작업을 이어 간다. 던지지 않는다. */
   handoffFinish(taskId: string): Promise<boolean>;
+  /**
+   * 대화 안 학교 계정 연결 카드의 결과 행(D-318). 값 없는 고정 글 body와 결과 card만 messages에 in 행으로 쓴다.
+   * 카드 id가 uuid가 아니면 쓰기 전에 던진다.
+   */
+  sendLoginResult(cardId: string, result: SchoolLoginResult): Promise<void>;
 }

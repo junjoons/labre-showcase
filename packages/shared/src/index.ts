@@ -6,4 +6,5 @@ export * from './templates/index';
 export * from './ports/index';
 export * from './notify-policy';
 export * from './policy';
+export * from './capabilities';
 export * from './school-login';

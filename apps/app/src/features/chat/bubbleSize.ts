@@ -1,5 +1,6 @@
 // 말풍선 크기 규칙. 말풍선은 내용 폭에 맞춰 최대 폭까지 커지고, 높이는 내용 전체를 감싼다.
 // D-194: 목록·칩이 든 Labre 말풍선은 대화 줄 폭 전부, 짧은 말은 글 길이만큼.
+import type { TextVariant } from '../../theme/textStyle';
 import type { Block } from './markdown';
 
 /** 대화 목록 좌우 여백(ChatScreen listContent padding 16) */
@@ -70,4 +71,9 @@ export function bubbleCorners(mine: boolean) {
     borderBottomLeftRadius: mine ? 22 : 8,
     borderBottomRightRadius: mine ? 8 : 22,
   } as const;
+}
+
+/** 말풍선 본문 글자 단계. 상태 안내는 statusLine(17/24), 일반 말풍선은 chatBody(17/24). */
+export function bubbleTextVariant(status?: boolean): TextVariant {
+  return status ? 'statusLine' : 'chatBody';
 }

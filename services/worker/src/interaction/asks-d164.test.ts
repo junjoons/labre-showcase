@@ -1,9 +1,13 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 30개
+// 남긴 것: 시험 이름 34개
 // describe: asking_student
 //   it: 부탁이 없거나 시도가 없으면 되돌림(찾지도 않고 묻기), 남은 칸은 모든 종류 + 맡김
 //   it: 마감 읽기 하나라도 불렀으면 통과(학생만 아는 것을 묻는 것)
 //   it: 맡김만 했거나 뒤에서 읽기만 묶였어도 통과
+//   it: consentOffered true + asking_student + 시도·맡김·읽기 모두 0 → pass true, consent true (D-336)
+//   it: 같은 입력에서 consentOffered 없음·false → asking_student 되돌림 유지 (D-336)
+//   it: consentOffered true여도 not_found + 시도 0은 지금처럼 되돌림 (D-336)
+//   it: consentOffered true + asking_student여도 promised·laterAsked·답 모양 검사는 그대로 돈다 (D-336)
 // describe: not_found
 //   it: 낱말로 찾은 공지 0건 하나만 → 되돌림, 남은 칸에 공지·게시판 없음
 //   it: 낱말 없이 방금 읽은 공지·게시판 0건 → 덮음, 통과(없음이 답)

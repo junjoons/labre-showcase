@@ -37,7 +37,7 @@ export function Composer({
   attachment?: string;
 }) {
   const { colors } = useTheme();
-  const input = inputTextProps('body');
+  const input = inputTextProps('chatBody');
   // QA 빌드 전용: launch arg `-qaComposer focus|one|multi` 로 포커스 상태를 연다. 일반 번들에는 들어가지 않는다.
   const qa =
     process.env.EXPO_PUBLIC_QA === '1'

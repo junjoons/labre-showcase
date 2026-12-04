@@ -23,6 +23,9 @@ export interface SchoolLoginActions {
   onLater?: (cardId: string) => void;
   error?: string | null;
   saving?: boolean;
+  recoveryCode?: string | null;
+  onRecoveryAck?: () => void;
+  onOpenVault?: () => void;
 }
 
 /** 행이 쓰는 동작. 화면이 한 번만 만들어 넘기므로 행 props가 바뀌지 않는다 */
@@ -142,6 +145,9 @@ function Content({
           onLater={sl?.onLater ? () => sl.onLater!(item.cardId) : undefined}
           error={sl?.error}
           saving={sl?.saving}
+          recoveryCode={sl?.recoveryCode}
+          onRecoveryAck={sl?.onRecoveryAck}
+          onOpenVault={sl?.onOpenVault}
         />
       );
     }

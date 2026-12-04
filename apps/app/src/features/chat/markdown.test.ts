@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { chipLine } from '../../../../../packages/shared/src/templates/chips';
+import { TYPE_SCALE } from '../../theme/textStyle';
 import {
   a11yText,
+  CHAT_BODY_VARIANT,
+  CHAT_STRONG_VARIANT,
   headingVariant,
   isRich,
   paragraphLines,
@@ -153,11 +156,15 @@ describe('parseMarkdown', () => {
     expect(parseMarkdown('#해시태그')).toEqual([{ type: 'paragraph', children: [t('#해시태그')] }]);
     expect(parseMarkdown('####### 일곱')[0]!.type).toBe('paragraph');
   });
-  it('제목은 타입 스케일 변형으로', () => {
-    expect(headingVariant(1)).toBe('title2');
-    expect(headingVariant(2)).toBe('headline');
-    expect(headingVariant(3)).toBe('bodyStrong');
-    expect(headingVariant(6)).toBe('bodyStrong');
+  it('대화 마크다운 본문·굵게·제목은 chatBody·chatBodyStrong(17pt 이하)을 쓴다', () => {
+    expect(CHAT_BODY_VARIANT).toBe('chatBody');
+    expect(CHAT_STRONG_VARIANT).toBe('chatBodyStrong');
+    expect(TYPE_SCALE[CHAT_BODY_VARIANT].size).toBe(17);
+    expect(TYPE_SCALE[CHAT_STRONG_VARIANT].size).toBe(17);
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      expect(headingVariant(level)).toBe('chatBodyStrong');
+      expect(TYPE_SCALE[headingVariant(level)].size).toBeLessThanOrEqual(17);
+    }
   });
   it('비순서 목록', () => {
     expect(parseMarkdown('- 가\n* 나\n+ 다')).toEqual([
@@ -231,7 +238,7 @@ describe('칩 줄(D-194)', () => {
       level: 3,
       children: [t('📝 과제 · 3개')],
     });
-    expect(headingVariant(3)).toBe('bodyStrong');
+    expect(headingVariant(3)).toBe('chatBodyStrong');
     // 과목 이름의 표기 문자는 이스케이프되어 옛 앱에서도 링크·강조가 되지 않는다.
     expect(parseHeading(chipLine('course', { label: '[x](https://e.com)' }))).toEqual({
       level: 3,

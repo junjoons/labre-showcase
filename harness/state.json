@@ -2214,5 +2214,150 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-12-03T12:07:39.377Z"
+ },
+ "D-318": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T02:14:40.501Z"
+ },
+ "D-333": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T02:23:31.057Z"
+ },
+ "D-332": {
+  "status": "pass",
+  "note": "neon: chatBody 17/24 단계 추가, 말풍선·마크다운·입력창 적용, 시험 추가",
+  "at": "2026-12-04T02:29:44.541Z"
+ },
+ "D-334": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T02:36:44.814Z"
+ },
+ "D-336": {
+  "status": "pass",
+  "note": "neon: consentOffered 통과 분기와 시험 4건 추가",
+  "at": "2026-12-04T02:52:48.158Z"
+ },
+ "D-335": {
+  "status": "pass",
+  "note": "neon: routineOfferQuestion과 classifyReminderReply 순수 함수와 시험, AC 1~7 대조 통과",
+  "at": "2026-12-04T02:53:02.409Z"
+ },
+ "D-347": {
+  "status": "pass",
+  "note": "neon: attendanceFailureCode 추가, 로그 이유만 세분, 시험 포함. log-health는 접두어 매칭 확인 필요 없음/영향 없음",
+  "at": "2026-12-04T02:56:19.694Z"
+ },
+ "D-337": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T02:58:04.048Z"
+ },
+ "D-319": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T03:13:12.983Z"
+ },
+ "D-320": {
+  "status": "pass",
+  "note": "neon: WELCOME_REF v2, 결정적 카드 id 1회, 연결됨이면 카드 없음, v1 수신자 유지",
+  "at": "2026-12-04T03:19:17.082Z"
+ },
+ "D-338": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T03:32:23.395Z"
+ },
+ "D-339": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T03:42:12.186Z"
+ },
+ "D-340": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T03:51:47.148Z"
+ },
+ "D-344": {
+  "status": "pass",
+  "note": "run/checks/schema에 routineStates·noNudge·apologyMax·offerCreated·forbidPhrases·advanceMinutes와 턴 기록 4칸 추가, 시험 먼저, SCHEMA.md 갱신, prompt-v2.txt를 출하 SYSTEM과 맞춤(prompt-sync 복구)",
+  "at": "2026-12-04T04:11:41.168Z"
+ },
+ "D-341": {
+  "status": "pass",
+  "note": "규칙 10·예시·reply 설명을 reminder_offer 방식으로, offer_routine 설명 제거, accept_offer 정리, prompt-v2.txt 동기화(길이 상한 안, 출결 비용 상한 두 곳 소폭 상향)",
+  "at": "2026-12-04T04:24:04.004Z"
+ },
+ "D-342": {
+  "status": "pass",
+  "note": "규칙 8·9 교체+prompt-v2 동기화, 알림 저장 실패→turn.failed, 60분 내 새 실패 없는 앞머리 사과 떼기, G3 심판 개정(장면 기준 불일치 후보: U04 U05 U07 Z30 PR16 제목, dev.json 미수정)",
+  "at": "2026-12-04T04:57:26.738Z"
+ },
+ "D-343": {
+  "status": "pass",
+  "note": "맥락 블록(system 3)에 켜진 도구 기준 <capabilities> 능력 요약 연결, SYSTEM 불변, attendance 비용 상한 두 곳 상향",
+  "at": "2026-12-04T05:08:42.655Z"
+ },
+ "D-345": {
+  "status": "pass",
+  "note": "neon: CS01~CS17 장면·loadGate·GAP09 routineStates, 연결 지점은 live chat-eval --set gate(미연결), CS11 fx routineSaveFails·CS16 event 턴 사용",
+  "at": "2026-12-04T05:20:42.987Z"
+ },
+ "D-346": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T05:26:47.969Z"
+ },
+ "D-348": {
+  "status": "pass",
+  "note": "neon: --set gate, loadGate 연결, 예상비용 출력, [금액 가림] 상한, 오프라인 시험",
+  "at": "2026-12-04T05:46:19.389Z"
+ },
+ "D-349": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T05:48:09.154Z"
+ },
+ "D-350": {
+  "status": "pass",
+  "note": "maxWorkers 3: 전 335s 546/547(d07 30s 초과) -> 후 297s·272s 547/547 두 번 연속, verify 통과. d07 느림은 시험이 상태 6개마다 createTestDb로 PGlite를 새로 띄워 마이그레이션 전체를 다시 적용하기 때문(부하 시 6배 누적)",
+  "at": "2026-12-04T06:29:33.413Z"
+ },
+ "D-351": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T06:50:07.215Z"
+ },
+ "D-352": {
+  "status": "pass",
+  "note": "neon: gate 예약 단가 0.03 상수, gate 판정 실패 시 종료 코드 3, 시험 6건 추가",
+  "at": "2026-12-04T06:56:22.730Z"
+ },
+ "D-353": {
+  "status": "pass",
+  "note": "neon: dtstart_local 초 제거(심은 알림 형식 고침), schema 정규식 검사, 시험 추가",
+  "at": "2026-12-04T06:59:40.929Z"
+ },
+ "D-354": {
+  "status": "pass",
+  "note": "S10이 마감 템플릿 고정 줄을, H1이 ROUTINE_SAVE_FAILED 고정 줄을 결함으로 세지 않게 함, CHECKLIST_VERSION v3.15, 고정 단언 시험 12개 맞춤",
+  "at": "2026-12-04T07:05:09.880Z"
+ },
+ "D-355": {
+  "status": "pass",
+  "note": "규칙 10에 마감 저장 뒤 제안 시점·불평엔 도구 대신 칸·similar_active 지우지 않기 추가, 도구·칸 설명 보강, 길이·비용 기준과 prompt-v2 동기화. 자기 점검: '알림이 이미 있거나 거절했거나 부탁했으면, 잡담·질문이면 제안하지 않아요' 조건이 있어 평범한 마감 대화에 늘 제안하지 않음",
+  "at": "2026-12-04T07:08:54.879Z"
+ },
+ "D-356": {
+  "status": "pass",
+  "note": "알림 만들기 저장(save)이 한도·없음 외 오류로 실패하면 같은 멱등 키로 즉시 1회 재시도; 시험 5건 추가(memory-store failNext 횟수 지원). 못 닫은 것: 연속 2회 실패 뒤 다음 학생 말에서 원래 요청 인용 불가·'응'에 저장할 제안 기록 없음(설계 판단 필요, 미수정)",
+  "at": "2026-12-04T07:11:02.105Z"
+ },
+ "D-371": {
+  "status": "pass",
+  "note": "원인 be45507(D-356 저장 1회 재시도)가 M6의 failNext=true 한 번 실패를 흡수; 961183d 전 통과 확인은 git show 대조, run.ts 장면 실패를 2회 연속으로 맞춤",
+  "at": "2026-12-04T07:15:59.422Z"
  }
 }

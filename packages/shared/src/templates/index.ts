@@ -5,6 +5,7 @@ export * from './answers';
 export * from './events';
 export * from './memory';
 export * from './routine';
+export * from './reminder-accept';
 export * from './usage';
 export * from './alerts';
 export * from './chips';

@@ -247,3 +247,63 @@ export function routineNotifyText(title: string, text: string | null, late: bool
   ];
   return lines.filter(Boolean).join('\n');
 }
+
+export type RoutineOfferOp = 'create' | 'update' | 'pause' | 'cancel';
+export type RoutineOfferTone = 'haeyo' | 'banmal';
+
+export interface RoutineOfferQuestionInput {
+  op: RoutineOfferOp;
+  tone?: RoutineOfferTone;
+  when?: string;
+  title?: string | null;
+  quoteTitle?: boolean;
+  oldWhen?: string;
+  newWhen?: string;
+}
+
+/** 마지막 글자 기준 조사 '으로'/'로' (한글 받침 없음·ㄹ은 '로', 숫자 0·3·6은 '으로', 그 밖은 '로') */
+function euroRo(text: string): '으로' | '로' {
+  if (!text) return '로';
+  const last = text[text.length - 1]!;
+  if (last === '0' || last === '3' || last === '6') return '으로';
+  const code = last.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const jong = (code - 0xac00) % 28;
+    return jong === 0 || jong === 8 ? '로' : '으로';
+  }
+  return '로';
+}
+
+/**
+ * 알림 제안 묻는 줄(D-335). when·oldWhen·newWhen은 호출자가 계산해 둔 한국어 때 글이다.
+ * 필수 입력이 비면 빈 문자열을 돌려준다.
+ */
+export function routineOfferQuestion(o: RoutineOfferQuestionInput): string {
+  const banmal = o.tone === 'banmal';
+  const when = o.when?.trim() ?? '';
+  const title = o.title?.trim() ?? '';
+  const oldWhen = o.oldWhen?.trim() ?? '';
+  const newWhen = o.newWhen?.trim() ?? '';
+
+  switch (o.op) {
+    case 'create': {
+      if (!when) return '';
+      const end = banmal ? '알려 줄까?' : '알려 드릴까요?';
+      return o.quoteTitle && title ? `${when}에 "${title}" ${end}` : `${when}에 ${end}`;
+    }
+    case 'update': {
+      if (!newWhen || !title) return '';
+      const end = banmal ? '바꿔 줄까?' : '바꿔 드릴까요?';
+      const head = oldWhen ? `${oldWhen}에 맞춰 둔 "${title}" 알림을` : `"${title}" 알림을`;
+      return `${head} ${newWhen}${euroRo(newWhen)} ${end}`;
+    }
+    case 'pause': {
+      if (!title) return '';
+      return `"${title}" 알림은 잠깐 ${banmal ? '꺼 둘까?' : '꺼 둘까요?'}`;
+    }
+    case 'cancel': {
+      if (!title) return '';
+      return `"${title}" 알림은 ${banmal ? '없애 줄까?' : '없애 드릴까요?'}`;
+    }
+  }
+}

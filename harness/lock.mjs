@@ -13,6 +13,7 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 const HOST = hostname();
 
 export const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;
@@ -21,7 +22,7 @@ export const pidAlive = (pid) => {
   }
 };
 
-const readOwner = (dir) => {
+export const readOwner = (dir) => {
   try {
     return JSON.parse(readFileSync(join(dir, 'owner.json'), 'utf8'));
   } catch {
@@ -29,17 +30,19 @@ const readOwner = (dir) => {
   }
 };
 
-function isStale(dir, staleMs) {
-  let age;
+/** pid가 죽었거나 staleMs보다 오래된 lock. host 칸이 없는 주인(홈 폴더 공용 자리, D-333)은 host 비교 없이 pid만 본다 */
+export function isStale(dir, staleMs, now = Date.now()) {
+  let mtime;
   try {
-    age = Date.now() - statSync(dir).mtimeMs;
+    mtime = statSync(dir).mtimeMs;
   } catch {
     return false; // 이미 없어졌다
   }
   const owner = readOwner(dir);
-  if (owner && owner.host === HOST && !pidAlive(owner.pid)) return true;
-  // owner.json을 쓰기 직전의 짧은 틈은 나이로만 판정한다
-  return age > staleMs;
+  if (owner && Number.isInteger(owner.pid) && (owner.host === undefined || owner.host === HOST) && !pidAlive(owner.pid)) return true;
+  // 나이는 주인의 at으로, owner.json을 쓰기 직전의 짧은 틈이나 at이 깨진 경우는 폴더 나이로 판정한다
+  const at = Date.parse(owner?.at ?? '');
+  return now - (Number.isFinite(at) ? at : mtime) > staleMs;
 }
 
 function clearStale(dir) {
@@ -61,15 +64,17 @@ function clearStale(dir) {
   rmSync(tomb, { recursive: true, force: true });
 }
 
-/** lock 디렉터리를 잡고 토큰을 돌려준다. 시간 안에 못 잡으면 던진다 */
-export function acquireDir(dir, { staleMs = 120_000, timeoutMs = 120_000, pollMs = 25 } = {}) {
+/** lock 디렉터리를 잡고 토큰을 돌려준다. 시간 안에 못 잡으면 던진다.
+ * owner를 주면 owner.json은 host 없이 {pid, ...owner, token, at}(망루와 합의한 공용 자리 형식, 예 {pid, project, token, at}) */
+export function acquireDir(dir, { staleMs = 120_000, timeoutMs = 120_000, pollMs = 25, owner = null } = {}) {
   mkdirSync(dirname(dir), { recursive: true });
   const token = `${process.pid}-${randomBytes(6).toString('hex')}`;
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     try {
       mkdirSync(dir);
-      writeFileSync(join(dir, 'owner.json'), JSON.stringify({ pid: process.pid, host: HOST, token, at: new Date().toISOString() }));
+      const at = new Date().toISOString();
+      writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner ? { pid: process.pid, ...owner, token, at } : { pid: process.pid, host: HOST, token, at }));
       return token;
     } catch (e) {
       if (e.code !== 'EEXIST') throw e;

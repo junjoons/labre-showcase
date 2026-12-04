@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 24개
+// 남긴 것: 시험 이름 27개
 // describe: (가) 도구 없이 묻기로 끝내려는 턴
 //   it: 되돌림 1번: 그 reply는 보내지 않고 사실 메모를 붙여 다시 부르면 lms_read를 부른다
 //   it: 다시 부른 응답이 말 없이 wait하면 보내지 않았던 말을 보낸다(침묵 없음)
@@ -24,3 +24,6 @@
 //   it: (바) 사건 턴(맡긴 일 결과)은 검사하지 않는다
 // describe: 프롬프트와 도구 설명
 //   it: SYSTEM <turn>에 한 줄(같은 부탁 턴의 마지막 reply에 상태)
+// describe: 동의 제안이 나간 턴(D-338 7)
+//   it: proposal_create(action)로 제안을 올린 턴의 asking_student는 되돌리지 않고 turn_end.pass.consent_offer
+//   it: 제안이 안 나간 같은 턴은 지금처럼 되돌린다(proposal_create가 item을 못 풀어 거절)

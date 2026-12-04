@@ -55,7 +55,7 @@ import {
   type FreshState,
   type Pending,
 } from './chatMotion';
-import { LiveRow, type RowActions } from './LiveRow';
+import { LiveRow, type RowActions, type SchoolLoginActions } from './LiveRow';
 import { LIST_LAYOUT, MotionRow, ReduceMotionContext } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stickyTranslateY } from './composerLogic';
@@ -63,6 +63,14 @@ import { useKeyboardFrame } from './useKeyboardFrame';
 import { liveHref } from '../live/liveAccess';
 import { needsConsent } from '../onboarding/consent';
 import { useConsent } from '../onboarding/ConsentContext';
+import { SETTINGS_HREF } from '../nav/routes';
+import type { VaultItemRecord } from '../../data/vault';
+import {
+  createLoginResultSender,
+  schoolAccountOf,
+  useSchoolLoginSave,
+} from '../vault/useSchoolLoginSave';
+import { useVault } from '../vault/vaultRuntime';
 import { headerSubtitle, weekSummary } from '../week/remaining';
 import { GlassChip } from '../../components/glass';
 import { Logo } from '../../components/Logo';
@@ -316,7 +324,50 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const pendingSeq = useRef(0);
   const pendingsRef = useRef(pendings);
   pendingsRef.current = pendings;
-  const serverItems = useMemo(() => (snap ? buildLive(snap) : []), [snap]);
+  // P41(D-318) 대화 안 학교 계정 연결 카드. 연결 여부는 금고 목록(키·Face ID 없음)에서 읽고,
+  // 저장은 금고 화면과 같은 함수(ensureMasterKey, addLogin)만 부른다. 값은 카드의 ref에서 훅까지만 간다.
+  const bound = useVault();
+  const vaultService = bound?.service ?? null;
+  const [vaultItems, setVaultItems] = useState<VaultItemRecord[] | null>(null);
+  const reloadVault = useCallback(() => {
+    if (!vaultService) {
+      setVaultItems(null);
+      return;
+    }
+    vaultService.listItems().then(setVaultItems, () => undefined);
+  }, [vaultService]);
+  const consentRef = useRef(consent);
+  consentRef.current = consent;
+  const loginResult = useMemo(
+    () =>
+      createLoginResultSender({
+        needsConsent: () => !qa && needsConsent(consentRef.current),
+        openConsent: () => routerRef.current.push('/consent'),
+        send: (cardId, result) => data.sendLoginResult(cardId, result),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data],
+  );
+  useEffect(() => {
+    void loginResult.release();
+  }, [consent, loginResult]);
+  const { view: loginView, ctl: loginCtl } = useSchoolLoginSave({
+    getVault: () => vaultService,
+    sendResult: loginResult.send,
+    onSaved: reloadVault,
+    openVault: () => routerRef.current.push(SETTINGS_HREF.vault as never),
+  });
+  // 처음 열 때와 금고 화면에서 돌아와 다시 보일 때: 목록을 다시 읽고 복구 필요 표시를 지운다
+  useEffect(() => {
+    if (!isFocused) return;
+    reloadVault();
+    loginCtl.reset();
+  }, [isFocused, reloadVault, loginCtl]);
+  const schoolAccount = bound && vaultItems ? schoolAccountOf(vaultItems) : null;
+  const serverItems = useMemo(
+    () => (snap ? buildLive({ ...snap, schoolAccount }) : []),
+    [snap, schoolAccount],
+  );
   const serverRef = useRef(serverItems);
   serverRef.current = serverItems;
   const motion = useRef({
@@ -490,6 +541,25 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     [live],
   );
   const dockedTask = docked ? (docked.taskId ?? '') : null;
+  const schoolLogin = useMemo<SchoolLoginActions>(
+    () =>
+      bound
+        ? {
+            onConnect: (cardId, take) => void loginCtl.connect(cardId, take),
+            onLater: (cardId) => void loginCtl.later(cardId),
+            error: loginView.error,
+            saving: loginView.saving,
+            recoveryCode: loginView.recoveryCode,
+            onRecoveryAck: () => void loginCtl.ackRecovery(),
+            onOpenVault: loginView.needsRestore ? () => loginCtl.openVault() : undefined,
+          }
+        : {
+            // 금고가 안 묶였으면(로그인 전) 연결하기를 막고 이유만 보인다
+            onLater: (cardId) => void loginCtl.later(cardId),
+            error: '로그인한 뒤 연결할 수 있어요',
+          },
+    [bound, loginCtl, loginView],
+  );
   const actions = useMemo<RowActions>(
     () => ({
       live,
@@ -497,8 +567,9 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       respond,
       cancelTask: (taskId) => void live?.cancelTask(taskId),
       docked: dockedTask === null ? null : { taskId: dockedTask || null },
+      schoolLogin,
     }),
-    [live, respond, dockedTask],
+    [live, respond, dockedTask, schoolLogin],
   );
   // '작업 중' 칩: 돌고 있는 작업이 있으면 위쪽 오른쪽에(멈춘 작업 제외, D-295), 누르면 그 작업의 라이브 뷰.
   const runningTask = snap ? activeTaskId(snap) : null;

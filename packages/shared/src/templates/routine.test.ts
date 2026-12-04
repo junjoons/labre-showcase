@@ -12,8 +12,11 @@ import {
   routineClarifyText,
   routineListText,
   routineNotifyText,
+  routineOfferQuestion,
   routineSavedMessage,
   routineUpdatedMessage,
+  type RoutineOfferOp,
+  type RoutineOfferTone,
   type RoutineView,
 } from './routine';
 
@@ -151,6 +154,176 @@ describe('고정 문구(D-59)', () => {
       expect(text, text).not.toMatch(/습니다/);
       expect(text.match(/\?/g), text).toHaveLength(1);
       expect(text, text).toMatch(/요\?$/);
+    }
+  });
+});
+
+describe('routineOfferQuestion(D-335)', () => {
+  it('모든 op×tone 조합과 2절 예문을 정확히 만든다', () => {
+    // create (기본 tone = haeyo)
+    expect(routineOfferQuestion({ op: 'create', when: '오늘 낮 12시' })).toBe(
+      '오늘 낮 12시에 알려 드릴까요?',
+    );
+    expect(
+      routineOfferQuestion({
+        op: 'create',
+        tone: 'haeyo',
+        when: '내일 마감 아침 8시',
+        title: '운영체제 과제',
+        quoteTitle: true,
+      }),
+    ).toBe('내일 마감 아침 8시에 "운영체제 과제" 알려 드릴까요?');
+    expect(
+      routineOfferQuestion({
+        op: 'create',
+        when: '오늘 낮 12시',
+        title: '운영체제 과제',
+        quoteTitle: false,
+      }),
+    ).toBe('오늘 낮 12시에 알려 드릴까요?');
+    expect(
+      routineOfferQuestion({
+        op: 'create',
+        when: '오늘 낮 12시',
+        title: null,
+        quoteTitle: true,
+      }),
+    ).toBe('오늘 낮 12시에 알려 드릴까요?');
+    expect(routineOfferQuestion({ op: 'create', tone: 'banmal', when: '오늘 낮 12시' })).toBe(
+      '오늘 낮 12시에 알려 줄까?',
+    );
+    expect(
+      routineOfferQuestion({
+        op: 'create',
+        tone: 'banmal',
+        when: '오늘 낮 12시',
+        title: '팀플 회의',
+        quoteTitle: true,
+      }),
+    ).toBe('오늘 낮 12시에 "팀플 회의" 알려 줄까?');
+
+    // update
+    expect(
+      routineOfferQuestion({
+        op: 'update',
+        title: '팀플 회의',
+        newWhen: '오늘 낮 12시',
+      }),
+    ).toBe('"팀플 회의" 알림을 오늘 낮 12시로 바꿔 드릴까요?');
+    expect(
+      routineOfferQuestion({
+        op: 'update',
+        tone: 'haeyo',
+        title: '팀플 회의',
+        oldWhen: '오늘 낮 12시',
+        newWhen: '내일 아침 8시',
+      }),
+    ).toBe('오늘 낮 12시에 맞춰 둔 "팀플 회의" 알림을 내일 아침 8시로 바꿔 드릴까요?');
+    expect(
+      routineOfferQuestion({
+        op: 'update',
+        tone: 'banmal',
+        title: '팀플 회의',
+        newWhen: '내일 아침 8시',
+      }),
+    ).toBe('"팀플 회의" 알림을 내일 아침 8시로 바꿔 줄까?');
+    expect(
+      routineOfferQuestion({
+        op: 'update',
+        tone: 'banmal',
+        title: '팀플 회의',
+        oldWhen: '오늘 낮 12시',
+        newWhen: '내일 아침 8시',
+      }),
+    ).toBe('오늘 낮 12시에 맞춰 둔 "팀플 회의" 알림을 내일 아침 8시로 바꿔 줄까?');
+
+    // pause
+    expect(routineOfferQuestion({ op: 'pause', title: '팀플 회의' })).toBe(
+      '"팀플 회의" 알림은 잠깐 꺼 둘까요?',
+    );
+    expect(routineOfferQuestion({ op: 'pause', tone: 'banmal', title: '팀플 회의' })).toBe(
+      '"팀플 회의" 알림은 잠깐 꺼 둘까?',
+    );
+
+    // cancel
+    expect(routineOfferQuestion({ op: 'cancel', title: '팀플 회의' })).toBe(
+      '"팀플 회의" 알림은 없애 드릴까요?',
+    );
+    expect(routineOfferQuestion({ op: 'cancel', tone: 'banmal', title: '팀플 회의' })).toBe(
+      '"팀플 회의" 알림은 없애 줄까?',
+    );
+  });
+
+  it('조사 으로/로 경계(받침 없음, 받침 ㄹ, 일반 받침, 숫자 0·1·3·6, 그 밖)', () => {
+    const update = (newWhen: string) =>
+      routineOfferQuestion({ op: 'update', title: '마감', newWhen });
+
+    expect(update('오늘 낮 12시')).toBe('"마감" 알림을 오늘 낮 12시로 바꿔 드릴까요?');
+    expect(update('매주 월요일')).toBe('"마감" 알림을 매주 월요일로 바꿔 드릴까요?');
+    expect(update('이번 주 금요일 오후 3시 30분')).toBe(
+      '"마감" 알림을 이번 주 금요일 오후 3시 30분으로 바꿔 드릴까요?',
+    );
+    expect(update('12:00')).toBe('"마감" 알림을 12:00으로 바꿔 드릴까요?');
+    expect(update('12:01')).toBe('"마감" 알림을 12:01로 바꿔 드릴까요?');
+    expect(update('12:03')).toBe('"마감" 알림을 12:03으로 바꿔 드릴까요?');
+    expect(update('12:06')).toBe('"마감" 알림을 12:06으로 바꿔 드릴까요?');
+    expect(update('12:09')).toBe('"마감" 알림을 12:09로 바꿔 드릴까요?');
+    expect(update('PM')).toBe('"마감" 알림을 PM로 바꿔 드릴까요?');
+  });
+
+  it('필수 입력이 비면 빈 문자열을 돌려준다', () => {
+    expect(routineOfferQuestion({ op: 'create' })).toBe('');
+    expect(routineOfferQuestion({ op: 'create', when: '   ' })).toBe('');
+    expect(routineOfferQuestion({ op: 'update', title: '과제' })).toBe('');
+    expect(routineOfferQuestion({ op: 'update', newWhen: '내일 8시' })).toBe('');
+    expect(routineOfferQuestion({ op: 'update', title: null, newWhen: '내일 8시' })).toBe('');
+    expect(routineOfferQuestion({ op: 'pause' })).toBe('');
+    expect(routineOfferQuestion({ op: 'pause', title: '  ' })).toBe('');
+    expect(routineOfferQuestion({ op: 'cancel' })).toBe('');
+    expect(routineOfferQuestion({ op: 'cancel', title: null })).toBe('');
+  });
+
+  it('모든 op×tone 조합의 고정 글에 금지 낱말이나 알림 번호 꼴이 없다', () => {
+    const ops: RoutineOfferOp[] = ['create', 'update', 'pause', 'cancel'];
+    const tones: RoutineOfferTone[] = ['haeyo', 'banmal'];
+    const outputs: string[] = [];
+
+    for (const op of ops) {
+      for (const tone of tones) {
+        if (op === 'create') {
+          outputs.push(
+            routineOfferQuestion({ op, tone, when: '오늘 낮 12시' }),
+            routineOfferQuestion({
+              op,
+              tone,
+              when: '오늘 낮 12시',
+              title: '과제 제출',
+              quoteTitle: true,
+            }),
+          );
+        } else if (op === 'update') {
+          outputs.push(
+            routineOfferQuestion({ op, tone, title: '과제 제출', newWhen: '내일 아침 8시' }),
+            routineOfferQuestion({
+              op,
+              tone,
+              title: '과제 제출',
+              oldWhen: '오늘 낮 12시',
+              newWhen: '내일 아침 8시',
+            }),
+          );
+        } else {
+          outputs.push(routineOfferQuestion({ op, tone, title: '과제 제출' }));
+        }
+      }
+    }
+
+    for (const text of outputs) {
+      expect(text, text).not.toBe('');
+      expect(text, text).not.toContain('죄송');
+      expect(text, text).not.toContain('다시 한 번');
+      expect(text, text).not.toContain('{{');
+      expect(text, text).not.toMatch(/[or][a-zA-Z0-9]{5}/);
     }
   });
 });

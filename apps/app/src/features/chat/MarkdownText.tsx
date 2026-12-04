@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Text as RNText, useWindowDimensions, View } from 'react-native';
 import { Text, useTheme, type TextVariant } from '../../theme';
+import { textStyle } from '../../theme/textStyle';
 import {
   BULLET_GAP,
   blockGapBefore,
@@ -9,7 +10,14 @@ import {
   markdownSpacing,
   type MarkdownSpacing,
 } from './bubbleSize';
-import { headingVariant, paragraphLines, type Block, type Inline } from './markdown';
+import {
+  CHAT_BODY_VARIANT,
+  CHAT_STRONG_VARIANT,
+  headingVariant,
+  paragraphLines,
+  type Block,
+  type Inline,
+} from './markdown';
 import { openLink } from './openLink';
 import { SectionChip } from './SectionChip';
 
@@ -26,7 +34,7 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
             return <Fragment key={i}>{n.text}</Fragment>;
           case 'strong':
             return (
-              <RNText key={i} style={{ fontWeight: '700' }}>
+              <RNText key={i} style={textStyle(CHAT_STRONG_VARIANT)}>
                 <Inlines nodes={n.children} />
               </RNText>
             );
@@ -101,7 +109,7 @@ function Blocks({
                 key={i}
                 variant={headingVariant(b.level)}
                 accessibilityRole="header"
-                style={{ color, fontWeight: '700', marginTop }}
+                style={{ color, marginTop }}
               >
                 <Inlines nodes={b.children} />
               </Text>
@@ -168,12 +176,12 @@ function useBlockTheme() {
 export function MarkdownText({
   blocks,
   color,
-  variant = 'body',
+  variant = CHAT_BODY_VARIANT,
 }: {
   /** parseMarkdown 결과(말풍선이 폭을 정하려고 먼저 읽는다) */
   blocks: Block[];
   color: string;
-  /** 본문(19). 상태 안내 말풍선은 statusLine(17/24) */
+  /** 대화 본문(chatBody, 17/24). 상태 안내 말풍선은 statusLine(17/24) */
   variant?: TextVariant;
 }) {
   const { fontScale } = useWindowDimensions();

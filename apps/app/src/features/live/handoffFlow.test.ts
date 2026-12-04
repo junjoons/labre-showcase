@@ -3,7 +3,7 @@ import { SupabaseProvider } from '../../data/supabase/SupabaseProvider';
 import { fetchLiveUrl } from './liveAccess';
 import { HANDOFF_TIMEOUT_NOTICE, finishFlow, takeOverFlow } from './handoffFlow';
 
-const TASK = '<가림:uuid-9>';
+const TASK = '<가림:uuid-10>';
 
 // 가짜 서버: RPC 이름별 응답을 정해 두고 요청을 센다.
 function world(rpc: Record<string, boolean>) {

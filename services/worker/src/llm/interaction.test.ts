@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 39개
+// 남긴 것: 시험 이름 42개
 // describe: interaction adapter
 //   it: builds params with cached system (1h, D-104), tool schemas and alternating messages
 //   it: Sonnet 5.5 기본 설정: adaptive 사고, medium effort(API 기본 high라 명시), 사고가 들어갈 max_tokens(D-48)
@@ -39,3 +39,6 @@
 //   test: labcde
 // describe: reply ask_state 칸(D-164)
 //   it: 선택 칸이고 네 상태만 받는다(대화 담당 ASK_STATES와 같다), strict 아님
+// describe: reply reminder_offer 칸(D-338)
+//   it: 선택 칸이고 느슨한 object(strict 아님, null 유니언 없음)다. offer_routine 스키마는 더 이상 없다
+//   it: 칸 설명에 값은 학생 말의 낱말만 쓰고 없으면 비운다는 줄이 있다(D-355 3)

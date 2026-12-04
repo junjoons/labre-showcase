@@ -1,4 +1,5 @@
 import { weekStart } from '../../../../packages/shared/src/date/seoul';
+import type { SchoolLoginResult } from '../../../../packages/shared/src/schema/school-login-card';
 import { expandWeekReminders, type ReminderRoutineRow } from '../features/week/reminderWeek';
 import type {
   AiConsent,
@@ -234,6 +235,9 @@ export class MockProvider implements DataProvider {
   async handoffFinish(_taskId: string): Promise<boolean> {
     return true;
   }
+
+  /** 목 모드는 보낼 곳이 없다 */
+  async sendLoginResult(_cardId: string, _result: SchoolLoginResult): Promise<void> {}
 
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {
     const inWeek = this.deadlines.filter(

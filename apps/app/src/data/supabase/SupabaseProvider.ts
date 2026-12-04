@@ -1,4 +1,10 @@
 import { seoulYmd, weekStart } from '../../../../../packages/shared/src/date/seoul';
+import {
+  schoolLoginResultCardSchema,
+  schoolLoginResultRef,
+  type SchoolLoginResult,
+} from '../../../../../packages/shared/src/schema/school-login-card';
+import { schoolLoginResultBody } from '../../../../../packages/shared/src/templates/school-login';
 import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
 import {
   expandWeekReminders,
@@ -531,6 +537,29 @@ export class SupabaseProvider implements DataProvider {
     await this.call('messages', {
       method: 'POST',
       body: { user_id: userId, direction: 'in', body: null, card: { task_id: task!.id, text } },
+    });
+  }
+
+  /**
+   * 대화 안 학교 계정 연결 카드의 결과 행(D-318). body는 고정 글, card는 결과 모양, 열은 앱이 쓸 수 있는 것만.
+   * 값(아이디·비밀번호)은 인자에 없다. 카드 id가 uuid가 아니면 쓰기 전에 던진다.
+   */
+  async sendLoginResult(cardId: string, result: SchoolLoginResult): Promise<void> {
+    const card = schoolLoginResultCardSchema.parse({
+      type: 'school_login_result',
+      card_id: cardId,
+      result,
+    });
+    const userId = await this.userId();
+    await this.call('messages', {
+      method: 'POST',
+      body: {
+        user_id: userId,
+        direction: 'in',
+        body: schoolLoginResultBody(result),
+        card,
+        card_ref: schoolLoginResultRef(cardId),
+      },
     });
   }
 

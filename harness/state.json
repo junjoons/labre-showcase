@@ -2589,5 +2589,200 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-12-04T13:35:24.442Z"
+ },
+ "D-408": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T17:46:53.534Z"
+ },
+ "D-406": {
+  "status": "pass",
+  "note": "RealuseScenario 형식·로더·toScenario·scoreRealuse, RU05+finals-week, --set realuse/realuse-holdout·--plan unwired_faults, 시험 49건; k는 데이터 칸만(러너 반복은 뒤 카드)",
+  "at": "2026-12-04T17:48:21.795Z"
+ },
+ "D-411": {
+  "status": "pass",
+  "note": "scripts/qa/lms-site 가짜 LMS(과목·파일·중첩 iframe·첨부 공지·로그인 만료·느린 성적·끝없는 보관함·없는 자료)와 answers.ts, 직접 실행 13개 통과, 구조만 참고 NOTICE",
+  "at": "2026-12-04T17:49:51.201Z"
+ },
+ "D-407": {
+  "status": "pass",
+  "note": "neon: pickle 출력기·읽기·형식검사·시험 22건, verify 통과, 범위 내 파일 3개",
+  "at": "2026-12-04T17:58:31.775Z"
+ },
+ "D-409": {
+  "status": "pass",
+  "note": "학생 시뮬레이터(createSimulator·가짜 시뮬레이터·자체 검사 5종·프롬프트 해시) 오프라인 시험 19건 통과",
+  "at": "2026-12-04T18:02:28.574Z"
+ },
+ "D-410": {
+  "status": "pass",
+  "note": "시뮬형·턴 도중 도착·얼리기·비용 계획·기록 칸을 run-realuse.ts로 구현, live:chat-eval 진입점 연결, 오프라인 시험 24건",
+  "at": "2026-12-04T18:09:59.284Z"
+ },
+ "D-412": {
+  "status": "pass",
+  "note": "고장 주입 1: read_late(사건 턴 순서 확인)·read/fresh 시간 초과·공지 모양 셋·로그인 상태 셋·faultProfile(씨앗 결정적)·activeFaults, unwired는 웹 작업 쪽 다섯만",
+  "at": "2026-12-04T18:22:03.018Z"
+ },
+ "D-413": {
+  "status": "pass",
+  "note": "웹 작업 고장 4종(반복 멈춤·못 읽음·부분 결과·로그인 만료)을 tidyReport·finishTask 경로로 연결, 턴 예외 1회는 수신 루프로 자동 재시도 확인, unwired 5종 해소",
+  "at": "2026-12-04T18:28:23.818Z"
+ },
+ "D-414": {
+  "status": "pass",
+  "note": "RU01~RU12 문항(realuse-1205.json, materials-week fixture)과 set-1205.test.ts 33건; 같은 패키지 realuse.test.ts·run-realuse.test.ts의 RU05 하나 고정 단언을 파일 기준 개수로 바꿈(약화 없음), verify 통과",
+  "at": "2026-12-04T18:48:28.283Z"
+ },
+ "D-415": {
+  "status": "pass",
+  "note": "neon: RW01~RW12 문항 12개와 오프라인 시험, realuse.test.ts 계획 개수 계산만 시뮬형 반영(extra-test)",
+  "at": "2026-12-04T18:58:11.780Z"
+ },
+ "D-416": {
+  "status": "pass",
+  "note": "끝 상태 채점기: 제안·기억·요청상태 저장소 연결, 새 행만 mustNot, unexpectedWrites 표시. 주의: RU01 offers kind deadline_add·RU12 topic exam_dates는 제품에 쓰는 곳이 없어 실제 실행에선 여전히 통과 불가(문항 수정 필요)",
+  "at": "2026-12-04T19:41:38.425Z"
+ },
+ "D-417": {
+  "status": "pass",
+  "note": "L0 글 검사(checks-text.ts 4종)·숫자 변형·pairs 짝 검사 추가, RU01·RU06·RW02 판 2로 올림, 오프라인 시험 42건",
+  "at": "2026-12-04T19:46:02.810Z"
+ },
+ "D-418": {
+  "status": "pass",
+  "note": "L0 말-기록 대조 9검사·turn/toolCalls/turnCodes 선택 칸, 시험 21건, 24문항 canDo 모두 채워짐(빈 문항 없음, studentOnly는 RW10만)",
+  "at": "2026-12-04T19:49:24.309Z"
+ },
+ "D-419": {
+  "status": "pass",
+  "note": "빈 응답 1회 재시도·SimulatorEmptyError·부분 기록(endReason error)·턴 오류 글([가림])·말풍선 시각(timing.shownMs), 상한 1024. 시각은 ShownRow가 아닌 TurnTiming에 둠(d153이 줄을 장면끼리 견줘 실제 시계가 끼면 깨짐)",
+  "at": "2026-12-04T19:56:07.230Z"
+ },
+ "D-420": {
+  "status": "pass",
+  "note": "로그인 만료가 마감 새 조회에 닿음, 대본 없는 맡김 기본 결과를 fixture와 맞춤, 과목명 접두어 제거+판 올림, RU07 앞 대화, 말투 일관 시험",
+  "at": "2026-12-04T20:02:03.461Z"
+ },
+ "D-421": {
+  "status": "pass",
+  "note": "neon: RU10 simulated 전환, RU12 signature null(회복 턴 단일 사유 코드 불확실, 코드 위치 interaction.ts:9958), 시험 갱신",
+  "at": "2026-12-04T20:10:50.324Z"
+ },
+ "D-422": {
+  "status": "pass",
+  "note": "neon: 피클 출력기 5개선(batch 명령·거절 단서 중복·한국어 카드·공식 칸·tail), 시험 추가만, verify 통과",
+  "at": "2026-12-04T20:21:59.742Z"
+ },
+ "D-423": {
+  "status": "pass",
+  "note": "적응형 pass^k·제외율·주 상한 축소·핵심 상한 검사·무료 재채점 틀과 run.ts --adaptive-k 연결(오프라인 시험)",
+  "at": "2026-12-04T20:38:01.914Z"
+ },
+ "D-424": {
+  "status": "pass",
+  "note": "피클 답 변환 도우미(pickle-convert.ts·CLI)와 오프라인 시험 13건 추가, verify 통과",
+  "at": "2026-12-04T20:41:01.994Z"
+ },
+ "D-425": {
+  "status": "pass",
+  "note": "RG01~RG13 문항·시험 추가, run-realuse --plan 시험이 첫 문항 대신 id로 RU05를 찾게 고침",
+  "at": "2026-12-04T20:54:24.146Z"
+ },
+ "D-426": {
+  "status": "pass",
+  "note": "RB01~RB18 문항(realuse-rb.json 15 fixtures)·set-rb.test.ts 67개 통과, 0.04 단가로는 예약 합계가 gate 상한 을 넘어 run-realuse.test.ts --plan 시험 단가만 0.02로 낮춤(레인 안 시험), FA07 mustNot은 실제 행에 turn 칸이 없어 superseded로 표현",
+  "at": "2026-12-04T21:17:20.981Z"
+ },
+ "D-427": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-04T21:21:24.863Z"
+ },
+ "D-428": {
+  "status": "pass",
+  "note": "L0 말-기록 오탐 3종 고침: hand_back 주어 구분(relax), 회복형 앞 실패 인정(relax), 작업 끝 뒤 결과 말 인정(relax); strict 짝: 다시 말해 줘 요구형·약속 뒤 시작 못 함·연속 사과 유지, 시험 14건 추가",
+  "at": "2026-12-04T21:31:17.857Z"
+ },
+ "D-429": {
+  "status": "pass",
+  "note": "wrong_pair·say_card_contradiction·afterTurn 추가, RW02(v4, afterTurn 3, 값 3개 유지)·RW06(v3) 적용. relax 2(정정 낱말·양립 낱말)/strict 4(wrong_pair, say_card_contradiction, afterTurn 범위, 옛 기록 notes), 각 relax의 strict 짝 시험 포함",
+  "at": "2026-12-04T21:35:23.511Z"
+ },
+ "D-430": {
+  "status": "pass",
+  "note": "A 도달불가 3건 해소(RW01 student_items 13:00/11:00 mustNot, RU12 topic~notice+answered(asks.ts kinds·endstate.ts requestStateRows 근거), RW07 폐기행 제외 score.ts DISCARDED_ITEM_STATUS)+ideal-record 점검(24문항 ok, must 도달불가 0, KNOWN_UNREACHABLE 0개·문항 없음)+reference-set 10/10; relax3(RW01·RU12·RW07 도달불가 해소)/strict5(RW01 13:00 요구·11:00 mustNot, RU12 answered·notice 요구, RW07 비폐기 17:00 실패, student_items 폐기행은 must도 못 채움); 후속: 1205 죽은 감시칸 4(RU05·RU07·RU08·RU10 routines.kind all_deadlines_eve는 행에 kind칸 없어 감시 무효, DEAD_GUARDS 고정), RW02 status done은 실제 값 '완료'와 달라 의심, RB07 has 3.5가 '3.5.' 끝 마침표에서 날짜로 안 읽혀 못 맞춤(text.ts)",
+  "at": "2026-12-04T21:45:20.186Z"
+ },
+ "D-431": {
+  "status": "pass",
+  "note": "RW10 만료 시 로그인 도구 만료 응답·RW07/RW09 시뮬 프롬프트·문항 줄임·정상 request_state 표시 제외·사건 턴 시각 기록. relax1(정상 request_state 표시 제외)/strict5, reference-set 판 번호 2곳 올림",
+  "at": "2026-12-04T21:49:37.838Z"
+ },
+ "D-432": {
+  "status": "pass",
+  "note": "neon: judgeSignature 순수 함수와 보고 줄, RU09 relax 1/strict 1(pairs), 시험 오프라인",
+  "at": "2026-12-04T21:58:47.141Z"
+ },
+ "D-433": {
+  "status": "pass",
+  "note": "필수 말 뜻 판정자(must-say-judge.ts, 낱말 불통과 항목만 Haiku, 인용 검사, 상한·해시·사람 라벨 12개·run.ts 인자 3개). relax 1(낱말 불통과를 뜻으로 충족 판정), strict 5(인용 없으면 불충족·낱말 통과 항목 미호출·다른 층 실패 못 뒤집음·pairs 코드 검사·상한/unknown 불충족). 일치 기준 11/12 이상",
+  "at": "2026-12-04T22:45:14.535Z"
+ },
+ "D-434": {
+  "status": "pass",
+  "note": "relax 2(RG04·RG05 끝 상태 anyOf 새로 읽기 성공 대안, 기간 밖 카드 비모순)/strict 3(대안 못 채움·실패·다른 턴, 이번 주 안·경계·기간없음·날짜 못 읽음·시계 없음·같은 기간 머리글 카드는 모순 유지); 기준 세트 13/13, 문항 RG04·RG05 v2, 시계는 record.clock(러너 기록, 옛 저장 기록은 재채점 때 12/5로 보충)",
+  "at": "2026-12-04T22:55:16.714Z"
+ },
+ "D-435": {
+  "status": "pass",
+  "note": "채점기 3차 3/5: relax 3(앞 대화 모든 문항 실패 인정·못 찾음 턴 실패·조건 약속 제외) : strict 5 이상(history 없음/연속·초과 사과/결과 not_found 아님/조건절 없는 약속/답 요청 없는 조건 약속 + repeated_meaning·orphan_list_reference 신설, 비치명 표시), 기준 세트 16/16",
+  "at": "2026-12-04T22:58:30.852Z"
+ },
+ "D-436": {
+  "status": "pass",
+  "note": "죽은 감시 칸 4개를 실제 저장 모양(event_source·event_offset.day_offset -1·item_id 없음)으로 살림(score.ts 점 칸 읽기·빈 글=칸 없음 추가), RW02·RS02 낱말 넓힘, RW09 숨은 사실을 학생이 모르는 것으로 고침. relax 2(RW02·RS02)·strict 짝 시험 포함, 판 RU05=3·RU07=4·RU08=3·RU10=4·RW02=5·RW09=4·RS02=2",
+  "at": "2026-12-04T23:09:25.693Z"
+ },
+ "D-437": {
+  "status": "pass",
+  "note": "signature-k3 명령·--plan·--report, run.ts signatureK3 요약·보고 연결(--repeat-only/--core-repeats k-1로 k번 실행: --k는 adaptive에서 첫 실패에 멈춰 서명 확인 불가), relax 0 · strict 0",
+  "at": "2026-12-04T23:11:49.235Z"
+ },
+ "D-438": {
+  "status": "pass",
+  "note": "must-say-judge-reference --plan에 count, --unconfirmed-from(확인 불가만 k=3), 통과 a/N 한 줄(run.ts·재채점), 판정 불변",
+  "at": "2026-12-04T23:59:46.016Z"
+ },
+ "D-439": {
+  "status": "pass",
+  "note": "relax3(연속사과 새실패·짚힌 사과·lecture_search 약속)·strict4, 기준세트 19, hedged 표시+재채점 흐린 추측 N건; (3) 코드있는 RU02 모양 0=시험만; (4) 재현됨(lecture_search 누락); 짚는말 아닌데·있잖아·틀렸·잘못·그게 아니라; 흐린말 일 수 있·아닐까·인 것 같",
+  "at": "2026-12-05T00:03:20.819Z"
+ },
+ "D-440": {
+  "status": "pass",
+  "note": "RU05 finals-week-many·RU06 finals-week-similar+read_late·RU08 history에 시험날짜줄+제안행(realuse schema history.offer 선택칸 추가), 판 v4, 오프라인 사유코드 시험으로 확인(RU08 nudge.unsupported까지 켜짐), 채점기·제품코드 변경 없음, 새 고장 종류 없음",
+  "at": "2026-12-05T00:25:55.956Z"
+ },
+ "D-441": {
+  "status": "pass",
+  "note": "live:browser-lms 8문항 ΒB01~B08+채점+--plan(8, [금액 가림], Kernel [금액 가림], 1회 상한 [금액 가림]/[금액 가림])+run.mjs 연결, runTask 직접 호출(메모리 저장소, 학생 대기는 취소로 종료), lms-site 시험 17/17(기존 13 포함), realuse 채점기 변경 없음",
+  "at": "2026-12-05T00:38:34.831Z"
+ },
+ "D-442": {
+  "status": "pass",
+  "note": "서명 k=3 계획 단가를 시도당 실측 0.076에 맞추고 --turn-usd로 넘기며, 모자란 시도는 최대 2번 -cont로 이어 돌림(채점 판정 변경 없음)",
+  "at": "2026-12-05T00:59:29.151Z"
+ },
+ "D-443": {
+  "status": "pass",
+  "note": "live:browser-lms 기록 보강·비용 가드 재설계·reproduced1205Loose·clickTrap(B03)·B07/B08 장소 채점(relax1:strict2), evals 82·lms-site 19 통과",
+  "at": "2026-12-05T01:07:14.302Z"
+ },
+ "D-444": {
+  "status": "pass",
+  "note": "RU05·RU06·RU08·RU09 서명 코드 넷을 대본 가짜 모델로 모두 켬(현재 결함 고정+fixed 분기+음성 대조 3회 not_reproduced), 제품·문항·채점기 변경 없음(relax 0·strict 0), 켜지지 않은 코드 없음",
+  "at": "2026-12-05T01:14:28.757Z"
  }
 }

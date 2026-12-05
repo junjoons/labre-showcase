@@ -3237,6 +3237,312 @@
     "sttUsd": 0
    },
    "settledAt": "2026-12-04T10:21:20.216Z"
+  },
+  {
+   "id": "<가림:uuid-214>",
+   "command": "live:chat-eval",
+   "status": "aborted",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T14:20:51.435Z",
+   "pid": 36401,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T14:32:59.545Z"
+  },
+  {
+   "id": "<가림:uuid-215>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T19:00:50.216Z",
+   "pid": 25577,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T19:12:04.152Z"
+  },
+  {
+   "id": "<가림:uuid-216>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T19:12:21.827Z",
+   "pid": 28198,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T19:14:11.165Z"
+  },
+  {
+   "id": "<가림:uuid-217>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T20:23:35.508Z",
+   "pid": 49441,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T20:34:45.537Z"
+  },
+  {
+   "id": "<가림:uuid-218>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T22:00:17.788Z",
+   "pid": 79266,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T22:20:09.789Z"
+  },
+  {
+   "id": "<가림:uuid-219>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T23:14:12.674Z",
+   "pid": 99881,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T23:14:28.267Z"
+  },
+  {
+   "id": "<가림:uuid-220>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T23:14:55.231Z",
+   "pid": 286,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T23:35:03.004Z"
+  },
+  {
+   "id": "<가림:uuid-221>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T23:40:16.341Z",
+   "pid": 4427,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T23:49:26.671Z"
+  },
+  {
+   "id": "<가림:uuid-222>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-04T23:49:57.630Z",
+   "pid": 6458,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-04T23:55:36.246Z"
+  },
+  {
+   "id": "<가림:uuid-223>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T00:39:42.660Z",
+   "pid": 41433,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T00:43:08.975Z"
+  },
+  {
+   "id": "<가림:uuid-224>",
+   "command": "live:browser-lms",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T00:42:50.728Z",
+   "pid": 41651,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T00:46:44.152Z"
+  },
+  {
+   "id": "<가림:uuid-225>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T00:43:26.290Z",
+   "pid": 41794,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T00:43:41.688Z"
+  },
+  {
+   "id": "<가림:uuid-226>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T00:43:42.661Z",
+   "pid": 41844,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T00:43:55.460Z"
+  },
+  {
+   "id": "<가림:uuid-227>",
+   "command": "live:chat-eval",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T00:43:56.425Z",
+   "pid": 41883,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T00:44:16.683Z"
+  },
+  {
+   "id": "<가림:uuid-228>",
+   "command": "live:browser-lms",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T01:15:59.301Z",
+   "pid": 51177,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T01:20:12.183Z"
+  },
+  {
+   "id": "<가림:uuid-229>",
+   "command": "live:browser-lms",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T01:21:36.335Z",
+   "pid": 52189,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T01:23:44.519Z"
+  },
+  {
+   "id": "<가림:uuid-230>",
+   "command": "live:browser-lms",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T01:23:45.141Z",
+   "pid": 52669,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T01:25:12.832Z"
+  },
+  {
+   "id": "<가림:uuid-231>",
+   "command": "live:browser-lms",
+   "status": "settled",
+   "reserved": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0
+   },
+   "startedAt": "2026-12-05T01:25:13.529Z",
+   "pid": 52939,
+   "actual": {
+    "anthropicUsd": 0,
+    "kernelUsd": 0,
+    "sttUsd": 0
+   },
+   "settledAt": "2026-12-05T01:26:19.808Z"
   }
  ]
 }

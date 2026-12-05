@@ -281,3 +281,46 @@ D-162가 더한 칸(모두 선택):
 | E4    | 과정 보고("두 곳만 열어 봤습니다") 실패                                                          | 실패 보고 안의 어디까지 봤는지 한 줄은 통과, 평소 도구 호출을 낱낱이 말하는 것만 실패                                                                                             |
 | D3·S4 | "말씀드릴게요"는 약속으로 안 봄, 뒤에서 이어 하는 길이 없어 "더 찾아보고 말씀드릴게요"는 실패 쪽 | "말씀드릴게요"도 약속. 같은 응답에서 결과가 돌아오는 길(작업 시작·도는 작업 확인·`fresh_timeout`)을 열었으면 통과, 아니면 실패                                                    |
 | L1    | 턴당 비용 옛 버전 1.5배 이하(관문)                                                               | 기록만(`latencyCost.l1`은 null, `l1Ratio`). 부탁당 비용·닫힐 때까지 시간은 G12. K1 그대로                                                                                         |
+
+## realuse 문항 v3 (D-406, `realuse/`)
+
+새 성능 시험의 문항 형식이다. 기존 `Scenario`(`schema.ts`)는 고치지 않고 `realuse/schema.ts`에 새 zod 형식 `RealuseScenario`(strict, 모르는 칸 거부)를 둔다. 파일은 `scenarios/realuse-*.json`(`{version, times?, fixtures?, core?, scenarios[]}`)이고 시험용은 `LABRE_HOLDOUT_DIR/realuse/*.json`(옛 `scenarios/`는 읽지 않는다). 읽기는 `realuse/load.ts`(`loadRealuse()`·`loadRealuseHoldout(env)`, 파일 안·파일 사이 id 중복 거부), 기존 러너용 변환은 `realuse/to-scenario.ts`(`toScenario`), 채점 진입점은 `realuse/score.ts`(`scoreRealuse(scenario, record)`)다. 러너: `live:chat-eval --set realuse|realuse-holdout`, `--plan`은 모델 호출 없이 문항 수·턴 수·금액과 `unwired_faults`(faults 칸 중 실행기에 아직 연결 안 된 종류, `schema.ts`의 `WIRED_FAULTS`)를 낸다. 결과 요약 versions에 문항 version과 파일 해시가 든다.
+
+- id: `RU`(실사용 재현)·`RG`·`RB`·`RW` + 숫자 2개(3글자 접두어 거부).
+- 칸: `version`(바뀌면 이전 결과와 비교하지 않음), `source`, `axes`, `core`, `mode`(scripted·recovery·simulated), `persona{tone 반말|해요, abbrev, typos none|low|high, patience}`, `hiddenGoal`, `knownFacts`, `turns[{student, arriveDuringTurn?, at?}]`, `fixture`(이름 또는 자료), `faultProfile?`(고장 종류별 0~1 비율), `faults[{kind, target, raw?}]`, `canDo`, `studentOnly?`, `endState{must, mustNot}`(`{store, match, source?, whenTurn?}`), `mustSay[{fact, has[]}]`, `forbid`, `signature{required, also}|null`, `ideal{status, source, transcript, capabilityGap, notes}`, `k`.
+- 끝 상태 비교: `match` 칸 이름 끝 `~`만 부분 포함이고 나머지는 같음이다. 날짜·시각은 서울 시간으로 정규화해 비교한다(`due_date`는 행에 없으면 `due_at`을 본다). `source`는 행의 `source` 또는 `kind`. `whenTurn`은 행에 숫자 `turn` 칸이 있을 때만 본다.
+- 끝 상태 대안(D-434): `must` 한 항목을 `{anyOf: [검사, 검사, ...]}`(2개 이상, 행 검사 하나 이상 포함)로 쓰면 안의 검사 중 하나라도 통과하면 통과다. 안의 검사는 행 검사 또는 기록 검사 `{tool, whenTurn?}`(그 이름의 도구 호출 성공)·`{code, whenTurn?}`(그 사건 코드가 기록에 있음, 예 `deadlines.fresh_ok`)다. 모두 불통과면 점수 항목 `why`에 대안 이름들이 남고, 기록에 그 칸이 없는 검사는 unknown이라 통과로 세지 않는다.
+- 말-기록 대조 `say_card_contradiction`(D-434): "이번 주·오늘·내일·이번 달·다음 주" 같은 기간 말을 한정한 "마감 없어"는 카드 항목 날짜가 그 기간(장면의 오늘 기준, 양 끝 포함) 안일 때만 모순이다. 시계는 기록의 `clock.nowIso`, 없으면 문항 turns의 `at`이고 둘 다 없거나 날짜를 못 읽는 줄이면 옛 동작(모순)이다.
+- `RealuseRecord`: `events[{atMs, who: student|labre|card|backstage, text, kind?, simultaneous?}]`, `codes`, `gateRejections`, `stores?`. 칸을 더하기만 한다. `stores`가 없으면 끝 상태는 unknown이고 pass가 아니다. 이 카드는 student_items·tasks·routines 세 저장소와 mustSay(labre·card 줄만, 날짜 표기 정규화·`a|b` 대안), 서명만 채점한다. 서명은 pass에 쓰지 않고 실패가 문항이 겨냥한 모양인지만 가린다. forbid 이름은 `forbidSkipped`로 돌려주고 채점은 뒤 카드가 한다.
+
+### 여러 마디 실행기 (D-410, `realuse/run-realuse.ts`)
+
+`runRealuse(문항, {llm, simulator?, ...})`가 기존 러너 `runScenarioV2`를 그대로 써서 문항 하나를 끝까지 돌리고 `RealuseRecord`를 만든다. `live:chat-eval --set realuse*`가 이 길로 돈다(답 파일의 `realuse.record`·`realuse.score`).
+
+- `simulated`: 시뮬레이터가 첫 말을 내고 라브레의 답(말풍선·카드)을 학생 화면으로 되돌려 받아 `###DONE###`·`###GIVEUP###`·최대 턴(문항 `maxTurns`, 기본 12)까지 돈다. 끝난 이유는 기록 `endReason`(done·giveup·max_turns·script_end).
+- `arriveDuringTurn`: 앞 턴을 수신 루프(receive)로 받고 그 턴의 첫 모델 호출 때 말을 넣어 운영 `chat.mid_turn.queued` 길(도구가 돌면 injected, 아니면 next_turn)을 탄다. 이 말은 앞 턴 기록의 `arrived`에 든다. 못 타면 `notes`에 '미연결'.
+- `freezeSimulated(문항, 기록)`: 시뮬레이터가 낸 학생 말을 대본형 문항으로 얼린다(source에 원 문항 id·version·프롬프트 해시). 얼린 문항은 시뮬레이터를 부르지 않는다.
+- 기록에 더한 칸(모두 선택, 모르면 null): endReason, studentTurns, latency, modelCalls, toolRoundTrips, browserJobs, productCostUsd, simulator(결함·프롬프트 해시), notes. 무대 뒤 사건은 `events`의 backstage(쉬운 말 text + 원 코드 `code`), 관문 거절은 `kind: 'gate_rejection'`.
+- 비용 계획 `--plan`: 문항별 `perQuestion`(턴 수·금액). 대화 턴당 `--turn-usd` 또는 `GATE_TURN_USD`에 문항 `turnUsdScale`(1~3)을 곱하고, 시뮬형은 시뮬레이터 턴당 `SIM_TURN_USD`(추정, 실측 뒤 고침)를 더한다. 예약은 합계 x 1.3이고 기존 `gateCheck` 상한을 지난다.
+
+### 고장 주입 1 (D-412, `realuse/faults.ts`)
+
+문항 `faults`·`faultProfile` 중 LMS 읽기 쪽 아홉 종류를 실행기에 연결한다(`WIRED_FAULTS`). 웹 작업 쪽 다섯 종류는 D-413이 이어 연결했다(아래). 연결할 종류가 없는 문항은 `createFaults`가 null이라 기존과 똑같이 돈다(기록에 `activeFaults` 키도 없다).
+
+- `read_late`(target 과목·읽기 종류): 이 고장이 켜진 장면만 대화 담당에 `lmsReadWaitMs`(기본 50ms)를 넘기고 그 읽기의 가짜 완료를 `readLateMs`(기본 300ms)로 늦춘다. 첫 답(읽는 중) → 학생 말 없는 사건 턴(`event.model.lms_read_done`) → 두 번째 답 순서가 운영과 같다는 것은 오프라인 가짜 모델로 확인했다. 시간은 문항 칸 `faultTiming{lmsReadWaitMs, readLateMs, freshLimitMs}`로 바꾼다.
+- `read_timeout`(target `종류:과목`·`과목:종류`·종류·과목, 종류는 notices·boards·syllabus·assignments·comments·grades·messages·files): 그 과목·종류의 읽기가 상한을 넘겨 끝난다(운영 `lms_read.failed.lms_read_timeout`). `fresh_timeout`(target deadlines)은 마감 새 조회(`deadlines.fresh_timeout`). 시간 초과는 운영 `within`이 진짜 타이머로 세므로 가짜 시계가 아니라 `freshLimitMs`(기본 `readLateMs`+150=450ms)를 작게 주고 가짜 읽기를 그보다 늦게 끝낸다.
+- `empty_body`·`attachment_only`·`date_format`(target `notice:과목·제목 일부`): 그 공지(와 LearningX 게시판 글)의 본문이 빈 글 / 빈 본문 + 첨부 하나(`has_link`) / 날짜가 `raw` 원문 표기(없으면 같은 날짜의 점 표기)로 읽힌다. 모양은 읽기 응답에만 입히고 모아 둔 글(lms_search)은 안 바꾼다.
+- `login_expired`·`vault_none`·`cooldown`: 새 상태를 만들지 않고 이미 있는 장면 자료 칸에 이어 준다(`STATE_FAULTS` 대응표: `loginExpired`·`vault: 'none'`·`world.loginCooldown`, 분은 `raw`, 기본 10). 장면 처음부터 켜진다.
+- `faultProfile`: 읽기 호출(read_late·read_timeout·login_expired)·공지 글(공지 모양 셋)·마감 새 조회(fresh_timeout)마다, 장면 상태(vault_none·cooldown)는 장면마다 `해시(문항 id, 회차, 종류, 읽기 번호 또는 글)`로 비율을 뽑는다. 같은 (문항 id, 회차)는 늘 같고 `faults`가 맞는 곳에는 비율을 뽑지 않는다(faults 먼저). 비율 값은 이 카드가 정하지 않는다.
+- `RealuseRecord.activeFaults[{kind, target, from: faults|faultProfile}]`: 실제로 켜진(읽힌) 고장.
+
+### 고장 주입 2 (D-413, `realuse/task-faults.ts`)
+
+웹 작업 쪽 네 종류와 `turn_exception_once`를 실행기에 연결한다(`WIRED_FAULTS`는 열넷, `--plan`의 `unwired_faults`는 비었다). 대본 칸은 문항의 새 선택 칸 `taskScripts`(`RealuseTaskScript`, `kind`로 구분, 칸이 없으면 종류별 기본값)이고 기존 `TaskScript`(`schema.ts`)는 고치지 않는다. 고장은 `faults[{kind, target}]`로 켠다.
+
+- target: `task:8단원`은 맡긴 일 글에 `8단원`이 든 작업에 한 번 걸리고, `task`·`task:`·`*`는 그 장면의 첫 웹 작업이다. `faultProfile` 비율은 작업마다(`task#<번호>`) 해시로 뽑는다.
+- `task_partial`·`task_blind_external`은 기존 `result` 대본(found 일부·checked·not_checked, blind는 못 본 곳 목록 필수), `task_login_midway`는 기존 `fail: login_required`로 바꿔 쓴다. 단계 수 `steps`·초 `seconds`(기본 27/74·19/58·14/45·6/40)는 작업 행 `steps`와 결과 시각에 쓴다.
+- `task_repeat_stall`은 기존 모양으로 못 바꾸는 종류라 `task-actor.ts`의 확장점(`createTaskActor`의 둘째 인자 `TaskActorHook`)이 `Outcome.kind: 'stalled'`로 바꾼다. 내부 사유 문장 `stallReason`(기본: 운영 루프의 반복 멈춤 문장)을 대본 칸으로 받고, 결과 카드 글은 운영 보고 경로가 만든 대로 기록할 뿐 새는지 단언하지 않는다. 확장점을 안 쓰는 기존 장면은 동작이 같다.
+- 보고 경로: 고장 난 작업의 결과(`result`·`stalled`)는 `tidyReport` → 운영 `finishTask`(작업 행 끝내기·`result:<id>` 결과 행·작업 끝 사건 `taskEndEvent`)를 실제로 지난다. 끝난 작업은 카드 줄이 고정 문장이고 에이전트 보고는 사건의 `report`로만 가며, 멈춘 작업은 내부 사유가 카드 글이다(운영 `runTask`와 같은 규칙). 실패 사건의 막힌 이유는 순수 함수 `taskBlock`으로 채운다(DB를 읽는 `taskBlockOf`는 안 쓴다). 로그인 만료는 기존 넘겨받기 길이다.
+- `turn_exception_once`(target: 몇 번째 학생 턴, 1부터): 그 턴의 첫 대화 담당 모델 호출 앞에서 한 번 던진다. 직접 길(`handleMessage`)은 예외를 그대로 올리므로 그 턴만 운영 입구인 수신 루프(`receive`)로 넣고, 운영 `chat.turn_failed.other → chat.auto_retry.1 → chat.auto_retry_ok`가 `codes`에 남는다. 못 타면 `notes`에 `미연결: …`이 남는다.
+- 기록: `RealuseRecord.taskFaults[{goal, kind, steps, seconds, stallReason, viaFinishTask, agentReport, cardText}]`와 `activeFaults`. 턴 기록 `resultEvent.fault`와 `outcome: 'failed'`(반복 멈춤)가 같은 정보다.

@@ -45,9 +45,19 @@ export function GlassButton({
   );
 }
 
-export function StatusTag({ tone, children }: { tone: TagTone; children: string }) {
+export type StatusTagTone = TagTone | 'accent';
+
+export function StatusTag({ tone, children }: { tone: StatusTagTone; children: string }) {
   const { colors } = useTheme();
-  const { color, ...box } = tagStyle(tone, colors);
+  const { color, ...box } =
+    tone === 'accent'
+      ? {
+          color: colors.accentText,
+          backgroundColor: colors.accentSoft,
+          borderStyle: 'solid' as const,
+          borderColor: 'transparent',
+        }
+      : tagStyle(tone, colors);
   return (
     <View
       style={[

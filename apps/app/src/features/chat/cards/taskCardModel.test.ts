@@ -8,6 +8,8 @@ import {
   handoffCopy,
   taskCardView,
   taskProgress,
+  taskSteps,
+  elapsedText,
 } from './taskCardModel';
 
 describe('approvalScope', () => {
@@ -193,5 +195,41 @@ describe('taskProgress (D-380)', () => {
 
   it('done이면 null(기존 결과 카드)', () => {
     expect(taskProgress({ stage: 'done', startedAtMs: T0, nowMs: at(1) })).toBeNull();
+  });
+});
+
+describe('taskSteps', () => {
+  const states = (stage?: string | null) => taskSteps(stage)?.map((s) => s.state);
+  it('칸 이름은 로그인·확인·정리', () => {
+    expect(taskSteps('login')?.map((s) => s.label)).toEqual(['로그인', '확인', '정리']);
+  });
+  it('login은 칸 1 진행 중', () => {
+    expect(states('login')).toEqual(['active', 'todo', 'todo']);
+  });
+  it('reading_fresh·browser는 칸 1 완료, 칸 2 진행 중', () => {
+    expect(states('reading_fresh')).toEqual(['done', 'active', 'todo']);
+    expect(states('browser')).toEqual(['done', 'active', 'todo']);
+  });
+  it('waiting_student는 칸 2에서 직접 해 주실 단계로 멈춘다(진행 중 아님)', () => {
+    expect(states('waiting_student')).toEqual(['done', 'hold', 'todo']);
+  });
+  it('blocked·없음·알 수 없는 값·done은 막대를 숨긴다', () => {
+    for (const s of ['blocked', 'done', 'zzz', '', null, undefined])
+      expect(taskSteps(s)).toBeNull();
+  });
+});
+
+describe('elapsedText', () => {
+  it('60초까지는 초, 넘으면 분(내림)', () => {
+    expect(elapsedText(0)).toBe('0초째');
+    expect(elapsedText(59)).toBe('59초째');
+    expect(elapsedText(60)).toBe('60초째');
+    expect(elapsedText(61)).toBe('1분째');
+    expect(elapsedText(3599)).toBe('59분째');
+    expect(elapsedText(3600)).toBe('60분째');
+  });
+  it('음수·소수는 0 이상 정수로', () => {
+    expect(elapsedText(-5)).toBe('0초째');
+    expect(elapsedText(12.9)).toBe('12초째');
   });
 });

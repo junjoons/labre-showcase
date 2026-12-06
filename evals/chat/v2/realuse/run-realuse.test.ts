@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 62개
+// 남긴 것: 시험 이름 67개
 // describe: ① 시뮬형: 끝 신호까지
 //   it: 가짜 시뮬레이터가 세 메시지를 내고 ###DONE###이면 라브레 턴이 세 번이고 기록에 학생 세 줄이 있다
 //   it: 라브레의 답(말풍선·카드)이 시뮬레이터에 학생 화면으로 되돌아간다
@@ -62,3 +62,8 @@
 // describe: D-427 승인 장부 → 기록의 approvals
 //   it: 장부의 승인 행(tier approve)만 옮기고 수락 여부·학생 턴을 장부 값에서 채운다
 //   it: 장부가 비어 있으면 빈 목록, 장부를 못 읽은 옛 저장본이면 키가 없다
+// describe: D-471 항목 1 runRealuse 웹 도구 호출 결과 호스트(webHosts) 수집
+//   it: search_web 결과 주소의 호스트가 record.webHosts에 담기고, 말풍선 링크가 unsourced_link로 안 걸린다
+//   it: 외부에서 주입한 deps.web(live 어댑터 모양)도 같은 감싸기로 webHosts를 모은다
+// describe: D-479 runRealuse 실험 스위치(exp) 전달
+//   it: deps.exp 또는 kit.exp가 켜져 있으면 createInteraction에 exp로 넘기고 없으면 넘기지 않는다

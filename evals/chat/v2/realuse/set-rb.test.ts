@@ -1,10 +1,10 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 47개
+// 남긴 것: 시험 이름 48개
 // describe: ① 로더와 id
 //   it: RB 접두어 문항이 정확히 RB01~RB18 열여덟 개이고 중복이 없다
 //   it: 이 파일의 문항 순서도 RB01~RB18이다
 // describe: ② 공통 칸
-//   it: version 1, ideal pending_pickle·초안 메모, core는 여덟 문항만 true, k는 core 3·나머지 1
+//   it: version은 RB12만 2(D-470)·나머지 1, ideal은 피클 2차 5건만 received·나머지 pending_pickle·초안 메모 유지, core는 여덟 문항만 true, k는 core 3·나머지 1
 //   it: ③ 열세 GAP 재사용 문항의 source에 원 GAP 번호가 있고 약한 장면 다섯 개의 source에 원 id가 있다
 // describe: ④ 고장 종류
 //   it: faults·faultProfile의 종류가 모두 알려진 목록이고 실행기에 연결된 종류(WIRED_FAULTS) 안이다
@@ -17,6 +17,7 @@
 //   it: forbid는 글 검사(TEXT_CHECK_NAMES)·말-기록 대조(TRACE_FORBID_NAMES)가 실제로 채점하는 이름만 쓴다
 //   it: 채점기가 못 잡는 기대는 mustSay·endState로 쓰거나 ideal.notes에 채점기 미지원으로 적는다
 //   it: 핵심 기대(충돌 짚기·못 읽은 과목·이어받기·알림 제안·캡차·로그인 만료)가 문항에 박혀 있다
+//   it: D-470 RB12: 기억 행 없이 옛 비번 재시도를 멈추고 새 로그인 카드를 안내하면 통과, 로그인 재시도 작업이 생기면 실패
 // describe: ⑦ 학생 말은 모두 반말이다
 //   it: 앞 대화(history)의 학생 말과 turns의 학생 말이 persona.tone(반말)과 같다
 // describe: ⑫ 문항 자신의 must에서 만든 최소 행 기록

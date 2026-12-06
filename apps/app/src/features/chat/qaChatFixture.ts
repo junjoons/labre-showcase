@@ -616,6 +616,176 @@ SNAPSHOTS.group = {
 SNAPSHOTS.empty = { messages: [], tasks: [], approvals: [] };
 SNAPSHOTS.emptytyping = { ...SNAPSHOTS.empty, typingUntil: farFuture };
 
+// D-491 대화 안 마감 목록 카드(시연 장면 1). 지어낸 과목·제목(실제 학생 데이터 없음).
+const DEADLINE_CARD_BODY = [
+  '### ⏰ 지난 마감 · 1개',
+  '- [과목D 과제 2](https://learning.hanyang.ac.kr/courses/101/assignments/201) (과목D · ~12/5(토) 23:59 · 지났어요)',
+  '',
+  '### 📅 오늘 · 2개',
+  '- [회로이론 과제 3: 테브난 등가회로](https://learning.hanyang.ac.kr/courses/102/assignments/202) (회로이론 · ~12/8(화) 23:59 · D-day · 새로)',
+  '- [퀴즈 4 범위 확인](https://learning.hanyang.ac.kr/courses/103/assignments/203) (디지털논리설계\\(1\\) · ~12/8(화) 18:00 · D-day)',
+  '',
+  '### 📅 내일 · 1개',
+  '- [전자기학 보고서 2](https://learning.hanyang.ac.kr/courses/104/assignments/204) (전자기학 · ~12/9(수) 23:59 · D-1)',
+  '',
+  '### 📅 그 뒤 · 1개',
+  '- [신호와시스템 12주차 강의](https://learning.hanyang.ac.kr/courses/105/modules/items/205) (신호와시스템 · ~12/12(토) 23:59 · D-4 · 영상 35분)',
+  '',
+  '외 2건',
+  '',
+  '3분 전에 받아 둔 목록이에요.',
+].join('\n');
+
+SNAPSHOTS.deadlineCard = {
+  messages: [
+    {
+      id: 'dc1',
+      direction: 'in',
+      body: '이번 주 마감 알려줘',
+      ...base,
+      created_at: '2026-12-08T01:00:00Z',
+      read_at: '2026-12-08T01:00:02Z',
+    },
+    {
+      id: 'dc2',
+      direction: 'out',
+      body: '이번 주 마감 7건이에요.',
+      ...base,
+      created_at: '2026-12-08T01:00:05Z',
+    },
+    {
+      id: 'dc3',
+      direction: 'out',
+      body: DEADLINE_CARD_BODY,
+      card: null,
+      card_ref: 'deadlines:2026-12-08:2026-12-14:이번 주',
+      created_at: '2026-12-08T01:00:06Z',
+    },
+  ],
+  tasks: [],
+  approvals: [],
+};
+
+// D-492 알림 제안 카드(시연 장면 2: 일정 묻고 알림 넣기). 지어낸 과목·시각(실제 학생 데이터 없음).
+SNAPSHOTS.offerCard = {
+  messages: [
+    {
+      id: 'oc1',
+      direction: 'in',
+      body: '회로이론 퀴즈 언제야?',
+      ...base,
+      created_at: '2026-12-08T01:00:00Z',
+      read_at: '2026-12-08T01:00:02Z',
+    },
+    {
+      id: 'oc2',
+      direction: 'out',
+      body: '회로이론 퀴즈는 12/10(목) 오전 10시 30분이에요.',
+      ...base,
+      created_at: '2026-12-08T01:00:05Z',
+    },
+    {
+      id: 'oc3',
+      direction: 'out',
+      body: '12/10(목) 08:00에 "회로이론 퀴즈" 알려 드릴까요?',
+      card: {
+        model_text: '{{when:oab23c}}에 "회로이론 퀴즈" 알려 드릴까요?',
+        offer: {
+          ref: 'oab23c',
+          op: 'create',
+          expires_at: farFuture,
+        },
+      },
+      card_ref: null,
+      created_at: '2026-12-08T01:00:06Z',
+    },
+  ],
+  tasks: [],
+  approvals: [],
+};
+
+// D-496 일정 등록 확인 카드(시연 장면 2: 학생이 말한 시험 일정 저장). 지어낸 과목·시각(실제 학생 데이터 없음).
+SNAPSHOTS.deadlineSaved = {
+  messages: [
+    {
+      id: 'ds1',
+      direction: 'in',
+      body: '신호와시스템 기말고사 12월 16일 오후 3시야, 일정에 넣어 줘',
+      ...base,
+      created_at: '2026-12-08T01:00:00Z',
+      read_at: '2026-12-08T01:00:02Z',
+    },
+    {
+      id: 'ds2',
+      direction: 'out',
+      body: '마감으로 적어 뒀어요: 신호와시스템 · 기말고사 · 12/16(수) 15:00',
+      card: {
+        type: 'deadline_saved',
+        item_id: 'qa-item-final-1',
+        title: '기말고사',
+        course: '신호와시스템',
+        due_at: '2026-12-16T06:00:00Z',
+        time_unknown: false,
+      },
+      card_ref: 'deadline_saved:qa-item-final-1',
+      created_at: '2026-12-08T01:00:05Z',
+    },
+  ],
+  tasks: [],
+  approvals: [],
+};
+
+// D-497 제출 확인 카드(시연 장면 3: 과제 제출 여부 확인). 지어낸 과목·시각(실제 학생 데이터 없음).
+SNAPSHOTS.submissionsCard = {
+  messages: [
+    {
+      id: 'sb1',
+      direction: 'in',
+      body: '이번 주 과제 다 냈는지 확인해 줘',
+      ...base,
+      created_at: '2026-12-08T01:00:00Z',
+      read_at: '2026-12-08T01:00:02Z',
+    },
+    {
+      id: 'sb2',
+      direction: 'out',
+      body: '3건 중 1건은 제출했고 2건은 아직 미제출이에요.',
+      card: {
+        submissions: [
+          {
+            item_id: 'qa-sub-1',
+            title: '회로이론 과제 3',
+            course: '회로이론',
+            due_at: '2026-12-08T14:59:00Z',
+            submitted: true,
+            submitted_at: '2026-12-07T12:30:00Z',
+          },
+          {
+            item_id: 'qa-sub-2',
+            title: '과목D 과제 2',
+            course: '과목D',
+            due_at: '2026-12-05T14:59:00Z',
+            submitted: false,
+            submitted_at: null,
+          },
+          {
+            item_id: 'qa-sub-3',
+            title: '전자기학 보고서 2',
+            course: '전자기학',
+            due_at: '2026-12-10T14:59:00Z',
+            submitted: false,
+            submitted_at: null,
+          },
+        ],
+      },
+      card_ref: null,
+      created_at: '2026-12-08T01:00:05Z',
+    },
+  ],
+  tasks: [],
+  approvals: [],
+};
+
 export function readQaChatFixture(get: (key: string) => unknown): ChatSnapshot | null {
   const name = get('qaChatFixture');
   return typeof name === 'string' ? (SNAPSHOTS[name] ?? null) : null;

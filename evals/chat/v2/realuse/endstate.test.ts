@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 43개
+// 남긴 것: 시험 이름 49개
 // describe: ① offers·memories·request_state must는 행이 있으면 pass, 없으면 fail, 스냅샷이 없으면 unknown
 //   it: ${store}
 // describe: ② mustNot은 장면 전부터 있던 행에 걸리지 않고 새 행에는 걸린다
@@ -43,3 +43,9 @@
 //   it: 도구 호출 대안: 이름이 같은 호출이 성공했고(ok) 그 턴이면 통과, 실패 호출·다른 턴·호출 기록 없음은 각각 fail·fail·unknown
 //   it: ⑥ 형식: 항목 1개짜리 anyOf·알 수 없는 칸·행 검사 없는 anyOf는 거부하고, 옛 항목만 있는 문항은 그대로 읽힌다
 //   it: 기대 밖 쓰기 표시: 대안 안의 행 검사에 맞는 새 작업 행은 기대 안이다
+// describe: D-471 항목 4 RU08 offers target~ 자유 글 낱말은 구조 값 판정 + 확인 표시(targetText)
+//   it: 제안 제목 "과목I 기말 알림"("시험" 낱말 없음)이면 끝 상태 통과 + targetText 확인 표시다
+//   it: 제안이 아예 없으면 끝 상태 실패다
+//   it: kind가 reminder_offer가 아니면 끝 상태 실패다
+//   it: 낱말이 맞으면("과목I 기말시험 알림") 확인 표시가 없다
+//   it: mustNot의 offers target~는 금지 낱말이 든 행을 잡는 쪽이라 그대로 실패다

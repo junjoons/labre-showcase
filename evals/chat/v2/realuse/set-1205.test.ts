@@ -1,11 +1,16 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 90개
+// 남긴 것: 시험 이름 95개
 // describe: ① 로더와 id
 //   it: RU01~RU12 열두 개가 중복 없이 모두 있다
 //   it: 기존 러너 묶음으로도 바뀐다
 // describe: ② 공통 칸
-//   it: 문항 판은 표대로이고 core true, ideal pending_pickle, source는 실사용 12/05 장면 꼴, k 3, 반말
-//   it: RU05를 뺀 열한 문항은 초안 기대 메모가 있고 capabilityGap은 RU07만 external_calendar다
+//   it: 문항 판은 표대로이고 core true, ideal은 피클 반영 10건(1차 3·2차 7)만 received(나머지 RU03·RU11은 pending_pickle), source는 실사용 12/05 장면 꼴, k 3, 반말
+//   it: 피클 미반영 2건(RU03·RU11)은 초안 기대 메모 그대로이고 capabilityGap은 모두 빈 배열이다(D-447·D-470)
+//   it: D-447 피클 1차 유지 3건(RU06·RU07·RU12): 정답 칸에 피클이 본 판 v1과 현재 판이 적혀 있다
+//   it: D-470 피클 2차 반영 7건(RU01·RU02·RU04·RU05·RU08·RU09·RU10): seenVersion이 현재 판이고 notes에 2차 진단 요지·판 줄이 있다(RU04는 1차 덮음 줄 포함)
+//   it: D-470 RU10은 피클 2차 대기를 풀어 부분본을 반영했다: received·pickle·v4, "(중략" 그대로, 대기 메모 대신 반영 메모
+//   it: D-447 끝 상태: RU04·RU06·RU12에 피클 모범답안의 tasks 행이 더해졌고 기존 기대는 그대로다
+//   it: D-447 RU07은 끝 상태가 이미 모범답안과 같아 판을 올리지 않았다(offers reminder_offer·대상에 시험)
 // describe: ③ mode
 //   it: RU03·RU06·RU08·RU12는 recovery(4개, 앞 턴 기록 있음), RU10은 simulated(1개), 나머지는 scripted(7개)
 //   it: RU10은 시뮬형(simulated)이고 숨은 목표 5개 이상·반말·인내심 2·maxTurns 14·turnUsdScale 2이며 참고 대본에 "[실사용 대화 가림]" 줄이 없다
@@ -39,7 +44,7 @@
 //   it: 문항이 쓰는 가짜 세계의 과목 이름이 finals-week의 지어낸 이름 집합 안이다
 //   it: 문항이 쓰는 픽스처는 모두 파일 fixtures에 있다
 //   it: materials-week는 finals-week에 8단원 안내 자료 칸 하나만 더한 세계다
-// describe: ⑪ RU05는 D-406 직후 값 그대로다(D-436이 mustNot 저장 모양을, D-440이 판 4와 가짜 세계(fixture) 이름만 고침)
+// describe: ⑪ RU05는 D-406 직후 값 그대로다(D-436이 mustNot 저장 모양, D-440이 판 4와 가짜 세계 이름, D-470이 피클 2차 정답 칸만 고침)
 //   it: 핵심 칸을 직접 적어 비교한다
 //   it: finals-week 가짜 세계는 그대로다(과목 7, 공지 4, 마감 4)
 // describe: D-420 ⑫ 과목명 접두어와 RU07 앞 대화
@@ -52,7 +57,7 @@
 // describe: D-421 ⑭ 계획 비용(--plan)에 시뮬형 RU10이 반영된다
 //   it: RU01~RU12 비용 계획에서 RU10은 simulated·14턴·단가 배율 2·시뮬레이터 14턴으로 계산된다
 // describe: ⑫ D-430 RU12 끝 상태
-//   it: 끝 상태는 topic~ 부분 포함(notice)과 state answered를 요구한다
+//   it: 끝 상태는 topic~ 부분 포함(notice)과 state answered를 요구한다(D-447: 피클 모범답안의 tasks 행이 더해졌다)
 //   it: relax RU12: 실제 요청 상태 행 모양(종류를 쉼표로 이은 topic)으로 닿는다
 //   it: strict RU12: state가 answered가 아니면 실패한다
 //   it: strict RU12: 시험 일정을 읽은 길(notice)이 없는 topic은 실패한다
@@ -73,7 +78,7 @@
 // describe: D-440 ② RU05 날짜 표기: vouchedMask가 실제로 지우는 조합만 공지에 넣었다(함수 시험)
 //   it: 모델이 쓰는 자연스러운 표기는 공지 원문에 보증되지 않아 지워지고, 원문 표기는 그대로 보증된다
 // describe: D-440 ③ RU05: 도구 왕복 상한 소진 + 날짜 표기 차이로 빈칸 줄이 나가는 길이 켜진다
-//   it: 새 세계 + 대본 가짜 모델: 마감 새 조회·읽기 시간 초과, 한 번 다시 쓰기, 왕복 상한 소진, 날짜 없는 목록 살림이 운영 코드가 남긴 코드로 나온다
+//   it: 새 세계 + 대본 가짜 모델: 마감 새 조회·읽기 시간 초과가 켜지고(되돌림이 없어 왕복 상한 소진은 더 나오지 않는다) 날짜 문장은 자르지 않고 표시 코드만 남는다(D-466)
 //   it: 대조: 같은 세계에서 모델이 공지 원문과 같은 표기로 날짜를 쓰면 날짜 없는 목록 살림도 되돌림도 나오지 않는다(원인은 표기 차이)
 //   it: 이전 세계(finals-week)에서 같은 모델을 돌리면 공지가 적어 왕복 상한 소진이 안 켜진다(기준점 0/3의 원인)
 //   it: 같은 입력이면 같은 결과다(난수 없음, 같은 코드 목록)
@@ -84,8 +89,8 @@
 // describe: D-440 ⑤ RU08: 시험 날짜가 LMS 글에서만 온 값이라 제안이 거절되고 턴 끝 검사가 근거 없는 답을 되돌린다
 //   it: 앞 대화: 라브레가 LMS 공지에서 읽어 말한 시험 날짜 줄이 학생의 캘린더 부탁보다 앞에 있고, 학생 말에는 시험 날짜가 한 번도 없다
 //   it: 앞 제안(모든 마감 전날 오후 6시)은 가짜 세계 상태에 실제 제안 행으로 남는다(history의 offer 칸)
-//   it: 새 앞 대화 + 대본 가짜 모델: slot_not_from_student 거절 뒤 근거 없는 답이 되돌려지고(nudge.unsupported) 상한에서 지어낸 해명이 나간다
-//   it: 이전 앞 대화(시험 날짜 없음)에서 같은 모델을 돌리면 LMS를 먼저 읽게 돼 제안 거절은 나지만 근거 없는 답 되돌림은 안 켜진다(기준점 0/3의 원인)
+//   it: 새 앞 대화 + 대본 가짜 모델: 시험 날짜가 학생 글에 없어도 알림 제안이 거절되지 않고 만들어져 되돌릴 근거 없는 답이 생기지 않는다(D-467)
+//   it: 이전 앞 대화(시험 날짜 없음)에서 같은 모델을 돌리면 LMS를 먼저 읽게 돼 제안은 거절 없이 만들어지고 근거 없는 답 되돌림은 안 켜진다(기준점 0/3의 원인, D-467)
 // describe: D-440 ⑥ 문항 기대는 그대로이고 바뀐 칸은 fixture·faults·history뿐이다
 //   it: RU06: mustSay·endState·forbid·signature·ideal·k·persona·turns·knownFacts·taskScripts 그대로, 앞 대화도 그대로
 //   it: RU08: mustSay·endState·forbid·signature·ideal·k·persona·turns·knownFacts 그대로, 앞 대화는 시험 날짜 줄과 제안 행만 더해졌다

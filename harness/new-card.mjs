@@ -107,8 +107,19 @@ export function validateCard(card, backlog, { packages, checkDoc, neonStage = 'r
     const foreign = [...named].filter((n) => !own.some((o) => n.startsWith(o) || o.startsWith(n + '/')));
     if (foreign.length) warnings.push(`acceptance가 레인(${card.lane})과 paths 밖 ${foreign.join(', ')}를 말한다. paths에 넣거나 그 레인 슬라이스로 나눈다`);
   }
+  if (AGY_MODELS.includes(card.model) && strings(card.acceptance)) warnings.push(...neonTextWarnings(card.acceptance));
   return { errors, warnings };
 }
+
+// D-472: Neon·ag 카드 글 검사(경고만). 빌더가 못 하는 일을 요구하면 Neon이 글자 그대로 멈추거나 AC가 늘 unverified로 남는다(D-378·D-425·D-436·D-448)
+const NEON_TEXT_RULES = [
+  [/harness\/verify\.mjs/, '빌더가 verify.mjs를 돌리라고 한다(허용 명령이 아니라 그 AC는 늘 unverified가 된다)', "'하네스가 돌린다'로 쓴다"],
+  [/`(?:python3?|jq|find|rm|chmod|npx)(?=[\s`])[^`]*`|(?:^|[\s(])(?:python3?|jq|npx)(?![\w./-])|pnpm --filter|pnpm test|node -e/, '허용 명령(ls·cat·head·tail·wc·grep·git status|diff|log|show·node --test·pnpm exec turbo)이 아닌 명령을 돌리라고 한다(자동 거부되어 실행이 끝난다)', "'허용된 시험 범위 안이면 고치고, 밖이면 끝낼 수 있는 만큼 끝내고 막힌 파일을 not_done에 적는다'로 쓴다"],
+  [/막히면 blocked|blocked로 멈|blocked\(paths_insufficient\)|stop as blocked/i, "'막히면 blocked로 멈춘다'고 쓰면 Neon이 파일 하나 안 고치고 글자 그대로 멈춘다", "'허용된 시험 범위 안이면 고치고, 밖이면 끝낼 수 있는 만큼 끝내고 막힌 파일을 not_done에 적는다'로 쓴다"],
+  [/(?:^|[\s`'"(])(?:~\/|\/Users\/)|\.qa\/|harness\/timing\.jsonl|harness\/\.neon\//, '저장소 밖 경로나 git이 무시하는 파일을 읽으라고 한다(worktree 밖 읽기는 거부되고 일회용 폴더에는 그 파일이 없다)', '필요한 내용을 카드 글에 옮겨 쓴다'],
+];
+export const neonTextWarnings = (acceptance) =>
+  acceptance.flatMap((text, i) => NEON_TEXT_RULES.filter(([re]) => re.test(text)).map(([, what, how]) => `AC${i + 1}: ${what}. ${how}`));
 
 /** 검사하고 등록한다. 실패하면 던지고 아무것도 쓰지 않는다 */
 export function registerCard(input, { root = ROOT, commit = true, dryRun = false, allowNewEpic = false, packages, checkDoc } = {}) {

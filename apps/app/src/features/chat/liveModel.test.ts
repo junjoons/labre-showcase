@@ -4,6 +4,7 @@ import {
   focusTarget,
   isTyping,
   mergeRow,
+  nextOfferExpiry,
   activeTaskId,
   dockApproval,
   tabBarHidden,
@@ -19,10 +20,12 @@ import {
   schoolLoginCardRef,
   schoolLoginResultRef,
 } from '../../../../../packages/shared/src/schema/school-login-card';
+import { studentDeadlineCardRef } from '../../../../../packages/shared/src/schema/student-deadline-card';
 import {
   schoolLoginCardBody,
   schoolLoginResultBody,
 } from '../../../../../packages/shared/src/templates/school-login';
+import { deadlineListText } from '../../../../../packages/shared/src/templates/answers';
 import { readQaChatFixture } from './qaChatFixture';
 import { handoffCopy, taskCardView } from './cards/taskCardModel';
 
@@ -1568,5 +1571,790 @@ describe('buildLive 학교 계정 연결 카드(D-317)', () => {
       NOW,
     );
     expect(orphanOnly).toEqual([{ id: 'm2', kind: 'me', text: '마감 알려줘', read: false }]);
+  });
+});
+
+describe('buildLive 마감 목록 카드(D-491)', () => {
+  const NOW = new Date('2026-12-08T01:00:00Z');
+  const BODY = deadlineListText({
+    view: 'by_due',
+    items: [
+      {
+        title: '회로이론 과제 3',
+        course: '회로이론',
+        due_at: '2026-12-08T14:59:00Z',
+        url: 'https://learning.hanyang.ac.kr/courses/10/assignments/20',
+      },
+      {
+        title: '전자기학 보고서 2',
+        course: '전자기학',
+        due_at: '2026-12-09T14:59:00Z',
+      },
+    ],
+    staleMinutes: 5,
+    now: NOW,
+  }).text;
+
+  it('card_ref deadlines:... out 행은 deadlines 항목이 된다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'in',
+            body: '이번 주 마감 알려줘',
+            card: null,
+            card_ref: null,
+            created_at: '2026-12-08T01:00:00Z',
+            read_at: '2026-12-08T01:00:01Z',
+          },
+          {
+            id: 'm2',
+            direction: 'out',
+            body: BODY,
+            card: null,
+            card_ref: 'deadlines:2026-12-08:2026-12-14:이번 주',
+            created_at: '2026-12-08T01:00:05Z',
+          },
+        ],
+      }),
+    );
+
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['m1', 'me'],
+      ['m2', 'deadlines'],
+    ]);
+    expect(items[0]).toMatchObject({ kind: 'me', read: true });
+    expect(items[1]).toMatchObject({
+      id: 'm2',
+      kind: 'deadlines',
+      footer: ['5분 전에 받아 둔 목록이에요.'],
+      period: '이번 주',
+    });
+    if (items[1]?.kind === 'deadlines') {
+      expect(items[1].sections.map((s) => [s.key, s.items.length])).toEqual([
+        ['today', 1],
+        ['tomorrow', 1],
+      ]);
+    }
+  });
+
+  it('card_ref가 없거나 direction이 in이면 같은 글도 말풍선으로 남는다', () => {
+    const noRef = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: BODY,
+            card: null,
+            card_ref: null,
+            created_at: '2026-12-08T01:00:05Z',
+          },
+        ],
+      }),
+    );
+    expect(noRef).toEqual([{ id: 'm1', kind: 'labre', text: BODY }]);
+
+    const inbound = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm2',
+            direction: 'in',
+            body: BODY,
+            card: null,
+            card_ref: 'deadlines:2026-12-08:2026-12-14:이번 주',
+            created_at: '2026-12-08T01:00:05Z',
+          },
+        ],
+      }),
+    );
+    expect(inbound).toEqual([{ id: 'm2', kind: 'me', text: BODY, read: false }]);
+  });
+
+  it('card_ref가 deadlines:여도 읽지 못하는 글이면 말풍선으로 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '이번 주 마감은 없어요.',
+            card: null,
+            card_ref: 'deadlines:2026-12-08:2026-12-14:이번 주',
+            created_at: '2026-12-08T01:00:05Z',
+          },
+        ],
+      }),
+    );
+    expect(items).toEqual([{ id: 'm1', kind: 'labre', text: '이번 주 마감은 없어요.' }]);
+  });
+
+  it('앞뒤 Labre 말풍선(groupBubbles)은 deadlines 카드와 묶이지 않고 각각 말풍선으로 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '이번 주 마감 2건이에요.',
+            card: null,
+            card_ref: null,
+            created_at: '2026-12-08T01:00:05.000Z',
+          },
+          {
+            id: 'm2',
+            direction: 'out',
+            body: BODY,
+            card: null,
+            card_ref: 'deadlines:2026-12-08:2026-12-14:이번 주',
+            created_at: '2026-12-08T01:00:05.200Z',
+          },
+          {
+            id: 'm3',
+            direction: 'out',
+            body: '오늘 마감을 먼저 챙기세요.',
+            card: null,
+            card_ref: null,
+            created_at: '2026-12-08T01:00:05.400Z',
+          },
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['m1', 'labre'],
+      ['m2', 'deadlines'],
+      ['m3', 'labre'],
+    ]);
+  });
+
+  it('QA 고정 대화(deadlineCard)는 deadlines 카드 항목을 만든다', () => {
+    const s = readQaChatFixture((k) => (k === 'qaChatFixture' ? 'deadlineCard' : undefined));
+    expect(s).not.toBeNull();
+    const items = buildLive(s!);
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['dc1', 'me'],
+      ['dc2', 'labre'],
+      ['dc3', 'deadlines'],
+    ]);
+    const card = items[2];
+    expect(card?.kind).toBe('deadlines');
+    if (card?.kind === 'deadlines') {
+      expect(card.sections.map((sec) => sec.key)).toEqual([
+        'overdue',
+        'today',
+        'tomorrow',
+        'later',
+      ]);
+      expect(card.footer).toEqual(['외 2건', '3분 전에 받아 둔 목록이에요.']);
+    }
+  });
+});
+
+describe('buildLive 알림 제안 카드(D-492)', () => {
+  const NOW = Date.parse('2026-12-08T01:00:00Z');
+  const FUTURE = '2026-12-08T01:30:00Z';
+  const PAST = '2026-12-08T00:59:59Z';
+  const BODY = '12/10(목) 08:00에 "회로이론 퀴즈" 알려 드릴까요?';
+
+  const offerRow = (
+    id: string,
+    at: string,
+    over: {
+      direction?: string;
+      body?: string | null;
+      offer?: Record<string, unknown>;
+      card?: unknown;
+    } = {},
+  ) => ({
+    id,
+    direction: over.direction ?? 'out',
+    body: over.body !== undefined ? over.body : BODY,
+    card:
+      over.card !== undefined
+        ? over.card
+        : {
+            model_text: '{{when:oab23c}}에 "회로이론 퀴즈" 알려 드릴까요?',
+            offer: {
+              ref: 'oab23c',
+              op: 'create',
+              expires_at: FUTURE,
+              ...over.offer,
+            },
+          },
+    created_at: at,
+  });
+
+  const studentRow = (id: string, body: string, at: string) => ({
+    id,
+    direction: 'in',
+    body,
+    card: null,
+    created_at: at,
+  });
+
+  it('만료 전이고 뒤에 학생 메시지가 없으면 open offer 항목으로 body 그대로 낸다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          studentRow('m1', '회로이론 퀴즈 언제야?', '2026-12-08T00:59:00Z'),
+          offerRow('m2', '2026-12-08T00:59:30Z'),
+        ],
+      }),
+      NOW,
+    );
+    expect(items).toEqual([
+      { id: 'm1', kind: 'me', text: '회로이론 퀴즈 언제야?', read: false },
+      {
+        id: 'm2',
+        kind: 'offer',
+        text: BODY,
+        ref: 'oab23c',
+        op: 'create',
+        expiresAtMs: Date.parse(FUTURE),
+        state: 'open',
+      },
+    ]);
+  });
+
+  it('만료 시각이 지나면(시각 포함) closed가 된다', () => {
+    const expired = buildLive(
+      snap({ messages: [offerRow('m1', '2026-12-08T00:29:00Z', { offer: { expires_at: PAST } })] }),
+      NOW,
+    );
+    expect(expired).toMatchObject([{ id: 'm1', kind: 'offer', state: 'closed' }]);
+
+    const exact = buildLive(
+      snap({ messages: [offerRow('m1', '2026-12-08T00:30:00Z')] }),
+      Date.parse(FUTURE),
+    );
+    expect(exact).toMatchObject([{ id: 'm1', kind: 'offer', state: 'closed' }]);
+  });
+
+  it('done_at이 있으면 만료 전이라도 closed가 된다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          offerRow('m1', '2026-12-08T00:59:30Z', {
+            offer: { op: 'update', done_at: '2026-12-08T00:59:45Z' },
+          }),
+        ],
+      }),
+      NOW,
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'offer',
+        text: BODY,
+        ref: 'oab23c',
+        op: 'update',
+        expiresAtMs: Date.parse(FUTURE),
+        state: 'closed',
+      },
+    ]);
+  });
+
+  it('제안 행 뒤에 학생(direction in) 메시지가 오면 closed가 된다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          offerRow('m1', '2026-12-08T00:59:30Z'),
+          studentRow('m2', '좋아요', '2026-12-08T00:59:50Z'),
+        ],
+      }),
+      NOW,
+    );
+    expect(items).toMatchObject([
+      { id: 'm1', kind: 'offer', state: 'closed' },
+      { id: 'm2', kind: 'me', text: '좋아요' },
+    ]);
+  });
+
+  it('offer가 없거나 모양이 틀리거나 direction이 in이면 같은 글도 말풍선으로 남는다', () => {
+    const noOffer = buildLive(
+      snap({
+        messages: [offerRow('m1', '2026-12-08T00:59:30Z', { card: null })],
+      }),
+      NOW,
+    );
+    expect(noOffer).toEqual([{ id: 'm1', kind: 'labre', text: BODY }]);
+
+    const badRef = buildLive(
+      snap({
+        messages: [offerRow('m1', '2026-12-08T00:59:30Z', { offer: { ref: 'bad' } })],
+      }),
+      NOW,
+    );
+    expect(badRef).toEqual([{ id: 'm1', kind: 'labre', text: BODY }]);
+
+    const inbound = buildLive(
+      snap({
+        messages: [offerRow('m1', '2026-12-08T00:59:30Z', { direction: 'in' })],
+      }),
+      NOW,
+    );
+    expect(inbound).toEqual([{ id: 'm1', kind: 'me', text: BODY, read: false }]);
+  });
+
+  it('같은 시각이면 id 순으로 안정 정렬한다', () => {
+    const at = '2026-12-08T00:59:30Z';
+    const a = buildLive(
+      snap({
+        messages: [
+          offerRow('b', at),
+          {
+            id: 'a',
+            direction: 'out',
+            body: '회로이론 퀴즈는 목요일이에요.',
+            card: null,
+            created_at: at,
+          },
+        ],
+      }),
+      NOW,
+    );
+    const b = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'a',
+            direction: 'out',
+            body: '회로이론 퀴즈는 목요일이에요.',
+            card: null,
+            created_at: at,
+          },
+          offerRow('b', at),
+        ],
+      }),
+      NOW,
+    );
+    expect(a.map((i) => [i.id, i.kind])).toEqual([
+      ['a', 'labre'],
+      ['b', 'offer'],
+    ]);
+    expect(b.map((i) => [i.id, i.kind])).toEqual([
+      ['a', 'labre'],
+      ['b', 'offer'],
+    ]);
+  });
+
+  it('앞뒤 Labre 말풍선(groupBubbles)과 묶이지 않고 각각 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '회로이론 퀴즈는 12/10(목)이에요.',
+            card: null,
+            created_at: '2026-12-08T00:59:30.000Z',
+          },
+          offerRow('m2', '2026-12-08T00:59:30.200Z'),
+          {
+            id: 'm3',
+            direction: 'out',
+            body: '다른 일정도 확인해 드릴까요?',
+            card: null,
+            created_at: '2026-12-08T00:59:30.400Z',
+          },
+        ],
+      }),
+      NOW,
+    );
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['m1', 'labre'],
+      ['m2', 'offer'],
+      ['m3', 'labre'],
+    ]);
+  });
+
+  it('nextOfferExpiry는 열려 있는 제안 중 가장 먼저 만료되는 시각을 돌려주고 없으면 null이다', () => {
+    const s = snap({
+      messages: [
+        offerRow('m1', '2026-12-08T00:59:30Z', { offer: { expires_at: '2026-12-08T01:30:00Z' } }),
+        offerRow('m2', '2026-12-08T00:59:31Z', { offer: { expires_at: '2026-12-08T01:15:00Z' } }),
+      ],
+    });
+    expect(nextOfferExpiry(s, NOW)).toBe('2026-12-08T01:15:00.000Z');
+    expect(nextOfferExpiry(s, Date.parse('2026-12-08T01:15:00Z'))).toBe('2026-12-08T01:30:00.000Z');
+    expect(nextOfferExpiry(s, Date.parse('2026-12-08T01:30:00Z'))).toBeNull();
+
+    // 뒤에 학생 메시지가 있으면 null
+    expect(
+      nextOfferExpiry(
+        snap({
+          messages: [
+            offerRow('m1', '2026-12-08T00:59:30Z'),
+            studentRow('m2', '아니요', '2026-12-08T00:59:40Z'),
+          ],
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+
+    // done_at이 있으면 null
+    expect(
+      nextOfferExpiry(
+        snap({
+          messages: [
+            offerRow('m1', '2026-12-08T00:59:30Z', {
+              offer: { done_at: '2026-12-08T00:59:40Z' },
+            }),
+          ],
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
+
+  it('QA 고정 대화(offerCard)는 열려 있는 offer 카드 항목을 만든다', () => {
+    const s = readQaChatFixture((k) => (k === 'qaChatFixture' ? 'offerCard' : undefined));
+    expect(s).not.toBeNull();
+    const items = buildLive(s!);
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['oc1', 'me'],
+      ['oc2', 'labre'],
+      ['oc3', 'offer'],
+    ]);
+    expect(items[2]).toMatchObject({
+      id: 'oc3',
+      kind: 'offer',
+      ref: 'oab23c',
+      op: 'create',
+      state: 'open',
+    });
+  });
+});
+
+describe('buildLive 일정 등록 확인 카드(D-496)', () => {
+  const ITEM_ID = 'item-final-1';
+  const BODY = '마감으로 적어 뒀어요: 신호와시스템 · 기말고사 · 12/16(수) 15:00';
+  const VALID_CARD = {
+    type: 'deadline_saved' as const,
+    item_id: ITEM_ID,
+    title: '기말고사',
+    course: '신호와시스템',
+    due_at: '2026-12-16T06:00:00Z',
+    time_unknown: false,
+  };
+
+  const savedRow = (
+    id: string,
+    at: string,
+    over: {
+      direction?: string;
+      body?: string | null;
+      card?: unknown;
+      card_ref?: string | null;
+    } = {},
+  ) => ({
+    id,
+    direction: over.direction ?? 'out',
+    body: over.body !== undefined ? over.body : BODY,
+    card: over.card !== undefined ? over.card : VALID_CARD,
+    card_ref: over.card_ref !== undefined ? over.card_ref : studentDeadlineCardRef(ITEM_ID),
+    created_at: at,
+  });
+
+  it('정상 deadline_saved 카드는 deadline_saved 항목으로 낸다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          savedRow('m1', '2026-12-08T01:00:05Z'),
+          savedRow('m2', '2026-12-08T01:01:05Z', {
+            card: {
+              ...VALID_CARD,
+              item_id: 'item-2',
+              course: null,
+              time_unknown: true,
+            },
+            card_ref: studentDeadlineCardRef('item-2'),
+          }),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      {
+        id: 'm1',
+        kind: 'deadline_saved',
+        title: '기말고사',
+        course: '신호와시스템',
+        dueAt: '2026-12-16T06:00:00Z',
+        timeUnknown: false,
+      },
+      {
+        id: 'm2',
+        kind: 'deadline_saved',
+        title: '기말고사',
+        course: null,
+        dueAt: '2026-12-16T06:00:00Z',
+        timeUnknown: true,
+      },
+    ]);
+  });
+
+  it('스키마 불일치·item_id 불일치·카드 없음·card_ref 없음·in 방향은 말풍선으로 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          savedRow('m1', '2026-12-08T01:00:00Z', {
+            card: { ...VALID_CARD, extra: 'nope' },
+            body: '알 수 없는 칸',
+          }),
+          savedRow('m2', '2026-12-08T01:01:00Z', {
+            card: { ...VALID_CARD, due_at: '2026-12-16' },
+            body: '잘못된 시각',
+          }),
+          savedRow('m3', '2026-12-08T01:02:00Z', {
+            card: { ...VALID_CARD, item_id: 'other-id' },
+            body: 'item_id 불일치',
+          }),
+          savedRow('m4', '2026-12-08T01:03:00Z', {
+            card: null,
+            body: '카드 없음',
+          }),
+          savedRow('m5', '2026-12-08T01:04:00Z', {
+            card_ref: null,
+            body: 'card_ref 없음',
+          }),
+          savedRow('m6', '2026-12-08T01:05:00Z', {
+            direction: 'in',
+            body: '학생 메시지',
+          }),
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.kind, 'text' in i ? i.text : ''])).toEqual([
+      ['labre', '알 수 없는 칸'],
+      ['labre', '잘못된 시각'],
+      ['labre', 'item_id 불일치'],
+      ['labre', '카드 없음'],
+      ['labre', 'card_ref 없음'],
+      ['me', '학생 메시지'],
+    ]);
+  });
+
+  it('앞뒤 Labre 말풍선(groupBubbles)과 묶이지 않고 각각 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '일정 확인했어요.',
+            card: null,
+            card_ref: null,
+            created_at: '2026-12-08T01:00:05.000Z',
+          },
+          savedRow('m2', '2026-12-08T01:00:05.200Z'),
+          {
+            id: 'm3',
+            direction: 'out',
+            body: '시험 전날 알림도 넣어 드릴까요?',
+            card: null,
+            card_ref: null,
+            created_at: '2026-12-08T01:00:05.400Z',
+          },
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['m1', 'labre'],
+      ['m2', 'deadline_saved'],
+      ['m3', 'labre'],
+    ]);
+  });
+
+  it('QA 고정 대화(deadlineSaved)는 deadline_saved 카드 항목을 만든다', () => {
+    const s = readQaChatFixture((k) => (k === 'qaChatFixture' ? 'deadlineSaved' : undefined));
+    expect(s).not.toBeNull();
+    const items = buildLive(s!);
+    expect(items).toEqual([
+      {
+        id: 'ds1',
+        kind: 'me',
+        text: '신호와시스템 기말고사 12월 16일 오후 3시야, 일정에 넣어 줘',
+        read: true,
+      },
+      {
+        id: 'ds2',
+        kind: 'deadline_saved',
+        title: '기말고사',
+        course: '신호와시스템',
+        dueAt: '2026-12-16T06:00:00Z',
+        timeUnknown: false,
+      },
+    ]);
+  });
+});
+
+describe('buildLive 제출 확인 카드(D-497)', () => {
+  const VALID_SUBMISSIONS = [
+    {
+      item_id: 'sub-1',
+      title: '회로이론 과제 3',
+      course: '회로이론',
+      due_at: '2026-12-08T14:59:00Z',
+      submitted: true,
+      submitted_at: '2026-12-07T12:30:00Z',
+    },
+    {
+      item_id: 'sub-2',
+      title: '과목D 과제 2',
+      course: '과목D',
+      due_at: '2026-12-05T14:59:00Z',
+      submitted: false,
+      submitted_at: null,
+    },
+  ];
+
+  const subRow = (
+    id: string,
+    at: string,
+    over: {
+      direction?: string;
+      body?: string | null;
+      card?: unknown;
+      card_ref?: string | null;
+    } = {},
+  ) => ({
+    id,
+    direction: over.direction ?? 'out',
+    body: over.body !== undefined ? over.body : '2건 중 1건 제출했어요.',
+    card: over.card !== undefined ? over.card : { submissions: VALID_SUBMISSIONS },
+    card_ref: over.card_ref ?? null,
+    created_at: at,
+  });
+
+  it('정상 card.submissions out 행은 말풍선 글을 그대로 두고 바로 뒤에 submissions 카드를 더한다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          subRow('m1', '2026-12-08T01:00:05Z'),
+          {
+            id: 'm2',
+            direction: 'out',
+            body: '다음 안내예요.',
+            card: null,
+            created_at: '2026-12-08T01:00:06Z',
+          },
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      { id: 'm1', kind: 'labre', text: '2건 중 1건 제출했어요.' },
+      { id: 'submissions-m1', kind: 'submissions', items: VALID_SUBMISSIONS },
+      { id: 'm2', kind: 'labre', text: '다음 안내예요.' },
+    ]);
+  });
+
+  it('틀린 모양의 card.submissions나 direction in 행은 카드를 더하지 않고 말풍선만 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          subRow('m1', '2026-12-08T01:00:00Z', {
+            card: { submissions: [] },
+            body: '빈 배열',
+          }),
+          subRow('m2', '2026-12-08T01:01:00Z', {
+            card: {
+              submissions: [
+                {
+                  ...VALID_SUBMISSIONS[1],
+                  submitted: false,
+                  submitted_at: '2026-12-07T12:30:00Z',
+                },
+              ],
+            },
+            body: '미제출인데 제출 시각 있음',
+          }),
+          subRow('m3', '2026-12-08T01:02:00Z', {
+            card: { submissions: 'not-an-array' },
+            body: '배열 아님',
+          }),
+          subRow('m4', '2026-12-08T01:03:00Z', {
+            card: { submissions: [{ ...VALID_SUBMISSIONS[0], extra: 1 }] },
+            body: '알 수 없는 칸',
+          }),
+          subRow('m5', '2026-12-08T01:04:00Z', {
+            direction: 'in',
+            body: '학생 메시지',
+          }),
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.kind, 'text' in i ? i.text : ''])).toEqual([
+      ['labre', '빈 배열'],
+      ['labre', '미제출인데 제출 시각 있음'],
+      ['labre', '배열 아님'],
+      ['labre', '알 수 없는 칸'],
+      ['me', '학생 메시지'],
+    ]);
+  });
+
+  it('submissions가 없는 일반 행은 그대로 말풍선만 남는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          subRow('m1', '2026-12-08T01:00:00Z', { card: null, body: '카드 없음' }),
+          subRow('m2', '2026-12-08T01:01:00Z', {
+            card: { model_text: '원문' },
+            body: '다른 카드 칸만 있음',
+          }),
+        ],
+      }),
+    );
+    expect(items).toEqual([
+      { id: 'm1', kind: 'labre', text: '카드 없음' },
+      { id: 'm2', kind: 'labre', text: '다른 카드 칸만 있음' },
+    ]);
+  });
+
+  it('제출 확인 카드가 붙는 말풍선은 앞뒤 말풍선(groupBubbles)과 묶이지 않는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [
+          {
+            id: 'm1',
+            direction: 'out',
+            body: '확인해 봤어요.',
+            card: null,
+            created_at: '2026-12-08T01:00:05.000Z',
+          },
+          subRow('m2', '2026-12-08T01:00:05.200Z'),
+          {
+            id: 'm3',
+            direction: 'out',
+            body: '미제출 과제를 먼저 챙겨 보세요.',
+            card: null,
+            created_at: '2026-12-08T01:00:05.400Z',
+          },
+        ],
+      }),
+    );
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['m1', 'labre'],
+      ['m2', 'labre'],
+      ['submissions-m2', 'submissions'],
+      ['m3', 'labre'],
+    ]);
+  });
+
+  it('QA 고정 대화(submissionsCard)는 말풍선 뒤에 submissions 카드 항목을 만든다', () => {
+    const s = readQaChatFixture((k) => (k === 'qaChatFixture' ? 'submissionsCard' : undefined));
+    expect(s).not.toBeNull();
+    const items = buildLive(s!);
+    expect(items.map((i) => [i.id, i.kind])).toEqual([
+      ['sb1', 'me'],
+      ['sb2', 'labre'],
+      ['submissions-sb2', 'submissions'],
+    ]);
+    const card = items[2];
+    expect(card?.kind).toBe('submissions');
+    if (card?.kind === 'submissions') {
+      expect(card.items).toHaveLength(3);
+    }
   });
 });

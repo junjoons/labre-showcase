@@ -3,14 +3,18 @@ import { View } from 'react-native';
 import { useTheme } from '../../theme';
 import type { SupabaseProvider } from '../../data';
 import { ApprovalCard } from './cards/ApprovalCard';
+import { DeadlineListCard } from './cards/DeadlineListCard';
+import { DeadlineSavedCard } from './cards/DeadlineSavedCard';
 import { EasyAuthCard } from './cards/EasyAuthCard';
 import { HandoffCard } from './cards/HandoffCard';
 import { LectureCard } from './cards/LectureCard';
 import { MemoryForgottenChip, MemorySavedChip } from './cards/MemoryChips';
+import { OfferCard } from './cards/OfferCard';
 import { OtpCard } from './cards/OtpCard';
 import { RoutineCancelledCard, RoutineSavedCard } from './cards/RoutineCards';
 import { ResultCard } from './cards/ResultCard';
 import { SchoolLoginCard, type SchoolLoginTake } from './cards/SchoolLoginCard';
+import { SubmissionsCard } from './cards/SubmissionsCard';
 import { TaskCard } from './cards/TaskCard';
 import { Bubble, TypingBubble } from './Bubble';
 import { taskActionsVisible, taskStatusLine, type LiveItem } from './liveModel';
@@ -35,6 +39,8 @@ export interface RowActions {
   /** 승인 응답. 실제 대화는 approvals 행을 쓰고, QA 장면은 고정 스냅샷에서 행을 뺀다 */
   respond: (approvalId: string, decision: 'approved' | 'denied', scope?: ApprovalScope) => void;
   cancelTask: (taskId: string) => void;
+  /** 제안 카드 버튼이 학생 말로 텍스트를 보낸다(입력창 글·첨부는 건드리지 않음). 실패·보류면 false */
+  send: (text: string) => Promise<boolean>;
   /** 입력창 위에 떠 있는 승인. 그 작업의 카드 버튼을 숨긴다 */
   docked: { taskId: string | null } | null;
   schoolLogin?: SchoolLoginActions;
@@ -137,6 +143,23 @@ function Content({
       return <RoutineCancelledCard id={item.id} refId={item.ref} />;
     case 'lecture':
       return <LectureCard recordingId={item.recordingId} />;
+    case 'deadlines':
+      return (
+        <DeadlineListCard sections={item.sections} footer={item.footer} period={item.period} />
+      );
+    case 'deadline_saved':
+      return (
+        <DeadlineSavedCard
+          title={item.title}
+          course={item.course}
+          dueAt={item.dueAt}
+          timeUnknown={item.timeUnknown}
+        />
+      );
+    case 'submissions':
+      return <SubmissionsCard items={item.items} />;
+    case 'offer':
+      return <OfferCard text={item.text} op={item.op} state={item.state} onSend={actions.send} />;
     case 'school_login': {
       const sl = actions.schoolLogin;
       return (

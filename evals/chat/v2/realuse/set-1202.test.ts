@@ -4,7 +4,7 @@
 //   it: RG 접두어 문항이 정확히 RG01~RG13 열세 개이고 중복이 없다
 //   it: 이 파일의 문항 순서도 RG01~RG13이다
 // describe: ② 공통 칸
-//   it: version은 RG04·RG05만 2(D-434)·나머지 1, ideal pending_pickle·초안 메모, core는 다섯 문항만 true, k는 core 3·나머지 1
+//   it: version은 RG04·RG05만 2(D-434)·나머지 1, ideal은 RG08·RG10만 received(D-470)·나머지 pending_pickle·초안 메모, core는 다섯 문항만 true, k는 core 3·나머지 1
 //   it: source는 R1~R9는 12/02 장면, N2~N5는 12/03~12/04 장면 꼴이다
 // describe: ③ mode
 //   it: RG02·RG04·RG05·RG06·RG08·RG12·RG13은 recovery(앞 기록 있음), 나머지는 scripted

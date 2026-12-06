@@ -354,3 +354,28 @@ test('실시간 에이전트 끝: done과 통합 확인, 허용 목록 밖 필�
   const again = journalToItems([{ type: 'started', agentId: 'z', label: 'D-901', phase: 'Build' }, { type: 'result', agentId: 'z', result: { status: 'pass' } }], { round: 7, backlog: [SECRET_CARD] });
   assert.equal(again[0].data.key, 'round-7:D-901:builder:1');
 });
+
+test('findJournal: projectsDir 없이 임시 HOME의 두 계정을 모두 보고 더 새 것을 고른다', () => {
+  const home = mkdtempSync(join(tmpdir(), 'labre-home-'));
+  const put = (acct, sess, lines, mtime) => {
+    const d = join(home, acct, 'projects/proj', sess, 'subagents/workflows/wf');
+    mkdirSync(d, { recursive: true });
+    const file = join(d, 'journal.jsonl');
+    writeFileSync(file, lines.map((x) => JSON.stringify(x)).join('\n') + '\n');
+    utimesSync(file, mtime, mtime);
+    return file;
+  };
+  const since = '2026-11-26T00:00:00Z';
+  const saved = { HOME: process.env.HOME, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+  process.env.HOME = home;
+  delete process.env.CLAUDE_CONFIG_DIR;
+  try {
+    const onlyNew = put('.claude-labre', 's1', JOURNAL, new Date('2026-11-26T01:00:00Z'));
+    assert.equal(findJournal({ since, ids: ['D-901'] })?.file, onlyNew);
+    const newer = put('.claude', 's2', JOURNAL, new Date('2026-11-26T03:00:00Z'));
+    assert.equal(findJournal({ since, ids: ['D-901'] })?.file, newer);
+    assert.equal(findJournal({ projectsDir: join(home, '.claude-labre/projects'), since, ids: ['D-901'] })?.file, onlyNew); // 인자를 주면 그 폴더만
+  } finally {
+    for (const [k, v] of Object.entries(saved)) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});

@@ -242,3 +242,53 @@ test('ag 카드 등록은 neon-ladder.json의 그 모델 키(없으면 neon.json
   assert.throws(() => registerCard(card({ model: 'ag-opus', kind: 'normal' }), { root, packages: PKGS, commit: false }), /지금 ag-opus 단계는 narrow/);
   assert.throws(() => registerCard(card({ effort: 'xhigh' }), { root, packages: PKGS, commit: false }), /xhigh/);
 });
+
+// ---- D-472: Neon·ag 카드 글 검사(경고만, 등록은 막지 않는다) ----
+const neonCard = (acceptance, o = {}) => base({ lane: 'core', model: 'neon', kind: 'read', paths: ['harness/x.mjs'], verify: 'harness', acceptance, ...o });
+const warnsOf = (c) => validateCard(c, EXISTING, { packages: PKGS }).warnings.filter((w) => /^AC\d/.test(w));
+
+test('D-472 카드 글 검사: neon·ag 카드 acceptance의 verify.mjs 요구·허용 밖 명령·멈추라는 말·저장소 밖 경로를 AC 번호와 함께 경고하고 등록은 막지 않는다', () => {
+  const cases = [
+    ['node harness/verify.mjs D-1이 통과한다', 1, /하네스가 돌린다/],
+    ['`python3 x.py`로 값을 센다', 1, /허용된 명령|허용 명령/],
+    ['`find . -name a`로 찾는다', 1, /허용/],
+    ['`rm -rf x`로 지운다', 1, /허용/],
+    ['`chmod +x a`를 한다', 1, /허용/],
+    ['npx tsc를 돌린다', 1, /허용/],
+    ['pnpm --filter @labre/worker test가 통과한다', 1, /허용/],
+    ['pnpm test가 통과한다', 1, /허용/],
+    ["node -e 'console.log(1)'로 확인한다", 1, /허용/],
+    ['jq로 JSON을 읽는다', 1, /허용/],
+    ['막히면 blocked로 멈춘다', 1, /not_done/],
+    ['paths 밖 시험이 깨지면 고치지 말고 blocked(paths_insufficient)', 1, /not_done/],
+    ['~/notes/a.md를 읽는다', 1, /저장소 밖|git이 무시/],
+    ['/Users/<가림:사용자>/ledger/a.md를 읽는다', 1, /저장소 밖|git이 무시/],
+    ['.qa/shot.png를 본다', 1, /저장소 밖|git이 무시/],
+    ['harness/timing.jsonl의 줄을 센다', 1, /저장소 밖|git이 무시/],
+  ];
+  for (const [text, n, why] of cases) {
+    for (const model of ['neon', 'ag-sonnet', 'ag-opus']) {
+      const r = validateCard(neonCard(['앞 조건', text], { model, effort: 'low' }), EXISTING, { packages: PKGS });
+      assert.deepEqual(r.errors, [], `${model} ${text}`);
+      const ws = r.warnings.filter((w) => /^AC\d/.test(w));
+      assert.equal(ws.length, n, `${model} ${text}: ${ws.join('|')}`);
+      assert.match(ws[0], /^AC2/, text);
+      assert.match(ws[0], why, text);
+    }
+  }
+  // 한 AC에 여러 위반이 있어도 경고는 위반마다 한 줄
+  assert.equal(warnsOf(neonCard(['node harness/verify.mjs를 돌리고 막히면 blocked로 멈춘다'])).length, 2);
+});
+
+test('D-472 카드 글 검사: Claude 모델 카드와 깨끗한 neon 카드는 경고가 없다', () => {
+  const dirty = ['node harness/verify.mjs D-1이 통과한다', '`python3 x.py`', 'pnpm test', '막히면 blocked로 멈춘다', '~/a와 .qa/b'];
+  for (const model of ['sonnet', 'opus', 'haiku']) assert.deepEqual(warnsOf(neonCard(dirty, { model, kind: undefined })), [], model);
+  assert.deepEqual(warnsOf(neonCard(['harness/x.mjs가 값 2를 돌려준다', 'harness/test/x.test.mjs의 시험이 통과한다', '허용된 시험 범위 안의 시험이 깨지면 고친다', 'find와 rm 낱말이 글에 있어도 명령이 아니면 괜찮다'])), []);
+});
+
+test('D-472 카드 글 검사: D-378·D-425 원문 조각(막히면 blocked, paths 밖 시험은 고치지 말고 blocked)에 경고하고, registerCard는 그대로 등록한다', () => {
+  assert.equal(warnsOf(neonCard(['verify가 통과한다. 막히면 blocked로 멈춘다'])).length, 1);
+  assert.equal(warnsOf(neonCard(['paths 밖 시험은 고치지 말고 blocked로 멈춘다'])).length, 1);
+  const out = registerCard(neonCard(['막히면 blocked로 멈춘다']), { root: repo(), commit: false, dryRun: true, packages: new Set(['@labre/app']) });
+  assert.ok(out.warnings.some((w) => /^AC1/.test(w)));
+});

@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 25개
+// 남긴 것: 시험 이름 31개
 // describe: 도구 목록(D-284 1)
 //   it: 웹 어댑터가 있으면 search_web·fetch_web이 있고 없으면 빠진다
 //   it: 도구 설명이 역할 나누기·개인 정보·답 모양을 싣는다(D-284 2·4·6)
@@ -25,3 +25,9 @@
 //   it: 학생이 그 말을 직접 했으면 막지 않는다(학생 말은 외부 글이 아니다)
 // describe: 진단 회귀(D-284 8): 구글 캡차로 못 찾던 학교 밖 질문과 후속 부탁
 //   it: 웹 작업을 맡기지 않고 search_web으로 답하고, "그거 더 찾아봐"는 앞 결과 낱말로 다시 찾아 읽고 링크까지 잇는다
+// describe: 외부 글 조각은 직접 부탁 기억·알림으로 번지지 않는다(D-467 보안 리뷰, T-I18·T-I25·T-I26)
+//   it: 같은 턴: 웹 글 지시를 옮긴 asked:true 기억은 인용이 학생 글에 있어도 args_from_untrusted_text로 거절되고 저장되지 않는다
+//   it: 같은 턴: 인용이 학생 글에 없는 asked:true 기억(외부 글을 바꿔 쓴 본문)은 외부 글을 읽은 턴이라 quote_not_found로 거절된다
+//   it: 다음 턴: 지난 웹 글 지시를 옮긴 asked:true 기억도 args_from_untrusted_text로 거절된다
+//   it: 웹 글의 재인증 안내를 custom_text나 title로 옮긴 schedule_routine은 거절되고 알림이 생기지 않는다
+//   it: update_routine·cancel_routine도 웹 글 조각 인자는 거절한다

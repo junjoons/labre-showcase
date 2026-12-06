@@ -15,6 +15,11 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, readJson, readJsonl } from './lock.mjs';
+// done.mjs가 이 파일을 정적으로 가져오므로 claude-dirs.mjs는 정적 의존으로 두지 않는다(done 시험이 하네스 일부만 복사해 돌린다). 없으면 기존 위치 하나만 본다
+const { projectsDirs } = await import('./claude-dirs.mjs').catch((e) => {
+  if (e?.code !== 'ERR_MODULE_NOT_FOUND') throw e;
+  return { projectsDirs: () => [join(homedir(), '.claude/projects')] };
+});
 
 export const PROJECT = 'labre';
 export const EPICS = ['chat', 'notify', 'ui', 'rec', 'web', 'vault', 'ops', 'test', 'repo'];
@@ -245,16 +250,16 @@ export function edgeTimes(file) {
   }
 }
 
-/** 라운드 시작 뒤에 바뀐 Workflow journal 중 이 라운드 카드를 띄운 가장 새 것 */
-export function findJournal({ projectsDir = join(homedir(), '.claude/projects'), since, ids }) {
+/** 라운드 시작 뒤에 바뀐 Workflow journal 중 이 라운드 카드를 띄운 가장 새 것. projectsDir를 안 주면 두 계정 폴더(projectsDirs())를 모두 본다 */
+export function findJournal({ projectsDir, since, ids }) {
   if (!since || !ids?.length) return null;
   const sinceMs = Date.parse(since);
   const want = new Set(ids);
   let best = null;
   const ls = (d) => { try { return readdirSync(d); } catch { return []; } };
-  for (const proj of ls(projectsDir)) {
-    for (const sess of ls(join(projectsDir, proj))) {
-      const wfDir = join(projectsDir, proj, sess, 'subagents/workflows');
+  for (const dir of projectsDir ? [projectsDir] : projectsDirs()) for (const proj of ls(dir)) {
+    for (const sess of ls(join(dir, proj))) {
+      const wfDir = join(dir, proj, sess, 'subagents/workflows');
       for (const wf of ls(wfDir)) {
         const file = join(wfDir, wf, 'journal.jsonl');
         let mtime;

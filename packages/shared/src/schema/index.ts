@@ -6,6 +6,8 @@ export * from './enums';
 export * from './memory';
 export * from './routine';
 export * from './school-login-card';
+export * from './student-deadline-card';
+export * from './submissions-card';
 export * from './turn-trace';
 
 const id = z.string().uuid();

@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 54개
+// 남긴 것: 시험 이름 56개
 // describe: ① 형식 오류 거부
 //   it: RU05 원본은 통과한다
 //   it: ${name}은 거부된다
@@ -37,6 +37,7 @@
 //   it: 인자 해석과 오류 문구
 //   it: loadScenarioSet이 realuse를 기존 Scenario 묶음으로 돌려준다
 //   it: --plan: 문항 수·턴 수·금액과 unwired_faults를 낸다(모델 호출 없음)
+//   it: --plan: 리허설 문항(RR·RN 아홉 개)만 고르면 gate 상한 안이고 모든 고장 종류가 연결돼 있다(D-489)
 //   it: --plan realuse-holdout: 폴더 없이는 시작 전 거부(2), 있으면 문항 id를 내지 않는다
 // describe: D-429 afterTurn
 //   it: ⑧ 정정 전 카드의 3개는 afterTurn 2 필수 말을 채우지 못한다(칸이 없으면 통과하던 것)
@@ -54,3 +55,4 @@
 //   it: --must-say-judge-reference: 라벨마다 판정자를 한 번씩 부르고 일치 수·틀린 항목·기준을 낸다
 // describe: D-433 ⑥ 진입점: --must-say-judge가 채점 뒤 낱말 불통과 항목만 부르고 낱말 결과와 따로 기록·보고한다
 //   it: 켜면 낱말 pass는 그대로 false이고 판정자 칸·호출 수·보고 줄이 더해진다. 끄면 칸이 없다
+//   it: D-471 항목 2: --must-say-judge가 켜지면 needsJudge 확인 표시도 판정자에게 넘겨 flagJudge를 저장하고 pass에 반영한다

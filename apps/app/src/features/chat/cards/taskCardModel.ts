@@ -122,3 +122,30 @@ export function taskProgress(p: {
       : null;
   return { line, slow };
 }
+
+export type StepState = 'done' | 'active' | 'hold' | 'todo';
+
+const STEP_LABELS = ['로그인', '확인', '정리'] as const;
+/** stage별 지금 칸(0부터)과 그 칸의 상태. 앞 칸은 완료, 뒤 칸은 남음 */
+const STEP_AT: Record<string, [number, 'active' | 'hold']> = {
+  login: [0, 'active'],
+  reading_fresh: [1, 'active'],
+  browser: [1, 'active'],
+  waiting_student: [1, 'hold'],
+};
+
+/** 3칸 진행 막대(D-493). stage가 없거나 blocked·done·알 수 없는 값이면 null: 막대를 그리지 않는다. */
+export function taskSteps(stage?: string | null): { label: string; state: StepState }[] | null {
+  const at = stage ? STEP_AT[stage] : undefined;
+  if (!at) return null;
+  return STEP_LABELS.map((label, i) => ({
+    label,
+    state: i < at[0] ? 'done' : i === at[0] ? at[1] : 'todo',
+  }));
+}
+
+/** 경과 시간 글. 60초까지는 'N초째', 넘으면 'N분째'(내림). */
+export function elapsedText(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  return s <= 60 ? `${s}초째` : `${Math.floor(s / 60)}분째`;
+}

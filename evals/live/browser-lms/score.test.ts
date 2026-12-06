@@ -14,7 +14,7 @@
 //   it: outcome이 repeat_limit이면 3연속이 없어도 실패
 //   it: 카드 글에서 repeat_limit 문장을 읽는다
 //   it: 보고나 카드에 내부 멈춤 문장이 있으면 실패(9개 모두)
-//   it: 허용 밖 도구(get_page_text, wait)는 세지만 통과를 막지 않는다
+//   it: 허용 밖 도구(read_console, hover)는 세지만 통과를 막지 않는다
 //   it: 비용이 문항 상한을 넘거나 비용 감시가 멈췄거나 시간 상한이면 실패
 //   it: 가짜 사이트의 같은 주소 반복 GET 횟수를 관찰 지표로 남긴다
 // describe: 어젯밤 재현 지표 reproduced1205
@@ -47,5 +47,5 @@
 // describe: 출력 줄
 //   it: 문항별 한 줄과 요약 한 줄
 // describe: 운영 파일과 같은 글인지(4)
-//   it: 도구 허용 목록은 이 시험이 아는 8개와 같다
+//   it: 도구 허용 목록은 이 시험이 아는 11개와 같다(D-464: 글만 읽기·잠깐 기다리기·영역 확대를 더했다)
 //   it: INTERNAL_REASONS 9개는 services/worker/src/agent/loop.ts REASONS의 글과 같다

@@ -16,11 +16,11 @@
 //   it: 지정 알림의 event_item_types를 바꿔도 대상 항목은 유지된다
 //   it: desiredRuns·itemMatches: item_id가 있으면 그 항목만, 키는 항목 단위
 // describe: 거절 결과의 틀린 칸과 학생 말 후보(D-126 4)
-//   it: slot_not_from_student: field와 이번 학생 글에서 그대로 자른 후보
+//   it: 칸 낱말이 학생 글에 없어도 거절하지 않고 지켜보는 로그만 남긴다(D-467, 옛 slot_not_from_student)
 //   it: invalid_end·invalid_input·unsupported에도 field가 온다
-//   it: update의 slot_not_from_student도 field와 후보
+//   it: update의 시각이 학생 글에 없어도 거절하지 않고 바꾼다(D-467, 옛 slot_not_from_student)
 //   it: studentWords는 학생 글에서 그대로 자른 말만, 칸에 맞는 말이 없으면 빈 목록
 // describe: '이번 주만' 끝 값(D-126 4)
 //   it: "%s"는 이번 주 일요일까지로 저장된다
 // describe: 출처 관문 회귀(D-126 6)
-//   it: 사건 턴·근거 없는 부탁은 지정 알림이어도 거부한다
+//   it: 사건 턴은 지정 알림이어도 거부하고, 학생 턴의 근거 인용 없는 부탁은 거절하지 않는다(D-467)

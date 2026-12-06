@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 42개
+// 남긴 것: 시험 이름 47개
 // describe: interaction adapter
 //   it: builds params with cached system (1h, D-104), tool schemas and alternating messages
 //   it: Sonnet 5.5 기본 설정: adaptive 사고, medium effort(API 기본 high라 명시), 사고가 들어갈 max_tokens(D-48)
@@ -42,3 +42,8 @@
 // describe: reply reminder_offer 칸(D-338)
 //   it: 선택 칸이고 느슨한 object(strict 아님, null 유니언 없음)다. offer_routine 스키마는 더 이상 없다
 //   it: 칸 설명에 값은 학생 말의 낱말만 쓰고 없으면 비운다는 줄이 있다(D-355 3)
+// describe: D-502 toApiMessages 끝 assistant 안전망
+//   it: 끝이 assistant(앞에 user 있음)이면 끝의 assistant 메시지들을 빼고 사유 코드만 한 줄 남긴다
+//   it: 끝에 여러 assistant 블록(raw 텍스트 포함, tool_use 없음)이 있어도 모두 빼 마지막이 user가 된다
+//   it: assistant만 있는 입력은 앞 규칙으로 비워지고 안전망 사유 코드는 남기지 않는다
+//   it: 도구 루프 중간 입력(마지막 메시지가 tool_use를 가진 assistant)은 안전망 대상이 아니다

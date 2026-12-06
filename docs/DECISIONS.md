@@ -932,3 +932,9 @@
 ## D-367 학생 사실 원장 7
 
 (보안 관련: 생략)
+
+## D-503 live 예산 잠금이 실제로 먹히게: 상수 상한 [금액 가림] → [금액 가림], 낮은 쪽을 따름 (2026-12-06, risk normal, core)
+- 이전 상수 anthropicUsd [금액 가림] → 새 [금액 가림](kernel [금액 가림], stt [금액 가림] 그대로). 이유: 실행기가 저장할 때마다 harness/live-budget.json의 caps를 상수로 덮어써서 파일에 둔 상한 [금액 가림]이 실제로는 강제되지 않았고 reserve도 상수만 봤다.
+- 규칙: 실제 상한은 칸마다 min(상태 caps, LIVE_CAPS)인 effectiveCaps다. reserve가 이것으로 거부하고 reserve·settle가 돌려주는 상태의 caps도 이 값이다(파일 값이 낮으면 그대로 유지, 높으면 상수로 낮아짐, 없거나 숫자가 아니면 상수). emptyState는 상수 그대로. 실행기 정산 로그의 상한 표시는 저장된 상태의 유효 상한을 쓴다.
+- 작성 시점 누적(spent) [금액 가림], 남은 여유 [금액 가림]. harness/live-budget.json은 열지 않았고 유료 실행은 하지 않았다.
+- chat-eval의 --weekly-cap은 LIVE_CAPS.anthropicUsd([금액 가림])를 넘으면 parseArgs가 던진다(같거나 작으면 통과, 기본값 60과 0 이하 거부는 그대로). 같은 인자를 읽는 다른 실행기는 evals·scripts 안에 없다.

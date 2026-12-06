@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // 서브에이전트 transcript의 message.usage를 슬라이스별로 합산한다. LLM을 쓰지 않는다.
-// 위치: ~/.claude/projects/<프로젝트>/<세션ID>/subagents/agent-*.jsonl (재귀 탐색, --projects <dir>로 바꿈). 컨트롤타워 본문은 <프로젝트>/<세션ID>.jsonl.
+// 위치: 기본은 claude-dirs.mjs의 projectsDirs() 전부(CLAUDE_CONFIG_DIR, ~/.claude, ~/.claude-<이름>의 projects. 계정마다 대화 기록이 따로다). --projects <dir>을 주면 그 폴더 하나만 본다.
+// 파일은 <프로젝트>/<세션ID>/**/agent-*.jsonl(서브에이전트, 재귀), 컨트롤타워 본문은 <프로젝트>/<세션ID>.jsonl. 같은 파일은 realpath로, 폴더 사이에 복사된 같은 message.id 줄은 처음 본 파일만 센다.
 // 선택지: --no-write는 metrics.jsonl에 쓰지 않는다(재계산·시험용). transcript 글은 분류에만 쓰고 출력·metrics에 옮기지 않는다.
 // 귀속: 첫 assistant 응답 전 사용자 메시지 어디서든(Workflow는 릴레이 메시지가 먼저 오고 계산된 과제가 둘째다) 줄머리의 SLICE:<id>. review:·관리자 등 마커 없는 것은 별도 집계. 같은 message.id는 여러 줄로 남으므로 마지막 줄만 센다.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectsDirs } from './claude-dirs.mjs';
 import { ROOT, withLock, writeAtomic } from './lock.mjs';
 
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x.text ?? textOf(x.content ?? '')).join('\n') : '');
@@ -38,14 +40,27 @@ export function recordUsage({ root = ROOT, round: optRound, since: optSince, unt
   const sid = session ?? process.env.CLAUDE_CODE_SESSION_ID;
   if (!sid) throw Object.assign(new Error('$CLAUDE_CODE_SESSION_ID가 없다. --session <id>로 지정한다.'), { code: 'NO_SESSION' });
 
-  const projectsDir = projects ?? join(homedir(), '.claude/projects');
-  const files = [], bodies = [];
-  for (const p of readdirSync(projectsDir)) {
-    const body = join(projectsDir, p, `${sid}.jsonl`);
-    if (existsSync(body)) bodies.push(body);
-    const dir = join(projectsDir, p, sid);
-    if (existsSync(dir)) files.push(...readdirSync(dir, { recursive: true }).filter((f) => /agent-.*\.jsonl$/.test(f)).map((f) => join(dir, f)));
+  const dirs = projects ? [projects] : projectsDirs();
+  if (!dirs.length) throw Object.assign(new Error('대화 기록 폴더(projects)를 찾지 못했다. ~/.claude/projects 등이 없다. --projects <dir>로 지정한다.'), { code: 'NO_PROJECTS' });
+  const files = [], bodies = [], seenFile = new Set();
+  const take = (list, f) => { let r = f; try { r = realpathSync(f); } catch { /* 그대로 */ } if (!seenFile.has(r)) { seenFile.add(r); list.push(f); } };
+  const ls = (d, o) => { try { return readdirSync(d, o); } catch { return []; } };
+  for (const projectsDir of dirs) {
+    if (projects) readdirSync(projectsDir); // --projects는 지금처럼 못 읽으면 오류
+    for (const p of ls(projectsDir)) {
+      const body = join(projectsDir, p, `${sid}.jsonl`);
+      if (existsSync(body)) take(bodies, body);
+      const dir = join(projectsDir, p, sid);
+      if (existsSync(dir)) for (const f of ls(dir, { recursive: true })) if (/agent-.*\.jsonl$/.test(f)) take(files, join(dir, f));
+    }
   }
+  // 폴더 사이에 복사된 같은 message.id 줄은 먼저 읽은 파일만 센다(같은 파일 안 여러 줄은 기존 규칙대로 마지막 줄)
+  const claimed = new Set();
+  const readUnique = (f) => {
+    const lines = readLines(f), mine = new Set(), out = lines.filter((l) => { const id = l.type === 'assistant' ? l.message?.id : undefined; if (id === undefined) return true; if (claimed.has(id)) return false; mine.add(id); return true; });
+    for (const id of mine) claimed.add(id);
+    return out;
+  };
 
   const slices = {}, models = {}, big = {}, reviews = { count: 0, effective: 0 };
   let unattributed = 0;
@@ -60,7 +75,7 @@ export function recordUsage({ root = ROOT, round: optRound, since: optSince, unt
   };
 
   for (const f of files) {
-    const lines = readLines(f);
+    const lines = readUnique(f);
     const firstAsst = lines.findIndex((l) => l.type === 'assistant');
     const head = lines.slice(0, firstAsst < 0 ? lines.length : firstAsst).filter((l) => l.type === 'user').map((l) => textOf(l.message?.content)).join('\n');
     const m = head.match(/^\s*SLICE:(\S+)/m);
@@ -98,7 +113,7 @@ export function recordUsage({ root = ROOT, round: optRound, since: optSince, unt
     if (/security-reviewer/.test(head) && total(own)) { reviews.count++; reviews.effective += effective(own); }
   }
 
-  for (const b of bodies) addWhole('tower', readLines(b));
+  for (const b of bodies) addWhole('tower', readUnique(b));
   for (const id of Object.keys(slices)) if (!total(slices[id])) delete slices[id]; // since 이전 활동뿐인 슬라이스는 제외
   const sum = zero();
   for (const k2 of Object.keys(sum)) sum[k2] = Object.values(slices).reduce((a, s) => a + s[k2], 0);
@@ -144,7 +159,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     });
     console.log(text);
   } catch (e) {
-    if (e?.code === 'NO_SESSION') {
+    if (e?.code === 'NO_SESSION' || e?.code === 'NO_PROJECTS') {
       console.error(e.message);
       process.exit(2);
     }

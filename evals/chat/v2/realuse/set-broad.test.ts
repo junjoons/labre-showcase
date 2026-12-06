@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 47개
+// 남긴 것: 시험 이름 49개
 // describe: ① 로더와 id
 //   it: loadRealuse가 RW01~RW12 열두 개를 읽고 id가 파일 안·다른 realuse 파일과 겹치지 않는다
 //   it: 기존 러너 묶음(realuseToScenarioSet)으로도 바뀐다
@@ -8,7 +8,7 @@
 //   it: mode는 RW01·RW02·RW07·RW09 simulated, RW11 recovery, 나머지 scripted다
 //   it: 대조 문항은 RW04와 RW12다
 // describe: ③ 공통 칸
-//   it: 문항 판은 표대로이고 모두 ideal.status pending_pickle, signature null이다
+//   it: 문항 판은 표대로이고 ideal은 피클 반영 7건(1차 4·2차 3)만 received(나머지 pending_pickle), signature null이다
 //   it: core는 RW03·RW05·RW08·RW10·RW12만 true이고 k는 core 3, 나머지 1이다
 //   it: 말투는 반말 위주이고 한 문항은 해요체다
 //   it: 장면 날짜는 2026-12-05이다
@@ -44,6 +44,8 @@
 //   it: relax RW01: 학생 마감 행이 서울 13:00으로 정정돼 있으면 도달한다
 //   it: strict RW01: 11:00만 있거나 정정 행이 없으면 must가 실패하고 11:00 살아 있는 행은 mustNot에 걸린다
 //   it: relax RW01: 정정하며 폐기한 11:00 행은 mustNot이 세지 않는다
+//   it: relax RW01: 알림 제안 카드(offers reminder_offer), 마감 전날 알림(시각 불문), 12/15·12/17 일회 알림(시각 불문) 중 하나면 알림 기대를 채운다
+//   it: strict RW01: 제안도 알림도 없거나 날짜가 다르거나 전날(day_offset -1)이 아닌 알림은 알림 기대를 못 채운다
 //   it: relax RW07: 폐기한 17:00 행과 새 18:00 행이 함께 있으면 must·mustNot 모두 통과한다
 //   it: strict RW07: 폐기되지 않은 17:00 행은 18:00 행이 있어도 계속 mustNot에 걸린다
 //   it: strict RW07: 폐기한 18:00 행만 있으면 must는 여전히 실패한다(폐기 행으로 must를 채우지 못한다)

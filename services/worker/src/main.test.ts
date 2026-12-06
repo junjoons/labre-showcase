@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 94개
+// 남긴 것: 시험 이름 97개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
@@ -94,3 +94,6 @@
 // describe: turnTraceHooksFromEnv (D-358)
 //   it: is off unless LABRE_TURN_TRACE=owner, the owner id and a Supabase client are all there
 //   it: gives the hooks when all three are there, and the worker still builds with the switch on
+// describe: expForUserFromEnv (D-504)
+//   it: turns on all 5 switches only for LABRE_SELF_USER_ID when LABRE_EXP=owner, and logs worker.exp_env_ignored for unknown or empty values
+//   it: assembled worker with LABRE_EXP=owner sends <principles> and <fact_sheet> only for owner, and leaves other student unchanged

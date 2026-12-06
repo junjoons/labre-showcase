@@ -8,3 +8,6 @@ export * from './notify-policy';
 export * from './policy';
 export * from './capabilities';
 export * from './school-login';
+export * from './principles/principles-v1';
+export * from './principles/principles-v2';
+export * from './fact-sheet/render';

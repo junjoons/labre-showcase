@@ -8,7 +8,17 @@ import {
   type SchoolLoginResult,
   type SchoolLoginSite,
 } from '../../../../../packages/shared/src/schema/school-login-card';
+import {
+  parseStudentDeadlineRef,
+  studentDeadlineCardSchema,
+} from '../../../../../packages/shared/src/schema/student-deadline-card';
+import {
+  parseSubmissions,
+  type SubmissionItem,
+} from '../../../../../packages/shared/src/schema/submissions-card';
 import { approvalView, orderDoneOf, type ApprovalValue, type OrderDoneLine } from './approvalView';
+import { parseDeadlineList, type DeadlineListSection } from './cards/deadlineListModel';
+import { offerView, type OfferOp, type OfferState } from './cards/offerCardModel';
 import { parseMarkdown } from './markdown';
 
 export type { ChatSnapshot };
@@ -95,6 +105,40 @@ export type LiveItem =
       expiresAt: string;
       variant: SchoolLoginCardVariant;
       state: SchoolLoginState;
+    }
+  /** 대화 안 마감 목록 카드(card_ref deadlines:..., D-491). 못 읽으면 글 말풍선으로 남긴다 */
+  | {
+      id: string;
+      kind: 'deadlines';
+      sections: DeadlineListSection[];
+      footer: string[];
+      /** card_ref 끝의 기간 이름('이번 주'). 없으면 null */
+      period: string | null;
+    }
+  /** 대화 안 알림 제안 카드(messages.card.offer, D-492). 만료·이룸·뒤따른 학생 메시지가 있으면 closed */
+  | {
+      id: string;
+      kind: 'offer';
+      text: string;
+      ref: string;
+      op: OfferOp;
+      expiresAtMs: number;
+      state: OfferState;
+    }
+  /** 대화 안 일정 등록 확인 카드(card_ref deadline_saved:<항목 id>, D-496). 못 읽으면 글 말풍선으로 남긴다 */
+  | {
+      id: string;
+      kind: 'deadline_saved';
+      title: string;
+      course: string | null;
+      dueAt: string;
+      timeUnknown: boolean;
+    }
+  /** 대화 안 제출 확인 카드(messages.card.submissions, D-497). 말풍선 바로 뒤에 붙는다 */
+  | {
+      id: string;
+      kind: 'submissions';
+      items: SubmissionItem[];
     }
   /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
   | { id: string; kind: 'typing' };
@@ -199,8 +243,73 @@ function schoolLoginCard(
 }
 
 const RESULT_REF = 'result:';
+const DEADLINES_REF = 'deadlines:';
 /** 워커가 비밀번호 감지로 작업을 막고 남기는 안내 행. card.task_id로 그 작업과 이어진다 */
 const SECURE_LOGIN_REF = 'secure_login';
+
+/** card_ref가 deadlines:로 시작하는 out 행의 마감 목록 글을 카드로 읽는다. 못 읽으면 null이라 말풍선으로 남는다 */
+function deadlinesCard(
+  id: string,
+  direction: string,
+  cardRef: string | null | undefined,
+  text: string,
+): LiveItem | null {
+  if (direction !== 'out' || !cardRef?.startsWith(DEADLINES_REF)) return null;
+  const parsed = parseDeadlineList(text);
+  if (!parsed) return null;
+  // deadlines:<from>:<to>:<기간 이름> 모양에서 기간 이름만 쓴다(짧은 글일 때만)
+  const period = cardRef.split(':').slice(3).join(':').trim();
+  return {
+    id,
+    kind: 'deadlines',
+    ...parsed,
+    period: period && [...period].length <= 8 ? period : null,
+  };
+}
+
+/** card_ref가 deadline_saved:<항목 id>이고 card가 스키마·item_id를 만족하는 out 행을 카드로 읽는다(D-496). 틀리면 null이라 말풍선 */
+function deadlineSavedCard(
+  id: string,
+  direction: string,
+  cardRef: string | null | undefined,
+  card: unknown,
+): LiveItem | null {
+  if (direction !== 'out') return null;
+  const itemId = parseStudentDeadlineRef(cardRef);
+  if (!itemId) return null;
+  const parsed = studentDeadlineCardSchema.safeParse(card);
+  if (!parsed.success || parsed.data.item_id !== itemId) return null;
+  return {
+    id,
+    kind: 'deadline_saved',
+    title: parsed.data.title,
+    course: parsed.data.course,
+    dueAt: parsed.data.due_at,
+    timeUnknown: parsed.data.time_unknown,
+  };
+}
+
+/** messages.card.offer가 유효한 out 행을 알림 제안 카드로 읽는다(D-492). 아니면 null이라 말풍선으로 남는다 */
+function offerCard(
+  id: string,
+  direction: string,
+  body: string | null,
+  card: unknown,
+  nowMs: number,
+): LiveItem | null {
+  if (direction !== 'out' || !body) return null;
+  const view = offerView(card, nowMs);
+  if (!view) return null;
+  return {
+    id,
+    kind: 'offer',
+    text: body,
+    ref: view.ref,
+    op: view.op,
+    expiresAtMs: view.expiresAtMs,
+    state: view.done ? 'closed' : 'open',
+  };
+}
 
 /** 작업 목표의 첫 줄만 제목으로 쓴다(뒤에 붙는 `끝: …`·`학생 말: …`·`[첨부 파일 …]` 줄은 뺀다) */
 const titleOf = (goal: string | null) => goal?.split('\n')[0]?.trim() || '작업';
@@ -250,6 +359,11 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
       entries.push({ at, item: { kind: 'school_login', ...slCard, state: 'active' } });
       continue;
     }
+    const dsCard = deadlineSavedCard(m.id, m.direction, m.card_ref, m.card);
+    if (dsCard) {
+      entries.push({ at, item: dsCard });
+      continue;
+    }
     const text = textOf(m);
     if (!text) continue;
     const taskId = m.card_ref?.startsWith(RESULT_REF) ? m.card_ref.slice(RESULT_REF.length) : null;
@@ -263,6 +377,8 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
       item:
         memoryChip(m.id, m.card) ??
         routineCard(m.id, m.card) ??
+        deadlinesCard(m.id, m.direction, m.card_ref, text) ??
+        offerCard(m.id, m.direction, m.body, m.card, nowMs) ??
         (taskId && done.has(taskId)
           ? resultItem(m.id, text, m.card)
           : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text }),
@@ -273,6 +389,13 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
       entries.push({
         at: at + 0.0005,
         item: { id: `lecture-${m.id}`, kind: 'lecture', recordingId: lecture },
+      });
+    // 제출 확인 카드(D-497): direction out 행의 card.submissions가 유효하면 말풍선 바로 아래에 붙는다
+    const submissions = m.direction === 'out' ? parseSubmissions(m.card) : null;
+    if (submissions)
+      entries.push({
+        at: at + 0.0005,
+        item: { id: `submissions-${m.id}`, kind: 'submissions', items: submissions },
       });
   }
   const taskAt = new Map<string, number>();
@@ -356,11 +479,13 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
       : x.at < y.at
         ? -1
         : 1;
-  const items = deriveSchoolLoginStates(
-    collapseRoutines(groupBubbles(entries.sort(order))),
-    loginResults,
-    schoolAccount,
-    nowMs,
+  const items = deriveOfferStates(
+    deriveSchoolLoginStates(
+      collapseRoutines(groupBubbles(entries.sort(order))),
+      loginResults,
+      schoolAccount,
+      nowMs,
+    ),
   );
   // 읽음은 학생이 보낸 가장 최근 말풍선 하나에만. 그 행의 read_at이 차 있을 때다.
   const lastMine = [...items].reverse().find((i) => i.kind === 'me');
@@ -393,8 +518,10 @@ function groupBubbles(sorted: Entry[]): LiveItem[] {
   let open = false;
   sorted.forEach(({ at, item }, k) => {
     const next = sorted[k + 1]?.item;
-    // 바로 뒤에 자기 카드(수업 카드)가 붙는 말풍선
-    const carded = next?.kind === 'lecture' && next.id === `lecture-${item.id}`;
+    // 바로 뒤에 자기 카드(수업 카드·제출 확인 카드)가 붙는 말풍선
+    const carded =
+      (next?.kind === 'lecture' && next.id === `lecture-${item.id}`) ||
+      (next?.kind === 'submissions' && next.id === `submissions-${item.id}`);
     const ok = item.kind === 'labre' && !carded && Number.isFinite(at) && !hasChip(item);
     const prev = out[out.length - 1];
     if (
@@ -471,6 +598,57 @@ function deriveSchoolLoginStates(
     out[i] = { ...item, state };
   }
   return out;
+}
+
+/** 제안 행 뒤에 학생 메시지(me)가 오면 그 제안은 closed로 닫는다(D-492). 뒤쪽부터 훑어 한 번에 판정 */
+function deriveOfferStates(items: LiveItem[]): LiveItem[] {
+  let seenStudent = false;
+  const out: LiveItem[] = new Array(items.length);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i]!;
+    if (item.kind === 'me') {
+      seenStudent = true;
+      out[i] = item;
+    } else if (item.kind === 'offer') {
+      out[i] = seenStudent && item.state === 'open' ? { ...item, state: 'closed' } : item;
+    } else {
+      out[i] = item;
+    }
+  }
+  return out;
+}
+
+/**
+ * 아직 열려 있는 알림 제안 중 가장 먼저 만료되는 시각(ISO). 없으면 null(D-492).
+ * ChatScreen이 useExpiryTick에 넘겨 만료 시각을 지나는 순간 buildLive를 다시 계산하게 한다.
+ */
+export function nextOfferExpiry(
+  s: Pick<ChatSnapshot, 'messages'>,
+  nowMs: number = Date.now(),
+): string | null {
+  let lastStudentAt = Number.NEGATIVE_INFINITY;
+  let lastStudentId = '';
+  for (const m of s.messages) {
+    if (m.direction !== 'in') continue;
+    const slRef = parseSchoolLoginRef(m.card_ref);
+    if (slRef?.kind === 'result') continue;
+    if (!textOf(m)) continue;
+    const at = timeOf(m.created_at);
+    if (at > lastStudentAt || (at === lastStudentAt && m.id > lastStudentId)) {
+      lastStudentAt = at;
+      lastStudentId = m.id;
+    }
+  }
+  let min = Number.POSITIVE_INFINITY;
+  for (const m of s.messages) {
+    if (m.direction !== 'out' || !m.body) continue;
+    const at = timeOf(m.created_at);
+    if (at < lastStudentAt || (at === lastStudentAt && m.id < lastStudentId)) continue;
+    const view = offerView(m.card, nowMs);
+    if (!view || view.done) continue;
+    if (view.expiresAtMs > nowMs && view.expiresAtMs < min) min = view.expiresAtMs;
+  }
+  return Number.isFinite(min) ? new Date(min).toISOString() : null;
 }
 
 /** 입력 중 말풍선을 보일지. typing_until이 미래이고, 마지막 메시지가 답(out)이 아닐 때만. */

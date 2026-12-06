@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -53,4 +53,54 @@ test('usage: 쓰기 모드는 기존 칸 옆에 whole만 더한다', () => {
   } finally {
     writeFileSync(metrics, lines.map((l) => l + '\n').join(''));
   }
+});
+
+// ---- 두 계정(~/.claude, ~/.claude-labre)을 --projects 없이 모두 센다 ----
+const runHome = (home, extra = []) => spawnSync('node', [new URL('../usage.mjs', import.meta.url).pathname, '--session', SID, '--round', '9999', '--since', '2026-11-16T00:00:00Z', '--until', T('12:00'), '--no-write', ...extra], { encoding: 'utf8', env: { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: '' } });
+const putAgent = (home, acct, name, rows) => {
+  const subs = join(home, acct, 'projects', '-p', SID, 'subagents');
+  mkdirSync(subs, { recursive: true });
+  writeFileSync(join(subs, name), jsonl(rows));
+};
+
+test('usage: --projects 없이 두 계정 기록을 합산하고 같은 message.id는 한 번만 센다', () => {
+  const home = mkdtempSync(join(tmpdir(), 'usage-home-'));
+  putAgent(home, '.claude', 'agent-a.jsonl', [user('SLICE:X-1'), asst('a1', 20000, T('02:00'))]);
+  putAgent(home, '.claude-labre', 'agent-b.jsonl', [user('SLICE:X-2'), asst('b1', 5000, T('02:00'))]);
+  // 같은 줄(같은 message.id)이 두 계정 폴더에 복사된 경우
+  putAgent(home, '.claude', 'agent-c.jsonl', [user('SLICE:X-3'), asst('dup', 3000, T('02:00'))]);
+  putAgent(home, '.claude-labre', 'agent-c.jsonl', [user('SLICE:X-3'), asst('dup', 3000, T('02:00'))]);
+  const r = runHome(home);
+  assert.equal(r.status, 0, r.stderr);
+  console.log(r.stdout.split('\n')[0]);
+  assert.match(r.stdout, /transcript 4개/);
+  assert.match(r.stdout, /슬라이스 3\b/);
+  assert.match(r.stdout, /몫\(실효 28k\)/); // 20k + 5k + 3k(같은 줄 중복 없음)
+});
+
+test('usage: 같은 파일을 두 이름으로 봐도(심볼릭 링크) 한 번만 센다', () => {
+  const home = mkdtempSync(join(tmpdir(), 'usage-home-'));
+  putAgent(home, '.claude', 'agent-a.jsonl', [user('SLICE:X-1'), asst('a1', 20000, T('02:00'))]);
+  symlinkSync(join(home, '.claude/projects/-p'), join(home, '.claude-copy-p-link'));
+  mkdirSync(join(home, '.claude-labre/projects'), { recursive: true });
+  symlinkSync(join(home, '.claude/projects/-p'), join(home, '.claude-labre/projects/-p'));
+  const r = runHome(home);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /transcript 1개/);
+  assert.match(r.stdout, /몫\(실효 20k\)/);
+});
+
+test('usage: 한쪽 계정만 있어도 오류 없이 센다', () => {
+  const home = mkdtempSync(join(tmpdir(), 'usage-home-'));
+  putAgent(home, '.claude-labre', 'agent-b.jsonl', [user('SLICE:X-2'), asst('b1', 5000, T('02:00'))]);
+  const r = runHome(home);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /몫\(실효 5k\)/);
+});
+
+test('usage: 후보 폴더가 하나도 없고 --projects도 없으면 알아볼 수 있는 오류', () => {
+  const home = mkdtempSync(join(tmpdir(), 'usage-home-'));
+  const r = runHome(home);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /projects/);
 });

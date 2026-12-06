@@ -20,6 +20,7 @@ import {
   dockApproval,
   focusTarget,
   isTyping,
+  nextOfferExpiry,
   tabBarHidden,
   taskStatusLine,
   type LiveItem,
@@ -268,32 +269,38 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
 
   // D-11: AI 데이터 공유 동의 전에는 보내지 않고 동의 화면을 연다. 동의하면 미뤄 둔 말을 이어서 보낸다.
   const { consent } = useConsent();
-  const [held, setHeld] = useState<string | null>(null);
+  const [held, setHeld] = useState<{ text: string; withAttachment: boolean } | null>(null);
   useEffect(() => {
     if (held === null || needsConsent(consent)) return;
     setHeld(null);
-    pushLive(held);
+    void pushLive(held.text, held.withAttachment);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consent, held]);
 
-  const pushLive = (text: string) => {
+  const pushLive = (text: string, withAttachment = true): Promise<boolean> => {
     if (!qa && needsConsent(consent)) {
-      setHeld(text);
+      setHeld({ text, withAttachment });
       router.push('/consent');
-      return;
+      return Promise.resolve(false);
     }
     setError(null);
     // 보내는 즉시 말풍선을 올린다. 서버 행이 오면 같은 키로 그 행이 되어 다시 등장하지 않는다.
     const p = newPending(serverRef.current, pendingsRef.current, text, ++pendingSeq.current);
     setPendings((prev) => [...prev, p]);
-    const send = live ? live.sendMessage(text, pending ? [pending] : []) : qa!.send(text);
-    send.then(
-      () => setPending(null),
+    const send = live
+      ? live.sendMessage(text, withAttachment && pending ? [pending] : [])
+      : qa!.send(text);
+    return send.then(
+      () => {
+        if (withAttachment) setPending(null);
+        return true;
+      },
       (e) => {
         setPendings((prev) => dropPending(prev, p.id));
         setError(
           e instanceof SecretBlockedError ? SECRET_REPLY : '보내지 못했어요. 다시 시도해 주세요.',
         );
+        return false;
       },
     );
   };
@@ -313,11 +320,14 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     setPending({ name: f.name, bytes, mimeType: f.mimeType });
   };
 
-  // 입력 중은 타임라인 맨 아래. 만료 시각에 맞춘 타이머 하나로 숨긴다.
+  // 입력 중·열린 알림 제안의 만료 시각에 맞춘 타이머로 지나면 다시 그린다.
+  const nowMs = Date.now();
+  const offerExpiry = snap ? nextOfferExpiry(snap, nowMs) : null;
   useExpiryTick(snap?.typingUntil);
+  useExpiryTick(offerExpiry);
   // D-250: 실계정 대화가 비어 있으면 Labre의 첫 말이 올 때까지 최대 8초 같은 입력 중 점을 보인다(목 모드·QA는 제외).
   const welcomeWait = useWelcomeWait(welcomeWaitOn(live !== null, qa !== null, demoState), snap);
-  const typing = (snap ? isTyping(snap, Date.now()) : false) || welcomeWait;
+  const typing = (snap ? isTyping(snap, nowMs) : false) || welcomeWait;
 
   // 목록 항목: 서버 타임라인 + 보낸 직후 말풍선 + 입력 중. 키와 객체는 바뀐 부분만 바뀐다(chatMotion).
   const [pendings, setPendings] = useState<Pending[]>([]);
@@ -365,8 +375,10 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   }, [isFocused, reloadVault, loginCtl]);
   const schoolAccount = bound && vaultItems ? schoolAccountOf(vaultItems) : null;
   const serverItems = useMemo(
-    () => (snap ? buildLive({ ...snap, schoolAccount }) : []),
-    [snap, schoolAccount],
+    () => (snap ? buildLive({ ...snap, schoolAccount }, nowMs) : []),
+    // offerExpiry는 열린 알림 제안이 만료 시각을 넘을 때 바뀌어 buildLive를 다시 계산하게 한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [snap, schoolAccount, offerExpiry],
   );
   const serverRef = useRef(serverItems);
   serverRef.current = serverItems;
@@ -461,13 +473,14 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newestId]);
 
-  const push = (text: string) => {
+  const push = (text: string, withAttachment = true): Promise<boolean> => {
     stickNext.current = true;
-    if (live || qa) return pushLive(text);
+    if (live || qa) return pushLive(text, withAttachment);
     setItems((prev) => [...prev, { id: `u${prev.length}`, kind: 'me', text }]);
     answer(text, data, data).then((reply) =>
       setItems((prev) => [...prev, { id: `a${prev.length}`, kind: 'labre', text: reply }]),
     );
+    return Promise.resolve(true);
   };
 
   // 응답한 카드는 대화 문장으로 바꿔 다시 누를 수 없게 한다.
@@ -566,6 +579,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       openLive: (taskId) => routerRef.current.push(liveHref(taskId) as never),
       respond,
       cancelTask: (taskId) => void live?.cancelTask(taskId),
+      send: (text) => pushRef.current(text, false),
       docked: dockedTask === null ? null : { taskId: dockedTask || null },
       schoolLogin,
     }),

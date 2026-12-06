@@ -1,19 +1,14 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 25개
+// 남긴 것: 시험 이름 20개
 // describe: admitsMiss: 잘못을 인정하는 말
 //   it: 인정: %s
 //   it: 인정 아님: %s
-//   it: dropAdmissions는 인정 문장만 빼고 다 빠진 말풍선은 없앤다
 // describe: (가) 같은 도구를 다시 부르면 직전에 보여 준 목록과의 차이를 싣는다
 //   it: 같으면 same_as_last_shown 참, added·removed 비고, 범위 바로 밖 가장 가까운 항목 하나(next_outside) [고치기 전 실패: 칸 없음]
 //   it: 달라졌으면 same_as_last_shown 거짓과 added 번호, next_outside 없음
 // describe: (가) 출결 목록도 직전에 보여 준 것과 같은지 싣고 인정 검사를 건다
-//   it: 같으면 same_as_last_shown 참이고 인정은 되돌린다(출결은 기간 축이 없어 next_outside 없음)
 //   it: 과목별 수가 바뀌었으면 same_as_last_shown 거짓이고 인정은 그대로
 // describe: (나) 다시 읽은 목록이 같은데 잘못을 인정하면 한 번 되돌린다
-//   it: 되돌림 사유와 안내, 고친 답이 나간다 [고치기 전 실패: 인정이 그대로 나감]
-//   it: 되돌림 뒤에도 남으면 그 문장만 빼고 보낸다
-//   it: reply 없이 글로만 답해도(되돌릴 도구 호출 없음) 인정 문장만 빼고 보낸다
 //   it: (다) 차이가 실제로 있으면(added) 인정과 정정이 그대로 나간다
 //   it: 직전에 보여 준 목록이 없으면(처음 부름) 보지 않는다
 // describe: (라) 프롬프트 한 문장

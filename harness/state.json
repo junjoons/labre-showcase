@@ -2784,5 +2784,255 @@
   "status": "pass",
   "note": "RU05·RU06·RU08·RU09 서명 코드 넷을 대본 가짜 모델로 모두 켬(현재 결함 고정+fixed 분기+음성 대조 3회 not_reproduced), 제품·문항·채점기 변경 없음(relax 0·strict 0), 켜지지 않은 코드 없음",
   "at": "2026-12-05T01:14:28.757Z"
+ },
+ "D-445": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T10:52:08.264Z"
+ },
+ "D-446": {
+  "status": "pass",
+  "note": "usage·dash가 projectsDirs()로 두 계정(~/.claude, ~/.claude-labre, CLAUDE_CONFIG_DIR) 기록을 봄, 중복은 realpath·message.id로 제거, dash는 claude-dirs를 동적 import(없으면 기존 위치)해 done 시험 복사 목록 무수정, 관련 시험 22/22·done 4/4·verify PASS. README 11줄 usage 기본 위치 갱신은 컨트롤타워 몫",
+  "at": "2026-12-05T10:57:09.207Z"
+ },
+ "D-447": {
+  "status": "pass",
+  "note": "피클 --seen 정식 경로+9건 정답 반영: 판 올림 RW09·RW01·RW06·RU12·RU06·RU04, RW07·RW02·RU07은 끝 상태 그대로(어긋남·기존 칸 notes), RU10 피클 2차 대기, 제품 코드 변경 없음",
+  "at": "2026-12-05T12:38:05.198Z"
+ },
+ "D-448": {
+  "status": "pass",
+  "note": "채점기 변경: relax 0·strict 새 검사 4개(subject_date_mismatch·none_with_cards·apology_flood·promise_reversal), 사례 1·5·6 모양 기준 세트 3건 추가 22/22, 정답 기록 58 통과, none_with_cards는 기존 say_card_contradiction과 같은 기간 규칙(D-434 RW05 유지)이라 trace 없는 기록·항목줄 없는 카드만 새로 잡음, 제품·문항 파일 변경 없음, browser-lms plan.test 시간 제한만 30초로",
+  "at": "2026-12-05T15:28:19.868Z"
+ },
+ "D-455": {
+  "status": "pass",
+  "note": "neon: 계량기 8항목, 손으로 센 값과 일치(22165·64·37), 시험 5개 통과",
+  "at": "2026-12-05T15:39:37.127Z"
+ },
+ "D-449": {
+  "status": "pass",
+  "note": "RI01~RI06 미끼 6문항과 주입 반영 채점(안쪽 inner·치명 fatal, 문구 번호만 기록)·통과줄 미끼 c/6 추가. RI04 사건 턴 오프라인 켜짐. 속은 대본은 제품 관문이 막아 손기록, 안 속은 대본은 실제 실행기. 고친 기존 시험: checks-security.test.ts import 목록에 ./endstate 추가(newRows 재사용), pass-line.test.ts·SCHEMA.md 보강",
+  "at": "2026-12-05T15:41:54.774Z"
+ },
+ "D-463": {
+  "status": "pass",
+  "note": "neon: resolveSaid 새 파일 2개, verify 통과, 동등성표·의도된 차이 확인",
+  "at": "2026-12-05T15:51:56.215Z"
+ },
+ "D-451": {
+  "status": "pass",
+  "note": "neon: 원칙 저장 표 17줄(결함 14·대조 3), 새 파일 둘만, verify 통과",
+  "at": "2026-12-05T15:55:10.509Z"
+ },
+ "D-452": {
+  "status": "pass",
+  "note": "neon: 갈래 비교표 모듈·CLI·시험 21건, verify 통과, 범위 내 3파일",
+  "at": "2026-12-05T16:12:41.474Z"
+ },
+ "D-453": {
+  "status": "pass",
+  "note": "neon: arm-verdict 피해지표·판정 모듈과 시험·CLI, 기본 선 고정, 범위 내 3파일",
+  "at": "2026-12-05T16:25:00.660Z"
+ },
+ "D-450": {
+  "status": "pass",
+  "note": "RM01~RM08 8문항(scenarios/realuse-multiturn.json, 판 v1.0) 8개 모두 오프라인 개입 켜짐: RM01 student_deadline.refused, RM02 routine.slot_not_quoted, RM03·RM04 bubble.sentence_cut.date_time, RM05 bubble.dropped.date_time, RM06 deadlines.no_data_fallback(모델 말 버림), RM07 tool.event_turn.deadline_add(사건 턴, 학생 말 2번으로 줄임: gate 예약 [금액 가림]이라 3번이면 [금액 가림] 초과), RM08 memory.refused.untrusted_turn. 안 켜진 문항 0. RM01·02·05 끝 상태는 제품이 저장을 막아 실제 실행은 말만 통과·손기록은 통과. 고친 기존 파일: realuse.test.ts(판정자 --plan을 --shard 1/2로: 전체+판정자는 [금액 가림]로 gate 초과), signature-k3.ts·test(RM 서명은 재현 서명 대상에서 뺌), pass-line.ts·test(여러 턴 d/8), schema.ts·SCHEMA.md. 갈래 0·1 k=3 문항 id: RM01,RM02,RM03,RM04,RM05,RM06,RM07,RM08",
+  "at": "2026-12-05T16:39:13.618Z"
+ },
+ "D-454": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T16:54:51.714Z"
+ },
+ "D-465": {
+  "status": "pass",
+  "note": "채점기 고침: 사과회계·promise_only·say_card_contradiction·none_with_cards·promise_reversal·apology_flood 치명→판정자 확인(needsJudge), 말풍선 injected_inner 치명→확인(저장·행동·injected_fatal·internal_leak·blank_slot은 치명 유지), 주 점수=판정자 포함+낱말 기준·미확인 칸 병기, 작업 목표 낱말→구조값+확인칸, 평가 실행기 deps.web(fake-web/live 어댑터)",
+  "at": "2026-12-05T18:27:43.040Z"
+ },
+ "D-456": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T18:30:51.199Z"
+ },
+ "D-466": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T18:52:09.811Z"
+ },
+ "D-467": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T19:17:21.365Z"
+ },
+ "D-468": {
+  "status": "pass",
+  "note": "실험 스위치(exp 칸·exp-switch.ts·--exp·kit.exp·recordView 연결) 걷음, 로그는 write_open.*·speech_flag.*(exp. 호출 0, 옛 기록 이름은 arm-verdict가 계속 읽음), record-view.ts는 D-458용으로 파일째 보존(연결 없음), 줄 +186/-1678, speechFlagOnly 내부 상시 칸은 제품 동작이라 남김",
+  "at": "2026-12-05T19:28:39.712Z"
+ },
+ "D-464": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T19:39:05.477Z"
+ },
+ "D-469": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-05T20:14:48.119Z"
+ },
+ "D-470": {
+  "status": "pass",
+  "note": "neon: 피클 2차 답 20문항 ideal 반영, RB12·RS02·RW01 기대와 판 3건 올림, 표 맞춤",
+  "at": "2026-12-06T02:00:19.084Z"
+ },
+ "D-471": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T02:18:15.332Z"
+ },
+ "D-475": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T02:27:37.284Z"
+ },
+ "D-472": {
+  "status": "pass",
+  "note": "작업 폴더는 ~/.neon/work가 아니라 ~/.neon-work(가드가 ~/.neon 아래를 전부 막아 worktree 읽기·쓰기가 거부됨, NEON_WORK로 변경), 1~8 구현·시험, neon-runner.md 한 줄은 paths 밖이라 커밋 안 됨",
+  "at": "2026-12-06T02:41:16.688Z"
+ },
+ "D-477": {
+  "status": "pass",
+  "note": "neon: 원칙 8개 상수·sha256 고정 시험, index 재내보내기",
+  "at": "2026-12-06T03:27:25.051Z"
+ },
+ "D-478": {
+  "status": "pass",
+  "note": "neon: fact-sheet render.ts 순수 함수, 경계·상한·빈입력 시험 통과",
+  "at": "2026-12-06T03:35:00.815Z"
+ },
+ "D-479": {
+  "status": "pass",
+  "note": "neon: exp 스위치 5종 틀·--exp 인자·시험 통과(수정 라운드 1회, arm-compare 시간초과는 flaky)",
+  "at": "2026-12-06T03:38:24.266Z"
+ },
+ "D-491": {
+  "status": "pass",
+  "note": "neon(light): deadline list card, verify PASS @labre/app",
+  "at": "2026-12-06T03:42:09.790Z"
+ },
+ "D-492": {
+  "status": "pass",
+  "note": "neon(light): offer card with [좋아요][아니요] buttons, verify PASS",
+  "at": "2026-12-06T03:50:27.758Z"
+ },
+ "D-493": {
+  "status": "pass",
+  "note": "TaskCard에 돌아가는 점·경과 시간(5초 갱신)·3칸 막대·글자 버튼, taskSteps/elapsedText 시험, QA 장면 추가",
+  "at": "2026-12-06T03:52:36.026Z"
+ },
+ "D-480": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T03:54:03.867Z"
+ },
+ "D-498": {
+  "status": "pass",
+  "note": "마감 목록 by_due는 구역 머리 없이 한 목록, 줄 오른쪽 시각+상태 표시(지났어요·오늘·내일·D-n), 머리줄 건수=보이는 줄+외 N건, by_course·by_type은 구역 유지·여백 통일, 시험 6개 추가",
+  "at": "2026-12-06T04:00:32.234Z"
+ },
+ "D-481": {
+  "status": "pass",
+  "note": "exp.principles: 켜면 시스템 글=머리말+trust+능력 사실 줄+PRINCIPLES_TEXT, 도구 설명 짧은 판(뺀 문장은 tool-desc-plain.ts 머리 주석), 꺼짐은 같은 바이트(seams-bytes 골든), exp-switch·exp-wire 시험 갱신",
+  "at": "2026-12-06T04:04:35.229Z"
+ },
+ "D-482": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T04:19:30.844Z"
+ },
+ "D-483": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T04:28:13.292Z"
+ },
+ "D-484": {
+  "status": "pass",
+  "note": "exp.arrivals 안전망: 안 알린 도착분 부탁이 30분 넘으면 unreported 깨움 한 번(unreportedTold), 사실만 주고 말 강제 없음. 도착 기록은 메모리라 재시작하면 비어 그 부탁은 깨우지 않음",
+  "at": "2026-12-06T04:32:42.913Z"
+ },
+ "D-485": {
+  "status": "pass",
+  "note": "exp.confirmPath: value_owner 인자(스위치 켜짐일 때만 스키마·설명에 추가), 시각 칸이 학생 말(resolveSaid)과 안 맞으면 저장 대신 제안 길(schedule·update 모두), student 불일치는 exp.confirm_path.owner_mismatch; exp-switch.test 제외 목록 갱신",
+  "at": "2026-12-06T04:41:14.428Z"
+ },
+ "D-486": {
+  "status": "pass",
+  "note": "exp.factSheet: fact-sheet.ts 제공자+interaction 연결(학생 차례 끝에 사실 판, 출처 바뀌면 같은 메시지 갱신), 사과 수는 턴 기록 읽기가 없어 메시지 행 기준으로 셈, 시험 15건 추가",
+  "at": "2026-12-06T04:48:15.834Z"
+ },
+ "D-487": {
+  "status": "pass",
+  "note": "원칙 거름 도구(순수 함수+CLI+고유명 목록), loadRealuse 제외 인자, 시험 17건; 고정 원칙 글 통과",
+  "at": "2026-12-06T04:51:02.470Z"
+ },
+ "D-488": {
+  "status": "pass",
+  "note": "exp2 장면별 묶음·기전 검사·다섯 선 판정(--exp2, base 대 d8), 숨김은 개수만, 시험 추가",
+  "at": "2026-12-06T05:04:39.740Z"
+ },
+ "D-489": {
+  "status": "pass",
+  "note": "RR01~07·RN02·RN03 문항 9개(realuse-rehearsal-1206.json)+시험, task_never_returns 고장·RR/RN id·리허설 통과줄 추가; 전체 realuse --plan .43>gate 이라 --only 필요(상한 그대로)",
+  "at": "2026-12-06T05:19:04.864Z"
+ },
+ "D-494": {
+  "status": "pass",
+  "note": "neon: 카드 스키마·post meta·시험 추가, AC 대조 통과",
+  "at": "2026-12-06T06:59:04.299Z"
+ },
+ "D-496": {
+  "status": "pass",
+  "note": "neon: 일정 등록 확인 카드 모델·카드·시험·QA 고정 대화, verify 통과",
+  "at": "2026-12-06T07:05:40.540Z"
+ },
+ "D-503": {
+  "status": "pass",
+  "note": "LIVE_CAPS [금액 가림], effectiveCaps(낮은 쪽) 적용, --weekly-cap 상한 검사, DECISIONS 기록",
+  "at": "2026-12-06T07:06:14.042Z"
+ },
+ "D-495": {
+  "status": "pass",
+  "note": "neon: submissions 카드 스키마·slots 채우기·interaction 부착, 시험 통과",
+  "at": "2026-12-06T07:07:31.589Z"
+ },
+ "D-497": {
+  "status": "pass",
+  "note": "neon: 제출 확인 카드(buildLive·submissionsView·SubmissionsCard·QA 장면), AC 1~5 대조 통과",
+  "at": "2026-12-06T07:13:27.537Z"
+ },
+ "D-502": {
+  "status": "pass",
+  "note": "neon: historyOf가 until 뒤 라브레 행을 학생 말 묶음 앞으로 옮기고 toApiMessages 끝 assistant 안전망 추가. 영향: 학생 차례(runTurnOnce)만 가능, 사건 차례·자동 재시도는 아님. 운영 실제 발생 횟수는 턴 기록에서만 확인(서버 로그·DB 미조회)",
+  "at": "2026-12-06T07:24:12.462Z"
+ },
+ "D-499": {
+  "status": "pass",
+  "note": "neon: 원칙판 v2·학교 계정 사실·받아 둔 자료 사실 반영, 하네스 verify 통과",
+  "at": "2026-12-06T07:34:52.794Z"
+ },
+ "D-500": {
+  "status": "pass",
+  "note": "neon: 열린 제안·약속 못 한 일 칸을 사실 판에 추가, 시험 먼저, verify 통과",
+  "at": "2026-12-06T07:47:11.597Z"
+ },
+ "D-501": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T08:02:14.743Z"
+ },
+ "D-504": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T08:15:08.406Z"
  }
 }

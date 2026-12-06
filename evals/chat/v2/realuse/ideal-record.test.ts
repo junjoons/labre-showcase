@@ -23,7 +23,7 @@
 //   it: 표는 여섯 저장소 모두에 있고 문항이 쓰는 칸이 모두 들어 있다(실제 쓰는 문항 칸 중 표에 없는 것은 시험 목록에 이유와 함께 선다)
 //   it: 요청 상태 state 표와 topic 낱말 표가 실제 코드 값을 담는다(읽기 근거)
 //   it: 옛 RW01 모양(routines time~13:00)은 unreachable_key로 표시되고 정답 기록 점검이 실패한다
-//   it: 고친 RW01 모양(student_items due_date 13:00)은 도달 불가가 없고 정답 기록이 통과한다
+//   it: 고친 RW01 모양(student_items due_date 13:00 + offers/routines 대안)은 도달 불가가 없고 정답 기록이 offers 대안으로 통과한다
 //   it: 옛 RU12 모양(topic 정확히 exam_dates)은 실제 topic 모양과 맞지 않아 정답 기록이 통과하지 못한다
 //   it: 고친 RU12 모양(topic~ notice)은 도달 불가가 없고, 실제 topic 모양(쉼표로 이은 종류)과 정확히 같음도 정렬되어 있으면 닿는다
 //   it: 요청 상태 state가 없는 값(finished)이면 도달 불가다

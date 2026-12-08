@@ -1,4 +1,4 @@
-import type { ChatSnapshot, TaskRow } from '../../data/supabase/chatTypes';
+import type { ChatSnapshot, ChatTable, TaskRow } from '../../data/supabase/chatTypes';
 import type { ApprovalRow } from '../../data/supabase/chatTypes';
 import {
   parseSchoolLoginRef,
@@ -16,10 +16,12 @@ import {
   parseSubmissions,
   type SubmissionItem,
 } from '../../../../../packages/shared/src/schema/submissions-card';
+import { groupWorkSteps, mergeStep } from '../../data/supabase/workSteps';
 import { approvalView, orderDoneOf, type ApprovalValue, type OrderDoneLine } from './approvalView';
 import { parseDeadlineList, type DeadlineListSection } from './cards/deadlineListModel';
 import { offerView, type OfferOp, type OfferState } from './cards/offerCardModel';
 import { parseMarkdown } from './markdown';
+import { buildStepsView, type StepsView } from './steps/stepsModel';
 
 export type { ChatSnapshot };
 
@@ -140,8 +142,25 @@ export type LiveItem =
       kind: 'submissions';
       items: SubmissionItem[];
     }
+  /** 라브레가 한 일(D-544). 일(work_ref) 하나당 한 행. view는 코드가 쓴 사실만 담고 시계를 안 쓴다 */
+  | {
+      id: string;
+      kind: 'steps';
+      workRef: string;
+      view: StepsView;
+      taskId: string | null;
+      /** 이 묶음이 맡은 돌고 있는 작업의 열기·중지용 최소 값(D-549). 시계 값은 넣지 않는다 */
+      task?: StepsTask;
+    }
   /** 화면이 맨 아래에 붙이는 입력 중 말풍선. buildLive는 만들지 않는다 */
   | { id: string; kind: 'typing' };
+
+/** 'steps' 행이 작업 진행 카드를 대신할 때 열기·중지 판정에 쓰는 최소 값(시계 값 없음). */
+export interface StepsTask {
+  taskId: string;
+  live: boolean;
+  stalled: boolean;
+}
 
 /** id가 같으면 바꾸고 없으면 붙인다. Realtime 행을 목록에 합친다. */
 export function mergeRow<T extends { id: string | number }>(rows: T[], row: T): T[] {
@@ -330,6 +349,45 @@ function resultItem(id: string, text: string, card: unknown): LiveItem {
 }
 
 /**
+ * 일(work_ref)마다 '한 일' 행 하나(D-544). 자리 시각 = 첫 행의 at. 학생 말에서 시작한 일('m:'+메시지 id)은
+ * 서버 시각 오차로 줄이 자기 학생 말보다 위로 가지 않게 그 말의 created_at + 1ms 이상으로 둔다.
+ * 줄이 하나도 없는 묶음은 행을 만들지 않는다.
+ */
+function stepsEntries(
+  s: LiveInput,
+  nowMs: number,
+): { entries: Entry[]; coveredTaskIds: Set<string> } {
+  const coveredTaskIds = new Set<string>();
+  if (!s.workSteps || s.workSteps.length === 0) return { entries: [], coveredTaskIds };
+  const created = new Map(s.messages.map((m) => [m.id, timeOf(m.created_at)]));
+  const entries: Entry[] = [];
+  for (const g of groupWorkSteps(s.workSteps)) {
+    const view = buildStepsView(g);
+    if (view.lines.length === 0) continue;
+    for (const id of view.taskIds) coveredTaskIds.add(id);
+    const running = stepsRunningTask(s, view.taskIds, nowMs);
+    const task: StepsTask | undefined = running
+      ? { taskId: running.id, ...taskScreen(s, running.id, nowMs) }
+      : undefined;
+    let at = timeOf(g.steps[0]!.at);
+    const anchor = g.workRef.startsWith('m:') ? created.get(g.workRef.slice(2)) : undefined;
+    if (anchor !== undefined && Number.isFinite(anchor)) at = Math.max(at, anchor + 1);
+    entries.push({
+      at,
+      item: {
+        id: `steps:${g.workRef}`,
+        kind: 'steps',
+        workRef: g.workRef,
+        view,
+        taskId: running?.id ?? view.taskIds[0] ?? null,
+        ...(task ? { task } : {}),
+      },
+    });
+  }
+  return { entries, coveredTaskIds };
+}
+
+/**
  * 실제 행을 대화 항목으로. 메시지와 작업·승인 카드를 생성 시각 하나로 합친 단일 타임라인이다(같은 시각이면 id 순).
  * 워커 방향은 in/out이다. 승인 행에는 시각이 없어 자기 작업의 생성 시각 바로 뒤에 두고, 작업을 못 찾으면 끝에 둔다.
  */
@@ -398,6 +456,7 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
         item: { id: `submissions-${m.id}`, kind: 'submissions', items: submissions },
       });
   }
+  const steps = stepsEntries(s, nowMs);
   const taskAt = new Map<string, number>();
   for (const t of s.tasks) {
     const title = titleOf(t.goal);
@@ -426,7 +485,7 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
         at: ended,
         item: { id: `cancel-${t.id}`, kind: 'labre', text: `${title}을 멈췄어요.`, plain: true },
       });
-    else {
+    else if (!steps.coveredTaskIds.has(t.id)) {
       entries.push({
         at: created,
         item: {
@@ -469,13 +528,19 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
     const created = a.task_id ? taskAt.get(a.task_id) : undefined;
     entries.push({ at: created === undefined ? Number.POSITIVE_INFINITY : created + 0.001, item });
   }
+  entries.push(...steps.entries);
+  // 같은 시각이면 말풍선·카드가 먼저, '한 일' 행이 그다음(D-544)
+  const stepsFirst = (x: Entry, y: Entry) =>
+    Number(x.item.kind === 'steps') - Number(y.item.kind === 'steps');
   const order = (x: Entry, y: Entry) =>
     x.at === y.at
-      ? x.item.id < y.item.id
-        ? -1
-        : x.item.id > y.item.id
-          ? 1
-          : 0
+      ? stepsFirst(x, y) !== 0
+        ? stepsFirst(x, y)
+        : x.item.id < y.item.id
+          ? -1
+          : x.item.id > y.item.id
+            ? 1
+            : 0
       : x.at < y.at
         ? -1
         : 1;
@@ -667,6 +732,31 @@ export function typingChange(c: { type: string; record: Record<string, unknown> 
   return c.type === 'DELETE' ? null : ((c.record.typing_until as string | null) ?? null);
 }
 
+/** Realtime 행 하나를 대화 상태에 합친다. 모르는 표의 행은 상태를 그대로 둔다. */
+export function applyChatChange(
+  s: ChatSnapshot,
+  c: { table: ChatTable | string; type: string; record: Record<string, unknown> },
+): ChatSnapshot {
+  switch (c.table) {
+    case 'messages':
+    case 'tasks':
+    case 'approvals':
+      return {
+        ...s,
+        [c.table]: mergeRow(
+          s[c.table] as { id: string | number }[],
+          c.record as { id: string | number },
+        ),
+      };
+    case 'conversation_state':
+      return { ...s, typingUntil: typingChange(c) };
+    case 'work_steps':
+      return { ...s, workSteps: mergeStep(s.workSteps ?? [], c.record) };
+    default:
+      return s;
+  }
+}
+
 /** 푸시 탭이 가리키는 작업의 카드. 승인 카드가 있으면 그것, 없으면 그 작업의 가장 최근 카드. */
 export function focusTarget(items: LiveItem[], taskId: string): string | null {
   const mine = items.filter((i) => 'taskId' in i && i.taskId === taskId);
@@ -775,6 +865,22 @@ export function taskRunning(
 ): boolean {
   const task = s.tasks.find((t) => t.id === taskId);
   return Boolean(task && ACTIVE.has(task.status) && !taskScreen(s, taskId, nowMs).stalled);
+}
+
+/** 한 일 묶음의 taskIds 중 tasks 표에서 돌고 있는(taskRunning) 가장 최근 작업(D-549). 없으면 null */
+export function stepsRunningTask(
+  s: Pick<ChatSnapshot, 'tasks' | 'approvals'>,
+  taskIds: readonly string[],
+  nowMs: number = Date.now(),
+): TaskRow | null {
+  let best: TaskRow | null = null;
+  for (const id of taskIds) {
+    if (!taskRunning(s, id, nowMs)) continue;
+    const task = s.tasks.find((t) => t.id === id);
+    if (!task) continue;
+    if (!best || timeOf(task.created_at) > timeOf(best.created_at)) best = task;
+  }
+  return best;
 }
 
 /** 작업 카드의 한 줄 상태(단계 목록 대신, D-262). 살아 있는 넘겨받기가 있으면 학생 차례(D-296). 멈춘 작업은 null이라 아래 넘겨받기 카드 한 곳에서만 멈춤 안내(D-295) */

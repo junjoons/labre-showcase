@@ -26,3 +26,30 @@ export function studentDeadlineSavedText({
   const parts = [cleanCourse, cleanTitle, when].filter(Boolean);
   return `마감으로 적어 뒀어요: ${parts.join(' · ')}`;
 }
+
+/** 외부 글 가까이에서 쓴 마감의 카드 꼬리(D-515). 사유는 이 한 가지로만 표시한다(웹·강의 구분은 시연 뒤) */
+export const STUDENT_DEADLINE_FOUND_TAIL = '공지에서 찾음';
+
+export interface StudentDeadlineCardLineInput extends StudentDeadlineSavedInput {
+  /** 외부 출처 행(user_items.reason '공지에서 찾음')이면 꼬리를 붙인다 */
+  external?: boolean;
+}
+
+/**
+ * 카드 첫 줄(D-515, 주인 링 안). 1인칭 확인 줄('적어 뒀어요')을 대신해 카드 행의 본문으로만 올라간다.
+ * 날짜·시각·요일을 맨 앞에 두고(DB 저장값으로만 만든다), 제목은 따옴표 칸에 가둔다(안의 따옴표는 작은따옴표로). 출처 꼬리는 코드가 제목 칸 밖에 붙인다.
+ */
+export function studentDeadlineCardLine({
+  title,
+  course,
+  dueAt,
+  timeUnknown = false,
+  external = false,
+}: StudentDeadlineCardLineInput): string {
+  const at = new Date(dueAt);
+  const when = timeUnknown ? formatDay(seoulYmd(at), at, 'short') : shortWhen(at);
+  const cleanCourse = course ? oneLine(course) : '';
+  const quoted = `“${oneLine(title).replace(/["“”「」]/g, "'")}”`;
+  const parts = [when, cleanCourse, quoted, ...(external ? [STUDENT_DEADLINE_FOUND_TAIL] : [])];
+  return parts.filter(Boolean).join(' · ');
+}

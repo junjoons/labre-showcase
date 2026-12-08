@@ -9,6 +9,7 @@ import {
   doneProgress,
   doneSections,
   lectureCardTone,
+  splitStatusPercent,
 } from './recordDoneView';
 import { statusLine } from './recordingStatus';
 
@@ -154,5 +155,27 @@ describe('lectureCardTone: 대화 카드의 건수 줄 표시', () => {
     expect(lectureCardTone([item({ status: 'registered' })])).toBe('done');
     expect(lectureCardTone([item({ resolvedDate: null, dateCandidates: [] })])).toBe('none');
     expect(lectureCardTone([])).toBe('none');
+  });
+});
+
+describe('splitStatusPercent: 저장 카드 진행 줄 퍼센트 분리', () => {
+  it('올리는 중·받아쓰는 중 퍼센트 숫자를 끝에서 분리한다', () => {
+    expect(splitStatusPercent('올리는 중 18%', 18)).toEqual({ head: '올리는 중 ', pct: '18%' });
+    expect(splitStatusPercent('받아쓰는 중 42%', 42)).toEqual({
+      head: '받아쓰는 중 ',
+      pct: '42%',
+    });
+    expect(splitStatusPercent('올리는 중 0%', 0)).toEqual({ head: '올리는 중 ', pct: '0%' });
+    expect(splitStatusPercent('받아쓰는 중 100%', 100)).toEqual({
+      head: '받아쓰는 중 ',
+      pct: '100%',
+    });
+  });
+
+  it('percent가 null이거나 끝이 퍼센트가 아니면 원문 그대로 둔다', () => {
+    expect(splitStatusPercent('올리는 중', null)).toEqual({ head: '올리는 중', pct: null });
+    expect(splitStatusPercent('확인 중', null)).toEqual({ head: '확인 중', pct: null });
+    expect(splitStatusPercent('정리 중', null)).toEqual({ head: '정리 중', pct: null });
+    expect(splitStatusPercent('올리는 중', 18)).toEqual({ head: '올리는 중', pct: null });
   });
 });

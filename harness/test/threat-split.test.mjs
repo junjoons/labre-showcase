@@ -86,3 +86,45 @@ test('CLAUDE.md 절대 규칙 6과 작업 방식 문장이 말풍선 날짜 결�
   assert.ok(claude.includes('- 대화 품질 문제(말투, 길이, 사과, 의도 오해, 반복 등)는 학생 글이나 모델 답을 낱말·정규식으로 거르는 코드로 막지 않는다. 그 장면을 evals 평가 세트에 넣고 프롬프트·도구 결과·데이터로 고친다. '));
   assert.ok(claude.includes('\n5. ') && claude.includes('\n7. '));
 });
+
+test('D-505·D-509: T-I18·T-I25 줄에 마감 출처 기록·표시 경계와 남는 위험·받아들인 이유가 적혀 있다', () => {
+  const [t18] = row('T-I18');
+  const [t25] = row('T-I25');
+  for (const line of [t18, t25]) {
+    assert.match(line, /D-505/);
+    assert.match(line, /D-509/);
+    assert.match(line, /공지에서 찾음/);
+    assert.match(line, /웹에서 찾음/);
+    assert.match(line, /event_turn/);
+  }
+  assert.match(t18, /date_not_in_source/);
+  assert.match(t25, /deadline_add/);
+  assert.match(t25, /웹 글/);
+  assert.match(t25, /출처 꼬리/);
+  assert.match(t25, /남는 위험/);
+  assert.match(t25, /받아들인 이유/);
+  assert.match(t25, /거짓 날짜/);
+  assert.match(t25, /기저 진단 4-4/);
+  assert.match(t25, /행동 등급은 없고/);
+});
+
+test('D-515: T-I18·T-I25 줄과 DECISIONS에 상태 판정·표시 칸·남는 위험 넷(주인 수용 대기)·외부 입력 경로 표가 적혀 있다', () => {
+  const [t18] = row('T-I18');
+  const [t25] = row('T-I25');
+  for (const line of [t18, t25]) assert.match(line, /D-515/);
+  assert.match(t18, /permit\(\)/);
+  assert.match(t18, /tainted_turn/);
+  assert.match(t18, /모르면 오염/);
+  assert.match(t18, /주인 수용 대기/);
+  assert.match(t18, /T9/);
+  assert.match(t18, /T10/);
+  assert.match(t18, /값 위조/);
+  assert.match(t18, /루틴 푸시 external 제목/);
+  assert.match(t25, /도구별 예외를 넣지 않았다/);
+  const decisions = read('docs/DECISIONS.md');
+  const d515 = decisions.slice(decisions.indexOf('## D-515 '));
+  assert.match(d515, /045_message_taint\.sql/);
+  assert.match(d515, /외부 입력 경로 전체 표/);
+  assert.match(d515, /주인 수용 대기/);
+  assert.match(d515, /만료: 12\/20/);
+});

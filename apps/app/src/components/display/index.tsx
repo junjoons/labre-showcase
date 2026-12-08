@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, useTheme } from '../../theme';
 import { GlassCircle } from '../glass';
@@ -158,6 +158,8 @@ export function Button({
   title,
   onPress,
   disabled,
+  style,
+  textStyle,
 }: {
   variant?: ButtonVariant;
   /** block(기본): 한 줄 전체. card: 카드 안에 나란히(같은 너비, 두 줄까지). inline: 글 길이만큼 왼쪽. */
@@ -165,6 +167,8 @@ export function Button({
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
 }) {
   const { colors } = useTheme();
   const base = buttonStyle({ variant, layout, disabled }, colors);
@@ -174,9 +178,16 @@ export function Button({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => buttonStyle({ variant, layout, disabled, pressed }, colors).box}
+      style={({ pressed }) => [
+        buttonStyle({ variant, layout, disabled, pressed }, colors).box,
+        style,
+      ]}
     >
-      <Text variant={base.variant} numberOfLines={base.numberOfLines} style={base.text}>
+      <Text
+        variant={base.variant}
+        numberOfLines={base.numberOfLines}
+        style={[base.text, textStyle]}
+      >
         {title}
       </Text>
     </Pressable>

@@ -1,4 +1,4 @@
-import { weekStart } from '../../../../packages/shared/src/date/seoul';
+import { semesterStart, weekStart } from '../../../../packages/shared/src/date/seoul';
 import type { SchoolLoginResult } from '../../../../packages/shared/src/schema/school-login-card';
 import { expandWeekReminders, type ReminderRoutineRow } from '../features/week/reminderWeek';
 import type {
@@ -9,6 +9,7 @@ import type {
   MemoryItem,
   MemoryOverview,
   MemorySettings,
+  OverdueSummary,
   Profile,
   ServiceStatus,
   UsageToday,
@@ -28,6 +29,7 @@ import {
   type SignedPart,
   type StoredPart,
 } from './recordings';
+import { collectScheduleReminders, seoulRangeBounds } from './scheduleRange';
 
 const SEED: DeadlineItem[] = [
   {
@@ -137,15 +139,24 @@ const MOCK_WEEK_REMINDERS: readonly ReminderRoutineRow[] = [
   },
 ];
 
+/** 목 시드 항목. 마감일 없는 행(undated)은 ymd·time을 생략할 수 있고, discarded는 서버 status '폐기'에 해당한다. */
+export type MockSeedItem = Omit<DeadlineItem, 'ymd' | 'time'> & {
+  ymd?: string;
+  time?: string;
+  discarded?: boolean;
+};
+
 /** 시험·QA용 대체 데이터. 없으면 기본 3/2 주 샘플. */
 export interface MockData {
-  seed?: DeadlineItem[];
+  seed?: MockSeedItem[];
   /** ISO 또는 null(동기화 기록 없음) */
   lastSync?: string | null;
   /** 기억 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaMemories). */
   memories?: MemoryOverview;
   /** 루틴 화면 데이터. 없으면 비어 있다(QA 픽스처는 qaRoutines). */
   routines?: RoutineItem[];
+  /** 일정 탭 리마인더 목 샘플. 없으면 기본 MOCK_WEEK_REMINDERS. */
+  weekReminders?: readonly ReminderRoutineRow[];
   /** 서비스 상태. 없으면 켜져 있고 일시정지 아님. */
   status?: ServiceStatus;
   /** 오늘 사용량(D-252). 없으면 보기 좋은 고정값, null이면 모름. */
@@ -172,9 +183,26 @@ type MockRecording = { row: RecordingCreate; createdAt: number };
 
 const NO_SETTINGS: MemorySettings = { deadlineLine: null, replyTone: 'haeyo' };
 const UNDO_WINDOW_MS = 24 * 3600_000;
+const OVERDUE_LIMIT = 3;
+
+type StoredMockDeadline = DeadlineItem & { discarded?: boolean };
+
+function normalizeSeed(d: MockSeedItem): StoredMockDeadline {
+  if (d.undated === true || !d.ymd) {
+    return { ...d, ymd: '', time: '', undated: true };
+  }
+  const copy: StoredMockDeadline = { ...d, ymd: d.ymd, time: d.time ?? '' };
+  delete copy.undated;
+  return copy;
+}
+
+function toPublicDeadline(d: StoredMockDeadline): DeadlineItem {
+  const { discarded: _discarded, ...item } = d;
+  return item;
+}
 
 export class MockProvider implements DataProvider {
-  private deadlines: DeadlineItem[];
+  private deadlines: StoredMockDeadline[];
   private consent: AiConsent | null = null;
   private memories: MemoryItem[];
   private deleted: { item: MemoryItem; at: number }[] = [];
@@ -189,7 +217,7 @@ export class MockProvider implements DataProvider {
     private profile: Profile = { name: '김한양', department: '융합전자공학부', grade: 1 },
     private readonly data: MockData = {},
   ) {
-    this.deadlines = (data.seed ?? SEED).map((d) => ({ ...d }));
+    this.deadlines = (data.seed ?? SEED).map(normalizeSeed);
     this.memories = (data.memories?.items ?? []).map((m) => ({ ...m }));
     this.routines = (data.routines ?? []).map((r) => ({ ...r }));
   }
@@ -241,11 +269,17 @@ export class MockProvider implements DataProvider {
 
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {
     const inWeek = this.deadlines.filter(
-      (d) => !d.reported && weekStart(new Date(`${d.ymd}T12:00:00+09:00`)) === start,
+      (d) =>
+        !d.discarded &&
+        !d.reported &&
+        d.submitted !== true &&
+        !d.undated &&
+        d.ymd !== '' &&
+        weekStart(new Date(`${d.ymd}T12:00:00+09:00`)) === start,
     );
-    const sorted = [...inWeek].sort((a, b) =>
-      `${a.ymd}${a.time}`.localeCompare(`${b.ymd}${b.time}`),
-    );
+    const sorted = [...inWeek]
+      .sort((a, b) => `${a.ymd}${a.time}`.localeCompare(`${b.ymd}${b.time}`))
+      .map(toPublicDeadline);
     return {
       start,
       deadlines: sorted.filter((d) => d.tag !== '변경' && d.tag !== '확인 필요'),
@@ -258,7 +292,7 @@ export class MockProvider implements DataProvider {
     const from = new Date(`${start}T00:00:00+09:00`);
     const to = new Date(from.getTime() + 7 * DAY_MS);
     return expandWeekReminders(
-      MOCK_WEEK_REMINDERS,
+      this.data.weekReminders ?? MOCK_WEEK_REMINDERS,
       [],
       from.toISOString(),
       to.toISOString(),
@@ -266,9 +300,62 @@ export class MockProvider implements DataProvider {
     );
   }
 
+  async getSchedule(fromYmd: string, toYmd: string): Promise<DeadlineItem[]> {
+    if (!seoulRangeBounds(fromYmd, toYmd)) return [];
+    return this.deadlines
+      .filter(
+        (d) =>
+          !d.discarded &&
+          !d.reported &&
+          !d.undated &&
+          d.ymd !== '' &&
+          d.ymd >= fromYmd &&
+          d.ymd <= toYmd,
+      )
+      .sort((a, b) => `${a.ymd}${a.time}`.localeCompare(`${b.ymd}${b.time}`))
+      .map(toPublicDeadline);
+  }
+
+  async getOverdue(): Promise<OverdueSummary> {
+    const now = this.clock.now();
+    const nowMs = now.getTime();
+    const semStartMs = Date.parse(`${semesterStart(now)}T00:00:00+09:00`);
+    const overdue: { item: StoredMockDeadline; dueMs: number }[] = [];
+    for (const d of this.deadlines) {
+      if (d.discarded || d.reported || d.submitted === true || d.undated || !d.ymd) continue;
+      if (d.itemKind !== 'assignment' && d.itemKind !== 'discussion') continue;
+      const dueMs = Date.parse(`${d.ymd}T${d.time || '23:59'}:00+09:00`);
+      if (Number.isNaN(dueMs) || dueMs < semStartMs || dueMs >= nowMs) continue;
+      overdue.push({ item: d, dueMs });
+    }
+    overdue.sort((a, b) => b.dueMs - a.dueMs || a.item.id.localeCompare(b.item.id));
+    return {
+      items: overdue.slice(0, OVERDUE_LIMIT).map((x) => toPublicDeadline(x.item)),
+      total: overdue.length,
+    };
+  }
+
+  async getUndated(): Promise<DeadlineItem[]> {
+    return this.deadlines
+      .filter(
+        (d) =>
+          !d.discarded &&
+          !d.reported &&
+          d.submitted !== true &&
+          d.undated === true &&
+          (d.itemKind === 'assignment' || d.itemKind === 'discussion'),
+      )
+      .map(toPublicDeadline)
+      .sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+  }
+
+  getScheduleReminders(fromYmd: string, toYmd: string): Promise<WeekReminder[]> {
+    return collectScheduleReminders(fromYmd, toYmd, (monday) => this.getWeekReminders(monday));
+  }
+
   async getDeadline(id: string): Promise<DeadlineItem | null> {
     const d = this.deadlines.find((x) => x.id === id);
-    return d ? { ...d } : null;
+    return d ? toPublicDeadline(d) : null;
   }
 
   async reportNotApplicable(id: string, reason: ReportReason): Promise<void> {

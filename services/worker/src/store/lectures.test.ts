@@ -1,10 +1,11 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 22개
+// 남긴 것: 시험 이름 23개
 // describe: createSupabaseLectures
 //   it: claim_lecture_notes로 집고 행을 읽는다
 //   it: 구간은 idx 순서로 1000개씩 끝까지 읽는다
 //   it: 녹음 상태를 바꾸면 updated_at을 같이 쓴다
 //   it: LMS 항목은 그 학생의 kind=lms만 읽는다
+//   it: LMS 항목은 마감 없는 행을 뒤로 정렬한다(D-564)
 //   it: 저장은 lecture_notes_save 하나로 하고 true일 때만 true
 //   it: 오류는 동작 코드만 싣고 uuid가 아닌 id는 거부한다
 // describe: createSupabaseLectureRegister(D-219)

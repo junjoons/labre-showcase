@@ -3,6 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatSnapshot, MessageRow } from '../../data/supabase/chatTypes';
 import { QA_TASK_SNAPSHOTS } from './cards/qaTaskScene';
+import {
+  qaStepsFixed,
+  qaStepsInitialScrollUp,
+  qaStepsSeconds,
+  readQaSteps,
+  stepsSnapshotAt,
+  QA_STEPS_BASE_MS,
+  type QaStepsArgs,
+} from './steps/qaStepsScene';
 
 const MARKDOWN_REPLY = [
   '## 이번 주 정리',
@@ -866,10 +875,26 @@ export interface QaChat {
   autoSendAt: number;
   /** 승인 응답 흉내: 그 대기 승인을 빼고 작업을 running으로 돌린다(실제 응답 뒤 Realtime 행과 같은 결과) */
   respond: (approvalId: string) => void;
+  /** D-545 -qaStepsFixture 장면의 고정 시계(ms). 그 장면이 아니면 null */
+  stepsNowMs: number | null;
+  /** D-545 -qaStepsOpen 1: 끝난 접힘 줄을 펼친 채로 시작 */
+  stepsOpen: boolean;
+  /** D-568 장면을 열 때 목록을 위로 올려 둘 길이(pt). 0이면 올리지 않는다 */
+  scrollUp: number;
 }
 
 export function useQaChat(get: (key: string) => unknown): QaChat | null {
+  // D-545: 기존 -qaChatFixture가 있으면 그쪽이 먼저다(이름이 겹치지 않아 둘이 같이 오는 일은 없다).
+  const [steps] = useState<QaStepsArgs | null>(() =>
+    readQaChatFixture(get) === null ? readQaSteps(get) : null,
+  );
+  const [stepsNowMs, setStepsNowMs] = useState<number | null>(() => {
+    const f = steps ? qaStepsFixed(steps) : null;
+    return f ? f.nowMs : steps ? QA_STEPS_BASE_MS : null;
+  });
   const [snap, setSnap] = useState<ChatSnapshot | null>(() => {
+    if (steps)
+      return steps.at === null ? stepsSnapshotAt(steps.scene, 0) : qaStepsFixed(steps)!.snap;
     const first = readQaChatFixture(get);
     // reply 장면은 학생이 마지막으로 말한 상태에서 시작해야 입력 중 말풍선이 보인다.
     return first && get('qaChatScene') === 'reply'
@@ -929,8 +954,27 @@ export function useQaChat(get: (key: string) => unknown): QaChat | null {
     return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene]);
+  // D-545 실시간 재생: 시안 시각 ÷ 배속마다 그 시점의 행·말풍선·카드로 갈아 끼운다(Realtime 행이 하나씩 들어온 것과 같은 결과).
+  useEffect(() => {
+    if (!steps || steps.at !== null) return;
+    const timers = qaStepsSeconds(steps.scene)
+      .filter((sec) => sec > 0)
+      .map((sec) =>
+        setTimeout(
+          () => {
+            setSnap(stepsSnapshotAt(steps.scene, sec));
+            setStepsNowMs(QA_STEPS_BASE_MS + Math.round(sec * 1000));
+          },
+          (sec * 1000) / steps.speed,
+        ),
+      );
+    return () => timers.forEach(clearTimeout);
+  }, [steps]);
   if (!snap) return null;
   return {
+    stepsNowMs,
+    stepsOpen: steps?.open ?? false,
+    scrollUp: steps ? qaStepsInitialScrollUp(steps) : 0,
     snap,
     send: (text) =>
       new Promise((resolve) =>

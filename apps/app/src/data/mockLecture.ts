@@ -7,9 +7,11 @@ export const MOCK_DONE_ID = '<가림:uuid-1>';
 export const MOCK_PROGRESS_ID = '<가림:uuid-2>';
 /** 정리가 끝났지만 말로 한 일정이 없는 녹음(S-10 '확인할 일정이 없어요' 장면, D-239). */
 export const MOCK_QUIET_ID = '<가림:uuid-3>';
+/** 정리가 끝난 둘째 샘플 녹음(시안 B+ bp-idle 과목A 행, D-559). */
+export const MOCK_PHYSICS_ID = '<가림:uuid-4>';
 /** QA 장면용 기기 녹음 id(서버 행 없음, qaRecordScene.ts가 manifest를 만든다): 올리는 중, 올리기 실패. */
-export const MOCK_UPLOAD_ID = '<가림:uuid-4>';
-export const MOCK_FAIL_ID = '<가림:uuid-5>';
+export const MOCK_UPLOAD_ID = '<가림:uuid-5>';
+export const MOCK_FAIL_ID = '<가림:uuid-6>';
 
 export const MOCK_LECTURE_ROWS: RecordingRow[] = [
   {
@@ -35,6 +37,15 @@ export const MOCK_LECTURE_ROWS: RecordingRow[] = [
     courseName: '공학수학',
     startedAt: '2026-03-03T00:00:00.000Z',
     endedAt: '2026-03-03T01:15:00.000Z',
+    status: 'ready',
+    progress: 100,
+    errorCode: null,
+  },
+  {
+    id: MOCK_PHYSICS_ID,
+    courseName: '과목A',
+    startedAt: '2026-03-02T07:02:00.000Z',
+    endedAt: '2026-03-02T08:10:00.000Z',
     status: 'ready',
     progress: 100,
     errorCode: null,

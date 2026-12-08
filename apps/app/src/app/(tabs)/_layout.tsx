@@ -6,7 +6,7 @@ import { useRecordingActive } from '../../features/recording/RecordingContext';
 import { useReduceMotion, useTheme } from '../../theme';
 import { TabBarVisibilityProvider } from '../../features/chat/tabBarVisibility';
 
-// 탭 바 4칸(대화·이번 주·녹음·설정). 유리는 시스템이 그린다(직접 그리지 않음).
+// 탭 바 4칸(대화·일정·녹음·설정). 유리는 시스템이 그린다(직접 그리지 않음).
 // 글자 없이 아이콘만(D-159, 주인 11/14). 칸 이름은 화면 낭독(accessibilityLabel)으로만 남고, 선택 칸은 시스템 알약 + 초록 + 채운 아이콘으로 구분된다.
 // 로그인 보호는 루트 _layout의 보호 스택이 이 그룹 전체를 지킨다.
 // 승인 카드가 대화 입력창 위에 떠 있는 동안은 탭 바를 내린다(D-91, 대화 화면이 useHideTabBar로 켠다).

@@ -64,7 +64,7 @@ export function tabBarHiddenAt(pathname: string): boolean {
   return ROUTES.some((r) => r.kind === 'settings' && r.path === pathname);
 }
 
-/** 탭 바 4칸의 순서와 겉모습. 아이콘은 SF Symbols, 선택하면 .fill(이번 주 달력은 .fill이 없는 모양이라 그대로).
+/** 탭 바 4칸의 순서와 겉모습. 아이콘은 SF Symbols, 선택하면 .fill(일정 달력은 .fill이 없는 모양이라 그대로).
  * 탭 바에는 글자 없이 아이콘만 보이고 label은 화면 낭독 이름이다(D-159). 아이콘 그림은 tabIcons.ts. */
 export const TABS = [
   {
@@ -76,7 +76,7 @@ export const TABS = [
   {
     name: 'week',
     href: '/week',
-    label: '이번 주',
+    label: '일정',
     sf: { default: 'calendar', selected: 'calendar' },
   },
   { name: 'record', href: '/record', label: '녹음', sf: { default: 'mic', selected: 'mic.fill' } },

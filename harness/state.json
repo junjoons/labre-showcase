@@ -3034,5 +3034,340 @@
   "status": "pass",
   "note": "(보안 관련: 생략)",
   "at": "2026-12-06T08:15:08.406Z"
+ },
+ "D-505": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T11:17:48.168Z"
+ },
+ "D-506": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T11:32:23.746Z"
+ },
+ "D-507": {
+  "status": "pass",
+  "note": "parseDate 요일 꼬리(한글·요일·영문, 괄호 유무) 허용, 요일 불일치는 null, 시험 추가",
+  "at": "2026-12-06T11:34:49.011Z"
+ },
+ "D-508": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T11:52:07.033Z"
+ },
+ "D-509": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T12:06:26.911Z"
+ },
+ "D-514": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T17:31:20.968Z"
+ },
+ "D-515": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-06T17:54:33.282Z"
+ },
+ "D-516": {
+  "status": "pass",
+  "note": "toDbRows가 마감 없는 과제·토론을 due_at null 행으로 저장(영상·모듈은 그대로). 읽는 쪽 점검: interaction liveItems·slots·tools itemRef·events storeDeadlineSource는 이미 null 건너뜀, 고친 곳 supabase 루틴 원천·auto-sync sendD1·deadlines-fresh 답 행·UserItemRow 타입, 범위조회(self dueOn·supabase)·student-items(student만)·notify(호출자 없음)·scheduler/review/lms-sync(null 안전)는 변경 없음. 시험: lms-items·lms-collect·lms-store(사라짐·keepCourses·제출)·auto-sync·routines/deadlines-no-due·interaction/deadlines-no-due",
+  "at": "2026-12-07T08:27:16.224Z"
+ },
+ "D-520": {
+  "status": "pass",
+  "note": "neon: 종류 판정·토큰·KindTile·messages 아이콘, 시험으로 값 고정",
+  "at": "2026-12-07T08:28:22.645Z"
+ },
+ "D-517": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T08:57:48.312Z"
+ },
+ "D-529": {
+  "status": "pass",
+  "note": "링 안 effort high(LABRE_CHAT_EFFORT_RING, medium이면 8192·지금 요청 그대로)·링 안 max_tokens 16384(SDK 비스트리밍 한도 21333 미만 확인), 새 스위치 1개 12/20 링 승격 판단 때 삭제 또는 기본 승격, stop_reason 모르는 값(pause_turn 등)도 실패 길+사유 코드, chat.usage(생각 토큰은 API가 줄 때만 think:, 아니면 out에 포함)·chat.first_bubble은 deps.log가 아닌 metricLog·턴 훅으로만 보냄(기존 정확 로그 시험 60여 개 보호), 어댑터 TIMEOUT 60초는 high+16384에서 빠듯할 수 있어 실측 필요",
+  "at": "2026-12-07T09:51:36.496Z"
+ },
+ "D-518": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T10:00:03.809Z"
+ },
+ "D-519": {
+  "status": "pass",
+  "note": "neon: 일정 조회 4종·새 칸·046 미적용 400 폴백, 하네스 verify 통과, AC 대조 완료",
+  "at": "2026-12-07T10:02:15.222Z"
+ },
+ "D-530": {
+  "status": "pass",
+  "note": "달력 사실 블록(calendarFacts)을 주인 링 context에 todayLine 대신 넣음, 링 밖 바이트·골든 불변, arm-compare CLI 시험 2건 시간 제한 30초로 완화",
+  "at": "2026-12-07T10:22:43.519Z"
+ },
+ "D-550": {
+  "status": "pass",
+  "note": "neon: CLI 시험 3개(spawnSync 블록 전부)에 CLI_TEST_TIMEOUT_MS=30_000 상수 적용, 내용 불변(들여쓰기만 변경)",
+  "at": "2026-12-07T11:32:58.509Z"
+ },
+ "D-521": {
+  "status": "pass",
+  "note": "neon: 일정 묶음·행 글 모델 순수 함수, 수락 조건 대조 통과",
+  "at": "2026-12-07T11:41:40.692Z"
+ },
+ "D-531": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T11:41:47.790Z"
+ },
+ "D-522": {
+  "status": "pass",
+  "note": "neon: qaWeekFixture proto/empty/noSummary + _layout 정적 분기, 시험·verify 통과",
+  "at": "2026-12-07T11:49:06.753Z"
+ },
+ "D-532": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T11:52:26.543Z"
+ },
+ "D-533": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T11:55:15.170Z"
+ },
+ "D-534": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T12:00:45.841Z"
+ },
+ "D-524": {
+  "status": "pass",
+  "note": "neon: detailFields 순수 모델·DETAIL_TOKENS 값 표 시험·DetailScreen 새 배치, 기존 카드·신고·되돌리기 유지",
+  "at": "2026-12-07T12:01:13.467Z"
+ },
+ "D-535": {
+  "status": "pass",
+  "note": "neon: 발걸음 스키마·저장소·onStep 훅·싱크·LABRE_STEP_LOG 스위치, AC 대조 통과",
+  "at": "2026-12-07T12:14:21.801Z"
+ },
+ "D-523": {
+  "status": "pass",
+  "note": "neon: 일정 목록 화면 조립(useSchedule, 칩, 묶음, 행, 끝난 것, 빈 화면), 상세 push, 토큰 고정 시험, verify 통과",
+  "at": "2026-12-07T12:15:33.514Z"
+ },
+ "D-525": {
+  "status": "pass",
+  "note": "neon: 달력 순수 모델·시험 AC1~7 대조 통과, 경계 export 2건만 추가",
+  "at": "2026-12-07T12:25:31.798Z"
+ },
+ "D-526": {
+  "status": "pass",
+  "note": "neon: ViewSwitch·CalendarView·범위 읽기·시험 조립, verify 통과",
+  "at": "2026-12-07T12:37:23.106Z"
+ },
+ "D-527": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-07T12:42:26.269Z"
+ },
+ "D-528": {
+  "status": "pass",
+  "note": "탭 label·안내문 '일정 탭'으로 변경. 유지: 마감 목록·요약 줄·브리핑·빈 상태의 기간 '이번 주'. 남은 곳: PadBoard 사이드바 '이번 주'(paths 밖), 서버 공유 글 템플릿",
+  "at": "2026-12-07T12:46:11.705Z"
+ },
+ "D-536": {
+  "status": "pass",
+  "note": "발걸음 기록 호출 지점 연결: runTool 짝(얇은 바깥 함수)·도착(eventTurnOnce)·기다림 4곳·막힘·끝남(askSettle·작업 끝). work_ref는 m:(학생 차례=lastId, lms_read_done=askedId 또는 장부 첫 메시지, 작업 결과=맡긴 물음의 학생 메시지, 깨움=ask.messages[0])/t:/e:. 삭제·수정 6줄(runTool→runToolInner 이름, askSettle 시그니처, askSettle 호출 2곳 인자, eventTurn 끝, import) 불가피. 닫힌 어휘에 blocked·done·arrival 이름표 몇 개 추가",
+  "at": "2026-12-07T12:49:47.136Z"
+ },
+ "D-537": {
+  "status": "pass",
+  "note": "workSteps.ts(toWorkStep·groupWorkSteps·mergeStep)+SupabaseProvider.loadWorkSteps, 시험 포함. 서버 어휘 위치 supabase/migrations/047_work_steps.sql ↔ apps/app/src/data/supabase/workSteps.test.ts. 047 운영 적용 전에도 빈 목록이라 안전, 앱 빌드 1회에 함께 싣고 지점 2 리허설에서 장면 3·5 확인",
+  "at": "2026-12-07T12:51:03.923Z"
+ },
+ "D-538": {
+  "status": "pass",
+  "note": "work_steps를 대화 Realtime 표 목록·loadChat에 더하고 병합을 applyChatChange로 표별 분리(모르는 표 무시). 배포: 047 운영 DB 적용 뒤 앱 빌드, 문제 시 이전 빌드 재설치, 리허설(b)에서 채팅 실시간 먼저 확인",
+  "at": "2026-12-07T12:55:50.379Z"
+ },
+ "D-541": {
+  "status": "pass",
+  "note": "stepLabels·stepText 순수 표·함수와 시험. 서버 키 원본 packages/shared/src/schema/work-step.ts STEP_LABELS(78개) 그대로 사용, 시안 키는 같은 뜻에 붙임(school_login→request_login, assignment_list→check_deadlines, lms_find→search_lms, material_open→open_lms, lecture_find→search_lecture, calendar_add→add_deadline, reminder_make→set_follow_up, fresh_read·notice_read·material_list→read_lms 하나 '학교 정보 읽기', browser_open은 대응 키 없어 read_web '웹 페이지 읽기'). 새 글: 출석 확인·열기·설정 등 도구 글과 done.* 글, wait.task 끝난 뒤 '작업 진행'은 기본안. blockedTag 로그인 키는 login_required·bad_password·no_login_saved(login_expired·no_item 대응 키 없음)",
+  "at": "2026-12-07T12:59:19.302Z"
+ },
+ "D-543": {
+  "status": "pass",
+  "note": "stepTokens(색·줄·딱지·고리·머리·움직임 값 시험 고정)+StepLine·StepsHead·StepSpinner+아이콘 11개 추가(icons.tsx git diff 추가 줄뿐, 삭제 0). 값 차이: 머리 화살표 간격 '10' vs '6' 중 6 채택, 딱지 줄간격 1은 글자 크기 배수. 움직임은 토큰만(대화 부착 때 사용), StepLineValue 모양은 StepLine.tsx에 정의",
+  "at": "2026-12-07T13:05:04.607Z"
+ },
+ "D-542": {
+  "status": "pass",
+  "note": "stepsModel.ts buildStepsView·stepsHeadText + 시험 17개. 끝남 표 추정: answered·completed·not_found·handed_off·silent=done, cancelled·failed·other·모르는 값=stopped. 시안 '학교 공지 읽기'는 표에 없어 read_lms '학교 정보 읽기'로 대조(D-541 표에 공지 읽기 이름표 추가 필요)",
+  "at": "2026-12-07T13:08:18.022Z"
+ },
+ "D-544": {
+  "status": "pass",
+  "note": "buildLive가 workSteps를 일마다 steps 행 하나로 시간 순서에 끼움(학생 말 아래 고정, 같은 시각이면 말풍선 먼저), 시험 12개 추가",
+  "at": "2026-12-07T13:12:59.420Z"
+ },
+ "D-545": {
+  "status": "pass",
+  "note": "QA 고정 장면 qaStepsScene(장면1~4·at/speed/open)·stepsClock 컨텍스트·useQaChat 연결·ChatScreen 시계 Provider, verify 통과. 실시간 재생 시계는 사건 시각마다 갈아 끼움",
+  "at": "2026-12-07T13:16:23.125Z"
+ },
+ "D-546": {
+  "status": "pass",
+  "note": "StepsFold·stepsFoldModel(stepLineLook·stepHeadLook) 추가, LiveRow steps 분기 연결, StepLine 고리·StepsHead stopped 지원, 시험 20개",
+  "at": "2026-12-07T13:19:37.884Z"
+ },
+ "D-547": {
+  "status": "pass",
+  "note": "한 일 동작: 새 줄만 이음선과 함께 등장, 끝나면 체크 뒤 접힘(foldPlan), 학생 값 화면 보관(useStepsOpen), 5초 시계(tickDelayMs), 낭독·동작 줄이기, 시험 추가; 시뮬레이터 대조 미실행",
+  "at": "2026-12-07T13:26:53.642Z"
+ },
+ "D-548": {
+  "status": "pass",
+  "note": "neon: stepsCapsule·combineCapsule·hold 폭·TopCapsule, 시험 고정, verify 통과",
+  "at": "2026-12-07T13:38:15.580Z"
+ },
+ "D-549": {
+  "status": "pass",
+  "note": "neon: stepsActions·buildLive 대체·보기/중지 위치·QA 장면, verify 통과",
+  "at": "2026-12-07T13:52:10.918Z"
+ },
+ "D-551": {
+  "status": "pass",
+  "note": "neon: courseLook 순수 함수·규칙표·시험 AC 1~4 대조 통과",
+  "at": "2026-12-07T13:57:12.232Z"
+ },
+ "D-552": {
+  "status": "pass",
+  "note": "neon: 시안 B+ 값 표·과목 칸 부품·아이콘 경로 표, 기존 화면 무변경, verify 통과",
+  "at": "2026-12-07T14:06:30.642Z"
+ },
+ "D-553": {
+  "status": "pass",
+  "note": "neon: levelSeries 순수 계산·manifest levels 선택 칸, AC1~6 대조 통과",
+  "at": "2026-12-07T14:14:14.869Z"
+ },
+ "D-554": {
+  "status": "pass",
+  "note": "neon: sampleLevel·고리·levels 저장·복구·시험 10개, AC 1~7 대조 통과",
+  "at": "2026-12-07T14:22:32.339Z"
+ },
+ "D-555": {
+  "status": "pass",
+  "note": "neon: 녹음 중 과목 데이터 길(course 칸·setCourse·initialCourse·liveCourse), 시험 보강, verify 통과",
+  "at": "2026-12-07T14:30:29.853Z"
+ },
+ "D-556": {
+  "status": "pass",
+  "note": "neon: 과목 시트 부품·모델·훅·시험, AC 1~5 대조 완료",
+  "at": "2026-12-07T14:40:42.574Z"
+ },
+ "D-557": {
+  "status": "pass",
+  "note": "neon: 목록·저장 카드 순수 함수와 시험 신규 2파일, AC 대조 통과",
+  "at": "2026-12-07T14:47:04.838Z"
+ },
+ "D-558": {
+  "status": "pass",
+  "note": "neon: recordingStage 순수 함수·시험 추가, 하네스 verify 통과, AC 대조 완료",
+  "at": "2026-12-07T14:52:36.666Z"
+ },
+ "D-559": {
+  "status": "pass",
+  "note": "neon: 시안 B+ QA 고정 장면 8종, seedLevels, 시험 추가, verify 통과",
+  "at": "2026-12-07T15:04:08.543Z"
+ },
+ "D-560": {
+  "status": "pass",
+  "note": "neon: 뼈대·아래 버튼 B+ 적용, 소스시험 추가, verify 통과",
+  "at": "2026-12-07T15:13:48.773Z"
+ },
+ "D-561": {
+  "status": "pass",
+  "note": "neon: 녹음 검은 무대 조립(StageWave·StageTrack·RecordingScreen), 소스 시험 추가, verify 통과",
+  "at": "2026-12-07T15:25:48.869Z"
+ },
+ "D-562": {
+  "status": "pass",
+  "note": "neon: 대기 화면 B+ (Hero·ListRow·Empty 조립, recent 4건, 소스 시험 추가)",
+  "at": "2026-12-07T15:39:52.258Z"
+ },
+ "D-563": {
+  "status": "pass",
+  "note": "neon: 수업 정리 머리를 검은 저장 카드(SavedCard)와 과목 캡슐 칸으로, 소스 시험 고정",
+  "at": "2026-12-07T15:49:37.648Z"
+ },
+ "D-564": {
+  "status": "pass",
+  "note": "composeHooks가 onStep 훅이 없으면 onStep을 만들지 않아 기록 꺼짐 시 맥락·추가 읽기 0(학생 차례 openStep도 가드), lmsItems nullsFirst:false, 시험 2건 추가",
+  "at": "2026-12-07T16:23:51.402Z"
+ },
+ "D-566": {
+  "status": "pass",
+  "note": "캡슐 스크롤 밖 고정, 전환 시 크기 변경 뒤 맨 위 재스크롤, 상세 무엇을·시작–끝(endTime 칸 추가, 서버 매핑 없음), 첫 포커스 재읽기",
+  "at": "2026-12-07T16:36:27.246Z"
+ },
+ "D-567": {
+  "status": "pass",
+  "note": "F4 resolveCourse upload만 신뢰, R07 칩 줄 선택 칩 맞춤, E03·E04 stageFit 작은 화면 compact, E02 목록 아래 안전 영역 더함(시뮬레이터 미확인)",
+  "at": "2026-12-07T16:39:28.921Z"
+ },
+ "D-565": {
+  "status": "pass",
+  "note": "S03 QaClock로 카드 D-3, S04 stepsOpen 시드, S08 로그인 카드, S09 승인 카드·한 일 2(줄은 4개: 세지 않는 승인 전 줄 때문에 로그인 줄 추가)",
+  "at": "2026-12-07T16:42:35.625Z"
+ },
+ "D-568": {
+  "status": "pass",
+  "note": "W04 스크롤 뷰를 key로 새로 만들어 달력 전환 직후 진짜 맨 위(사진 c-W04-list2cal·cal2list 확인), S08 장면 3 처음 스크롤 260pt로 한 일 2·멈춤 목록 보임(c-S08), E02는 SE에서 끝까지 밀면 마지막 줄이 버튼 위로 나옴(c-E02, 코드 변경 없음, 처음 위치에선 4번째 줄이 버튼 아래에 걸려 스크롤 필요: c-E02-rest)",
+  "at": "2026-12-07T17:10:59.173Z"
+ },
+ "D-570": {
+  "status": "pass",
+  "note": "neon: app.json usesNonExemptEncryption=false + 시험 3개",
+  "at": "2026-12-08T09:49:06.137Z"
+ },
+ "D-539": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-08T09:49:07.141Z"
+ },
+ "D-569": {
+  "status": "pass",
+  "note": "neon: summaryFailReason 사유 코드 + 시험, verify 통과(2차 수정 라운드)",
+  "at": "2026-12-08T09:49:34.330Z"
+ },
+ "D-540": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-08T09:52:45.117Z"
+ },
+ "D-592": {
+  "status": "pass",
+  "note": "neon: tester-window·ring-members 순수 부품 새 파일 4개, verify 통과",
+  "at": "2026-12-08T11:59:49.457Z"
+ },
+ "D-593": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-08T12:05:59.009Z"
+ },
+ "D-594": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-08T12:09:58.420Z"
+ },
+ "D-595": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-08T12:15:13.557Z"
+ },
+ "D-597": {
+  "status": "pass",
+  "note": "부탁 없이 시스템이 연 e: 사건 차례가 끝나면 끝남 한 행(done.answered, 말 없으면 done.silent, 예외면 done.failed)을 쓰고, 막힘으로 멈춘 차례·부탁에 묶인 차례는 그대로, 작업 사건 차례의 끝남 중복(done.completed 뒤 done.answered)도 막음. step-log-done 시험 9건",
+  "at": "2026-12-08T12:29:17.078Z"
  }
 }

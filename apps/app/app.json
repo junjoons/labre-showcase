@@ -3,7 +3,7 @@
     "name": "Labre",
     "slug": "labre",
     "scheme": "labre",
-    "version": "0.1.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,6 +17,9 @@
       },
       "infoPlist": {
         "NSFaceIDUsageDescription": "금고를 열 때 Face ID로 본인임을 확인해요."
+      },
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "plugins": [

@@ -1,6 +1,9 @@
 // 녹음마다 Documents/recordings/<id>/manifest.json. 앱이 죽어도 다음 실행 때 찾을 수 있게
 // 표시·사건마다 임시 파일에 쓰고 이름을 바꿔(원자적) 갱신한다. 경로는 모두 Documents 기준 상대 경로다.
+import { parseLevels } from './levelSeries';
 import { isUnfinished, type Manifest } from './recordingModel';
+
+export { parseLevels };
 
 /** Documents 기준 상대 경로로만 다루는 파일 포트. 실제는 expo-file-system, 시험·QA는 메모리. */
 export interface FsPort {
@@ -58,6 +61,18 @@ export function parseManifest(text: string | null): Manifest | null {
   if (!Array.isArray(m.marks) || !Array.isArray(m.events)) return null;
   if (m.status !== 'recording' && m.status !== 'stopped' && m.status !== 'recovered') return null;
   if (!m.settings || typeof m.started_at !== 'string') return null;
+  if ('levels' in m) {
+    const levels = parseLevels(m.levels);
+    if (levels) m.levels = levels;
+    else delete m.levels;
+  }
+  if ('course' in m) {
+    if (typeof m.course === 'string' && m.course.trim().length > 0) {
+      m.course = m.course.trim();
+    } else {
+      delete m.course;
+    }
+  }
   return m as Manifest;
 }
 

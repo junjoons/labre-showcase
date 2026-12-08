@@ -1,6 +1,8 @@
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { entryKind, type EntryKind } from './chatMotion';
+import { stepEasing } from './steps/stepsEasing';
+import { STEP_MOTION } from './steps/stepTokens';
 
 // 대화 목록의 등장·퇴장·이동은 모두 react-native-reanimated의 entering/exiting/layout 하나로 통일한다.
 // 목록은 뒤집힌(inverted) FlatList라 칸 안의 y축도 뒤집혀 있다. 그래서 위에서 내려오는 FadeInUp이 화면에서는 아래에서 올라온다.
@@ -12,6 +14,11 @@ export const ReduceMotionContext = createContext(false);
 export const SEND_IN = FadeInUp.delay(40).springify().damping(22).stiffness(260).mass(0.9);
 /** 받은 말풍선·입력 중·카드: 같은 방향의 짧은 페이드 */
 export const ROW_IN = FadeInUp.delay(240).duration(220);
+/** '라브레가 한 일' 접힘 줄이 처음 나올 때: ROW_IN 대신 이것 하나만(두 번 움직이지 않음). 값은 STEP_MOTION.enter */
+export const STEPS_IN = FadeInUp.delay(STEP_MOTION.enter.delayMs)
+  .duration(STEP_MOTION.enter.durationMs)
+  .easing(stepEasing(STEP_MOTION.enter.curve))
+  .withInitialValues({ opacity: 0, transform: [{ translateY: -STEP_MOTION.enter.rise }] });
 /** 같은 칸에서 내용이 바뀔 때(입력 중 → 답, 카드 → 결과) */
 export const SWAP_IN = FadeIn.duration(180);
 export const ROW_OUT = FadeOut.duration(140);
@@ -25,6 +32,7 @@ export const CROSS_OUT = FadeOut.duration(120);
 const ENTERING: Record<EntryKind, typeof SEND_IN | typeof SWAP_IN | undefined> = {
   send: SEND_IN,
   row: ROW_IN,
+  steps: STEPS_IN,
   swap: SWAP_IN,
   fade: CROSS_IN,
   none: undefined,

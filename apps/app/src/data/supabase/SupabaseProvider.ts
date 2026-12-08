@@ -1,4 +1,4 @@
-import { seoulYmd, weekStart } from '../../../../../packages/shared/src/date/seoul';
+import { semesterStart, seoulYmd, weekStart } from '../../../../../packages/shared/src/date/seoul';
 import {
   schoolLoginResultCardSchema,
   schoolLoginResultRef,
@@ -19,6 +19,7 @@ import type {
   MemoryItem,
   MemoryOrigin,
   MemoryOverview,
+  OverdueSummary,
   Profile,
   ServiceStatus,
   UsageToday,
@@ -29,6 +30,7 @@ import type {
   WeekView,
 } from '../types';
 import { latestIso } from '../syncLabel';
+import { collectScheduleReminders, seoulRangeBounds } from '../scheduleRange';
 import type { LectureDecision, LectureItem, LectureNotes } from '../lecture';
 import {
   LECTURE_ITEM_SELECT,
@@ -47,6 +49,7 @@ import {
   type StoredPart,
 } from '../recordings';
 import type { ChatFile, ChatSnapshot, ChatTable } from './chatTypes';
+import { WORK_STEP_SELECT, toWorkStep, type WorkStepRow } from './workSteps';
 import {
   subscribeTables,
   subscribeTaskSteps,
@@ -116,8 +119,14 @@ interface ItemRow {
   submitted?: boolean | null;
   lms_url?: string | null;
   duration_sec?: number | null;
+  // 028(D-203) 칸. 이전 서버 응답에는 없거나 null이다.
+  submitted_at?: string | null;
   // 030(D-217) 칸. 이전 서버 응답에는 없다(없으면 false).
   due_time_unknown?: boolean | null;
+  // 046(D-517) 칸. 이전 서버 응답에는 없거나 null이다.
+  summary_title?: string | null;
+  summary_what?: string | null;
+  summary_where?: string | null;
   notice_items: {
     todo: string;
     evidence: string | null;
@@ -129,11 +138,14 @@ interface ItemRow {
   } | null;
 }
 
-const ITEM_SELECT =
+const LEGACY_ITEM_SELECT =
   'id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,due_time_unknown,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
+const ITEM_SELECT = `${LEGACY_ITEM_SELECT},summary_title,summary_what,summary_where,submitted_at`;
 
 /** 워커가 제출한 과제·토론에 쓰는 status(D-73). 이번 주 목록에서 뺀다(결정 a) */
 const DONE_STATUS = '완료';
+const DISCARDED_STATUS = '폐기';
+const OVERDUE_LIMIT = 3;
 
 /** LMS 항목 주소는 https만 연다. 그 밖(javascript: 등)이나 공백이 섞이면 버린다 */
 const safeHttps = (u: string | null | undefined): string =>
@@ -146,7 +158,8 @@ function lmsKind(r: ItemRow): DeadlineItem['itemKind'] {
 }
 
 export function toDeadline(r: ItemRow): DeadlineItem {
-  const { ymd, time } = seoulParts(r.due_at ?? '1970-01-01T00:00:00Z');
+  const undated = r.due_at == null || r.due_at === '';
+  const { ymd, time } = undated ? { ymd: '', time: '' } : seoulParts(r.due_at!);
   const notice = r.notice_items?.notices ?? null;
   const confidence = notice?.confidence == null ? 1 : Number(notice.confidence);
   const tag = notice?.previous_due_at ? '변경' : confidence < 0.6 ? '확인 필요' : '일반';
@@ -157,6 +170,7 @@ export function toDeadline(r: ItemRow): DeadlineItem {
       ? Math.round(r.duration_sec / 60)
       : 0;
   const opensAt = itemKind !== 'video' && itemKind && r.opens_at ? r.opens_at : null;
+  const submitted = r.status === DONE_STATUS || r.submitted === true;
   return {
     id: r.id,
     title: r.title,
@@ -176,6 +190,12 @@ export function toDeadline(r: ItemRow): DeadlineItem {
     ...(r.notice_items?.evidence ? { quote: r.notice_items.evidence } : {}),
     ...(notice?.previous_due_at ? { previous: seoulParts(notice.previous_due_at).ymd } : {}),
     ...(reported ? { reported } : {}),
+    ...(r.summary_title ? { summaryTitle: r.summary_title } : {}),
+    ...(r.summary_what ? { summaryWhat: r.summary_what } : {}),
+    ...(r.summary_where ? { summaryWhere: r.summary_where } : {}),
+    ...(submitted ? { submitted: true } : {}),
+    ...(r.submitted_at ? { submittedAt: r.submitted_at } : {}),
+    ...(undated ? { undated: true } : {}),
   };
 }
 
@@ -188,9 +208,25 @@ export class SecretBlockedError extends Error {
 
 export class SupabaseProvider implements DataProvider {
   private readonly doFetch: typeof fetch;
+  /** 046 미적용 서버에서 새 select가 400을 주면 옛 select로 전환해 기억한다. */
+  private legacyItemSelect = false;
 
   constructor(private readonly deps: SupabaseDeps) {
     this.doFetch = deps.fetch ?? ((...a) => fetch(...a));
+  }
+
+  private async selectItems(query: string): Promise<ItemRow[]> {
+    const sel = this.legacyItemSelect ? LEGACY_ITEM_SELECT : ITEM_SELECT;
+    try {
+      return ((await this.call(`user_items?select=${sel}&${query}`)) ?? []) as ItemRow[];
+    } catch (err) {
+      if (sel === ITEM_SELECT && err instanceof HttpError && err.status === 400) {
+        this.legacyItemSelect = true;
+        return ((await this.call(`user_items?select=${LEGACY_ITEM_SELECT}&${query}`)) ??
+          []) as ItemRow[];
+      }
+      throw err;
+    }
   }
 
   private async call(
@@ -301,11 +337,13 @@ export class SupabaseProvider implements DataProvider {
   async getWeek(start: string = weekStart(new Date())): Promise<WeekView> {
     const from = new Date(`${start}T00:00:00+09:00`);
     const to = new Date(from.getTime() + 7 * DAY);
-    const rows = (await this.call(
-      `user_items?select=${ITEM_SELECT}&due_at=gte.${from.toISOString()}&due_at=lt.${to.toISOString()}&order=due_at`,
-    )) as ItemRow[];
+    const rows = await this.selectItems(
+      `due_at=gte.${from.toISOString()}&due_at=lt.${to.toISOString()}&order=due_at`,
+    );
     const items = rows
-      .filter((r) => r.status !== DONE_STATUS && r.status !== '폐기' && r.submitted !== true)
+      .filter(
+        (r) => r.status !== DONE_STATUS && r.status !== DISCARDED_STATUS && r.submitted !== true,
+      )
       .map(toDeadline)
       .filter((d) => !d.reported);
     return {
@@ -339,10 +377,64 @@ export class SupabaseProvider implements DataProvider {
     );
   }
 
+  async getSchedule(fromYmd: string, toYmd: string): Promise<DeadlineItem[]> {
+    const bounds = seoulRangeBounds(fromYmd, toYmd);
+    if (!bounds) return [];
+    const rows = await this.selectItems(
+      `due_at=gte.${bounds.fromIso}&due_at=lt.${bounds.toExclusiveIso}&status=neq.${encodeURIComponent(DISCARDED_STATUS)}&order=due_at`,
+    );
+    return rows
+      .filter((r) => r.status !== DISCARDED_STATUS && r.due_at != null && r.due_at !== '')
+      .map(toDeadline)
+      .filter((d) => !d.reported);
+  }
+
+  async getOverdue(): Promise<OverdueSummary> {
+    const now = this.now();
+    const nowMs = now.getTime();
+    const nowIso = now.toISOString();
+    const semStartIso = new Date(`${semesterStart(now)}T00:00:00+09:00`).toISOString();
+    const semStartMs = Date.parse(semStartIso);
+    const rows = await this.selectItems(
+      `due_at=gte.${semStartIso}&due_at=lt.${nowIso}&item_type=in.(assignment,discussion)&submitted=eq.false&status=not.in.(${encodeURIComponent(DONE_STATUS)},${encodeURIComponent(DISCARDED_STATUS)})&response=is.null&order=due_at.desc`,
+    );
+    const filtered = rows
+      .filter((r) => {
+        if (r.status === DONE_STATUS || r.status === DISCARDED_STATUS) return false;
+        if (r.submitted === true) return false;
+        if (r.item_type !== 'assignment' && r.item_type !== 'discussion') return false;
+        if (!r.due_at) return false;
+        const dueMs = Date.parse(r.due_at);
+        return !Number.isNaN(dueMs) && dueMs >= semStartMs && dueMs < nowMs;
+      })
+      .sort((a, b) => Date.parse(b.due_at!) - Date.parse(a.due_at!))
+      .map(toDeadline)
+      .filter((d) => !d.reported);
+    return { items: filtered.slice(0, OVERDUE_LIMIT), total: filtered.length };
+  }
+
+  async getUndated(): Promise<DeadlineItem[]> {
+    const rows = await this.selectItems(
+      `due_at=is.null&item_type=in.(assignment,discussion)&submitted=eq.false&status=not.in.(${encodeURIComponent(DONE_STATUS)},${encodeURIComponent(DISCARDED_STATUS)})&response=is.null&order=title`,
+    );
+    return rows
+      .filter((r) => {
+        if (r.due_at != null && r.due_at !== '') return false;
+        if (r.status === DONE_STATUS || r.status === DISCARDED_STATUS) return false;
+        if (r.submitted === true) return false;
+        return r.item_type === 'assignment' || r.item_type === 'discussion';
+      })
+      .map(toDeadline)
+      .filter((d) => !d.reported)
+      .sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+  }
+
+  getScheduleReminders(fromYmd: string, toYmd: string): Promise<WeekReminder[]> {
+    return collectScheduleReminders(fromYmd, toYmd, (monday) => this.getWeekReminders(monday));
+  }
+
   async getDeadline(id: string): Promise<DeadlineItem | null> {
-    const rows = (await this.call(
-      `user_items?select=${ITEM_SELECT}&id=eq.${encodeURIComponent(id)}`,
-    )) as ItemRow[];
+    const rows = await this.selectItems(`id=eq.${encodeURIComponent(id)}`);
     return rows[0] ? toDeadline(rows[0]) : null;
   }
 
@@ -461,7 +553,7 @@ export class SupabaseProvider implements DataProvider {
 
   /** 대화 화면의 첫 상태. 재연결 때도 이걸로 놓친 행을 다시 읽는다. */
   async loadChat(): Promise<ChatSnapshot> {
-    const [messages, tasks, approvals, orders, state] = await Promise.all([
+    const [messages, tasks, approvals, orders, state, workSteps] = await Promise.all([
       this.call(
         'messages?select=id,direction,body,card,card_ref,created_at,read_at&order=created_at.desc&limit=50',
       ),
@@ -479,6 +571,8 @@ export class SupabaseProvider implements DataProvider {
         'approvals?select=id,task_id,tier,action,summary,status,basis,decided_at,order:evidence->order&basis=eq.order&order=decided_at.desc&limit=50',
       ).catch(() => []),
       this.call('conversation_state?select=typing_until&limit=1'),
+      // 발걸음 읽기는 실패해도 빈 목록이라 나머지 결과에 영향이 없다(D-538)
+      this.loadWorkSteps(),
     ]);
     return {
       messages: (messages as ChatSnapshot['messages']).reverse(),
@@ -488,10 +582,29 @@ export class SupabaseProvider implements DataProvider {
         ...((orders ?? []) as ChatSnapshot['approvals']),
       ],
       typingUntil: (state as { typing_until: string | null }[] | null)?.[0]?.typing_until ?? null,
+      workSteps,
     };
   }
 
-  /** messages/tasks/approvals/conversation_state 변경을 받는다. 돌려주는 함수가 구독 해제다. */
+  /**
+   * 일 하나의 발걸음(D-537). 내 행만 오는 것은 RLS 몫이라 user_id 조건을 만들지 않는다.
+   * 표가 없는 DB(404)·네트워크·형식 오류는 던지지 않고 빈 목록이다. 읽기를 통과한 행만 돌려준다.
+   */
+  async loadWorkSteps(opts: { limit?: number } = {}): Promise<WorkStepRow[]> {
+    const n = opts.limit;
+    const limit = typeof n === 'number' && Number.isInteger(n) && n >= 1 ? Math.min(n, 500) : 100;
+    try {
+      const rows = await this.call(
+        `work_steps?select=${WORK_STEP_SELECT}&order=at.desc,step_no.desc&limit=${limit}`,
+      );
+      if (!Array.isArray(rows)) return [];
+      return rows.map(toWorkStep).filter((r): r is WorkStepRow => r !== null);
+    } catch {
+      return [];
+    }
+  }
+
+  /** messages/tasks/approvals/conversation_state/work_steps 변경을 받는다. 돌려주는 함수가 구독 해제다. */
   watchChat(
     onChange: (c: TableChange & { table: ChatTable }) => void,
     onOpen?: () => void,
@@ -506,7 +619,7 @@ export class SupabaseProvider implements DataProvider {
         onOpen,
         onClose,
       },
-      ['messages', 'tasks', 'approvals', 'conversation_state'],
+      ['messages', 'tasks', 'approvals', 'conversation_state', 'work_steps'],
       (c) => onChange(c as TableChange & { table: ChatTable }),
     );
   }

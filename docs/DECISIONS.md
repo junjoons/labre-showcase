@@ -938,3 +938,7 @@
 - 규칙: 실제 상한은 칸마다 min(상태 caps, LIVE_CAPS)인 effectiveCaps다. reserve가 이것으로 거부하고 reserve·settle가 돌려주는 상태의 caps도 이 값이다(파일 값이 낮으면 그대로 유지, 높으면 상수로 낮아짐, 없거나 숫자가 아니면 상수). emptyState는 상수 그대로. 실행기 정산 로그의 상한 표시는 저장된 상태의 유효 상한을 쓴다.
 - 작성 시점 누적(spent) [금액 가림], 남은 여유 [금액 가림]. harness/live-budget.json은 열지 않았고 유료 실행은 하지 않았다.
 - chat-eval의 --weekly-cap은 LIVE_CAPS.anthropicUsd([금액 가림])를 넘으면 parseArgs가 던진다(같거나 작으면 통과, 기본값 60과 0 이하 거부는 그대로). 같은 인자를 읽는 다른 실행기는 evals·scripts 안에 없다.
+
+## D-515 마감 쓰기 출처를 글자 대조가 아니라 상태로, 주인 링 안에서만 (2026-12-07, risk high, 서버; 12/07 확정 설계 A1 본체)
+
+(보안 관련: 생략)

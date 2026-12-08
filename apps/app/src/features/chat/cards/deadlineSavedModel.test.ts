@@ -133,9 +133,9 @@ describe('deadlineSavedView(D-496)', () => {
     expect(withBlank.course).toBeNull();
   });
 
-  it('고정 문구 세 개와 이번 주 탭 경로 상수가 고정되어 있다', () => {
+  it('고정 문구 세 개와 일정 탭 경로 상수가 고정되어 있다', () => {
     expect(DEADLINE_SAVED_HEADER).toBe('일정에 넣었어요');
-    expect(DEADLINE_SAVED_NOTE).toBe('이번 주 탭에 표시돼요');
+    expect(DEADLINE_SAVED_NOTE).toBe('일정 탭에 표시돼요');
     expect(DEADLINE_SAVED_ACTION).toBe('일정 보기');
     expect(DEADLINE_SAVED_WEEK_HREF).toBe('/week');
   });

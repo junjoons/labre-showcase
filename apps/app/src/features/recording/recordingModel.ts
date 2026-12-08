@@ -63,6 +63,12 @@ export type UploadState = {
   cleaned: boolean;
 };
 
+/**
+ * 녹음 소리 크기 시계열. v[i]는 녹음 시각 [i×10000, (i+1)×10000) 구간(일시정지 제외, totalMs 기준)의
+ * 평균 소리 크기(0~100 정수), 소리를 못 읽은 구간은 null. 기기 안 manifest에만 두고 서버로 올리지 않는다.
+ */
+export type LevelSeries = { stepMs: 10000; v: (number | null)[] };
+
 export type Manifest = {
   v: 1;
   id: string;
@@ -79,6 +85,10 @@ export type Manifest = {
   upload?: UploadState;
   /** 끝낸 시각. */
   ended_at?: string;
+  /** 녹음 소리 크기 시계열(기기 안 표시용, 서버에는 올리지 않는다). */
+  levels?: LevelSeries;
+  /** 녹음 중 고른 과목 이름. 칸이 없으면 안 고른 것. */
+  course?: string;
 };
 
 /** 화면 상태. interrupted는 지난 실행에서 끊긴 녹음을 찾아 [이어서 녹음]·[끝내기]를 기다리는 상태. */
@@ -110,7 +120,11 @@ export type RecAction =
   | { type: 'resume'; wall: number; takeMs: number }
   | { type: 'mark'; wall: number; takeMs: number }
   | { type: 'new_take'; wall: number; file: string }
+  | { type: 'course'; name: string | null }
   | { type: 'stop'; wall: number; takeMs: number };
+
+/** 녹음 중 과목 이름 최대 길이(초과는 무시). */
+const MAX_COURSE_LEN = 200;
 
 /** 파일이 안 자란다고 보는 시간. */
 export const STALL_MS = 30_000;
@@ -220,6 +234,22 @@ export function reduce(s: Session, a: RecAction): Session {
       };
       m = addEvent(m, 'new_take', a.wall);
       return { m, phase: 'recording', fileSize: 0, grewAt: a.wall, stalled: false };
+    }
+    case 'course': {
+      if (a.name === null) {
+        if (!('course' in s.m)) return s;
+        const { course: _unused, ...rest } = s.m;
+        return { ...s, m: rest };
+      }
+      const trimmed = a.name.trim();
+      if (!trimmed || trimmed === '과목 없음') {
+        if (!('course' in s.m)) return s;
+        const { course: _unused, ...rest } = s.m;
+        return { ...s, m: rest };
+      }
+      if (trimmed.length > MAX_COURSE_LEN) return s;
+      if (s.m.course === trimmed) return s;
+      return { ...s, m: { ...s.m, course: trimmed } };
     }
     case 'stop': {
       const m = addEvent(withTakeMs(s.m, s.phase === 'interrupted' ? 0 : a.takeMs), 'stop', a.wall);

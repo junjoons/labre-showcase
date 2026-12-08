@@ -160,9 +160,10 @@ export function scrollPlan(a: {
 
 /**
  * 행이 들어올 때의 움직임 종류. send=보낸 말풍선 스프링, row=새 행 페이드+올라옴, swap=같은 칸 내용 교체 페이드,
+ * steps='라브레가 한 일' 접힘 줄 전용 등장(row와 겹치지 않고 이것 하나만),
  * fade=동작 줄이기의 제자리 크로스페이드(스프링·이동·확대 없음), none=처음 그리는 행.
  */
-export type EntryKind = 'send' | 'row' | 'swap' | 'fade' | 'none';
+export type EntryKind = 'send' | 'row' | 'steps' | 'swap' | 'fade' | 'none';
 
 export function entryKind(a: {
   kind: string;
@@ -172,7 +173,7 @@ export function entryKind(a: {
 }): EntryKind {
   if (!a.fresh && !a.settled) return 'none';
   if (a.reduce) return 'fade';
-  if (a.fresh) return a.kind === 'me' ? 'send' : 'row';
+  if (a.fresh) return a.kind === 'me' ? 'send' : a.kind === 'steps' ? 'steps' : 'row';
   return 'swap';
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LiveItem } from './liveModel';
+import { buildLive, type LiveItem } from './liveModel';
+import type { StepsView } from './steps/stepsModel';
 import {
   adoptTypingSlot,
   applyAliases,
@@ -232,6 +233,13 @@ describe('등장 방식(동작 줄이기 포함)', () => {
     expect(entryKind({ ...base, fresh: false, reduce: false })).toBe('swap');
     expect(entryKind({ ...base, fresh: false, settled: false, reduce: false })).toBe('none');
   });
+  it("'한 일' 접힘 줄은 새 행 등장(row) 대신 전용 등장 하나만, 동작 줄이기면 크로스페이드", () => {
+    expect(entryKind({ ...base, kind: 'steps', reduce: false })).toBe('steps');
+    expect(entryKind({ ...base, kind: 'steps', fresh: false, settled: false, reduce: false })).toBe(
+      'none',
+    );
+    expect(entryKind({ ...base, kind: 'steps', reduce: true })).toBe('fade');
+  });
   it('동작 줄이기: 스프링·이동·확대 없이 제자리 크로스페이드만(새 행·칸 교체), 처음 그릴 때는 없음', () => {
     expect(entryKind({ ...base, kind: 'me', reduce: true })).toBe('fade');
     expect(entryKind({ ...base, reduce: true })).toBe('fade');
@@ -267,5 +275,100 @@ describe('상태 안내 말풍선(작업 카드 바로 위 한 문장)', () => {
         { id: 't', kind: 'task' },
       ]).size,
     ).toBe(0);
+  });
+});
+
+describe('한 일 행(D-544)', () => {
+  const steps = (id: string): LiveItem => {
+    const view: StepsView = {
+      workRef: id,
+      status: 'running',
+      tone: null,
+      head: { iconKind: 'spinner', toolCount: 0, startedAtMs: 0, endedAtMs: null },
+      lines: [],
+      defaultOpen: true,
+      taskIds: [],
+      a11yHead: '',
+    };
+    return { id: `steps:${id}`, kind: 'steps', workRef: id, view: { ...view }, taskId: null };
+  };
+  it('상태 안내 말풍선은 한 일 행 앞에서는 평소 크기', () => {
+    const rows = [
+      { id: 'a', kind: 'labre' },
+      { id: 's', kind: 'steps' },
+      { id: 'b', kind: 'labre' },
+    ];
+    expect(statusLineIds(rows).size).toBe(0);
+  });
+  it('id 기반 함수가 오류 없이 지나간다', () => {
+    const list = [me('u', '안녕'), steps('m:1'), labre('b', '네')];
+    expect(applyAliases(list, { b: 'typing-0' }).map((i) => i.id)).toEqual([
+      'u',
+      'steps:m:1',
+      'typing-0',
+    ]);
+    expect(
+      applyPending(list, [{ id: 'pending-1', text: '안녕', base: 0 }]).map((i) => i.id),
+    ).toEqual(['pending-1', 'steps:m:1', 'b']);
+    expect(adoptTypingSlot({}, ['typing-0'], list)).toEqual({ 'steps:m:1': 'typing-0' });
+    expect(reuseItems(list, [me('u', '안녕'), steps('m:1'), labre('b', '네')])).toBe(list);
+  });
+});
+
+describe('작업 카드 대체와 statusLineIds(D-549)', () => {
+  const U1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const T1 = '11111111-1111-4111-8111-111111111111';
+  const TURN = '22222222-2222-4222-8222-222222222222';
+  const base = {
+    messages: [
+      {
+        id: U1,
+        direction: 'in',
+        body: '출결 확인해 줘',
+        card: null,
+        created_at: '2026-12-07T01:00:00Z',
+      },
+      {
+        id: 'b1',
+        direction: 'out',
+        body: '출결을 확인하고 있어요.',
+        card: null,
+        created_at: '2026-12-07T01:00:01Z',
+      },
+    ],
+    tasks: [{ id: T1, goal: '출결 확인', status: 'running', created_at: '2026-12-07T01:00:02Z' }],
+    approvals: [],
+  };
+
+  it('발걸음 행이 있는 작업은 task 행이 없어져 앞 말풍선이 평소 크기가 된다', () => {
+    const items = buildLive({
+      ...base,
+      workSteps: [
+        {
+          id: 1,
+          at: '2026-12-07T01:00:02Z',
+          work_ref: `m:${U1}`,
+          ask_ref: null,
+          turn_id: TURN,
+          turn_kind: 'student',
+          step_no: 1,
+          kind: 'tool_call',
+          label: 'request_login',
+          state: null,
+          item_count: null,
+          source_kind: 'lms',
+          in_message_id: null,
+          task_id: T1,
+        },
+      ],
+    });
+    expect(items.map((i) => i.kind)).toEqual(['me', 'labre', 'steps']);
+    expect([...statusLineIds(items)]).toEqual([]);
+  });
+
+  it('발걸음 행이 없는 작업은 지금처럼 앞 말풍선이 상태 안내 크기가 된다', () => {
+    const items = buildLive(base);
+    expect(items.map((i) => i.kind)).toEqual(['me', 'labre', 'task']);
+    expect([...statusLineIds(items)]).toEqual(['b1']);
   });
 });

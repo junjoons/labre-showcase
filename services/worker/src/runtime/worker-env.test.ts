@@ -1,11 +1,13 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 20개
+// 남긴 것: 시험 이름 22개
 // describe: worker env loader
 //   it: parses KEY=VALUE lines, comments, quotes and export prefixes
 //   it: returns only the names the worker needs
 //   it: passes the bubble-check revert switch (D-83) through when set
 //   it: passes the title-screen switch (D-102) through when set
+//   it: passes the item-summary switch (D-518) through when set
 //   it: passes the owner turn-trace switch (D-358) through when set
+//   it: D-529 주인 링 안 effort 스위치(LABRE_CHAT_EFFORT_RING)를 넘기고, 없으면 싣지 않는다
 //   it: passes the owner-only exp switch (D-504) through when set
 //   it: passes the new-item alerts switch (D-158) through when set
 //   it: passes the LMS store switch and the egress cap (D-182) through when set

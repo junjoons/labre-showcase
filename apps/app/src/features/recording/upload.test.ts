@@ -6,13 +6,27 @@ import {
   type RecordingRow,
 } from '../../data/recordings';
 import { PART_BYTES, memoryBytes } from './chunks';
-import { manifestPath, memoryFs, parseManifest, writeManifest } from './manifest';
+import {
+  listStopped,
+  manifestPath,
+  memoryFs,
+  parseManifest,
+  readManifest,
+  writeManifest,
+} from './manifest';
+import { FakeRecorder, RecordingController, type RecEnv } from './recordingController';
 import type { Manifest } from './recordingModel';
-import { RecordingUploader, buildCreate, defaultCourse, type UploadPort } from './upload';
+import {
+  RecordingUploader,
+  buildCreate,
+  defaultCourse,
+  initialCourse,
+  type UploadPort,
+} from './upload';
 import { saveRecConsent } from './recConsent';
 
 const T0 = Date.parse('2026-11-16T01:30:00Z');
-const RID = '<가림:uuid-9>';
+const RID = '<가림:uuid-10>';
 const MB = 1024 * 1024;
 
 function manifest(over: Partial<Manifest> = {}): Manifest {
@@ -179,6 +193,22 @@ describe('끝난 녹음 올리기', () => {
     expect(t.u.progress(RID)).toEqual({ sent: 0, total: 4, active: 4 });
 
     const c = t.created[0]!;
+    expect(Object.keys(c).sort()).toEqual([
+      'bitrate',
+      'consentVersion',
+      'consentedAt',
+      'courseName',
+      'endedAt',
+      'events',
+      'id',
+      'marks',
+      'parts',
+      'sampleRate',
+      'startedAt',
+      'takes',
+    ]);
+    expect('course' in c).toBe(false);
+    expect('levels' in c).toBe(false);
     expect(c).toMatchObject({
       id: RID,
       courseName: '회로이론',
@@ -438,6 +468,31 @@ describe('recording_create 모양', () => {
     expect(c.consentVersion).toBe('v3-rec');
     expect(c.consentedAt).toBe(new Date(T0).toISOString());
   });
+
+  it('manifest에 course·levels가 있어도 createRecording 요청 본문 키는 이 카드 전과 같다', () => {
+    const m = manifest({
+      course: '전자기학',
+      levels: { stepMs: 10000, v: [20, 60] },
+    });
+    const c = buildCreate(m, [10, 10], '전자기학')!;
+    expect(Object.keys(c).sort()).toEqual([
+      'bitrate',
+      'consentVersion',
+      'consentedAt',
+      'courseName',
+      'endedAt',
+      'events',
+      'id',
+      'marks',
+      'parts',
+      'sampleRate',
+      'startedAt',
+      'takes',
+    ]);
+    expect('course' in c).toBe(false);
+    expect('levels' in c).toBe(false);
+    expect(c.courseName).toBe('전자기학');
+  });
 });
 
 describe('과목 기본값', () => {
@@ -461,5 +516,138 @@ describe('과목 기본값', () => {
       { course: '새 과목', started_at: at(9, 10, 0) },
     ];
     expect(defaultCourse(h, at(16, 10, 30))).toBe('새 과목');
+  });
+
+  it('initialCourse: m.course가 있으면 그대로(기록에 없는 이름 포함), 없으면 history로 추정', () => {
+    const history = [
+      { course: '회로이론', started_at: at(9, 10, 30) }, // 같은 요일·시각
+    ];
+    const started_at = at(16, 10, 35);
+
+    // m.course가 있으면 history보다 우선
+    expect(initialCourse(manifest({ started_at, course: '전자기학' }), history)).toBe('전자기학');
+    // 기록에 없는 새 과목 이름이어도 그대로
+    expect(initialCourse(manifest({ started_at, course: '처음 듣는 특강' }), history)).toBe(
+      '처음 듣는 특강',
+    );
+    // m.course가 없으면(옛 manifest 포함) defaultCourse로 추정
+    const oldManifest = manifest({ started_at });
+    expect('course' in oldManifest).toBe(false);
+    expect(initialCourse(oldManifest, history)).toBe('회로이론');
+    expect(initialCourse(oldManifest, [])).toBeNull();
+  });
+});
+
+describe('녹음 중 고른 과목으로 올리기 시작', () => {
+  const at = (d: number, h: number, mi: number) => new Date(2026, 10, d, h, mi).getTime();
+
+  function setupEndToUpload() {
+    const fs = memoryFs();
+    const bytes = memoryBytes();
+    let now = at(16, 10, 35);
+    const clock = { now: () => now, go: (ms: number) => void (now += ms) };
+    const env: RecEnv = {
+      requestPermission: async () => true,
+      setRecordingMode: async () => {},
+      freeBytes: () => 5e9,
+      notify: () => {},
+      isForeground: () => true,
+    };
+    let n = 0;
+    const ctrl = new RecordingController({
+      createRecorder: () =>
+        new FakeRecorder(clock.now, {
+          name: () => `rec-file-${++n}`,
+          onStop: (file) => void bytes.files.set(file, new Uint8Array(256).fill(7)),
+        }),
+      env,
+      fs,
+      now: clock.now,
+      newId: () => `rec-id-${n + 1}`,
+    });
+
+    // 같은 요일·비슷한 시각의 지난 녹음(추정 기준: '회로이론')
+    writeManifest(
+      fs,
+      manifest({
+        id: 'prev-1',
+        started_at: new Date(at(9, 10, 30)).toISOString(),
+        status: 'stopped',
+        upload: {
+          course: '회로이론',
+          takeBytes: [100],
+          parts: [{ take: 0, seq: 0, offset: 0, length: 100 }],
+          created: true,
+          sent: ['0-0'],
+          signedAt: null,
+          error: null,
+          cleaned: true,
+        },
+      }),
+    );
+
+    const created: RecordingCreate[] = [];
+    const api: RecordingApi = {
+      getCourses: async () => ['회로이론', '전자기학'],
+      createRecording: async (r) => void created.push(r),
+      signRecordingUploads: async (id, parts) =>
+        parts.map((p) => ({
+          ...p,
+          url: `https://s/${id}/${p.take}-${p.seq}`,
+          headers: { apikey: 'anon' },
+        })),
+      listRecordingParts: async () => [],
+      getRecordings: async () => [],
+      restartRecordingUpload: async () => false,
+      setRecordingCourse: async () => true,
+    };
+    const put: UploadPort = { put: async () => 200 };
+    const uploader = new RecordingUploader({ fs, bytes, api, put, now: clock.now });
+
+    const startUploadLikeContext = async (id: string) => {
+      const m = readManifest(fs, id)!;
+      const history = listStopped(fs).map((h) => ({
+        course: h.upload?.course ?? null,
+        started_at: h.started_at,
+      }));
+      await uploader.start(m.id, initialCourse(m, history));
+    };
+
+    return { ctrl, fs, uploader, created, clock, startUploadLikeContext };
+  }
+
+  it('과목을 고른 채 끝내면 RecordingUploader 상태 upload.course가 그 이름이다', async () => {
+    const t = setupEndToUpload();
+    const consent = { version: 'v3-rec', agreed_at: new Date(t.clock.now()).toISOString() };
+    expect(await t.ctrl.start(consent)).toBe('ok');
+    t.ctrl.setCourse('전자기학');
+    t.clock.go(10_000);
+    const saved = await t.ctrl.end();
+    expect(saved).not.toBeNull();
+
+    await t.startUploadLikeContext(saved!.id);
+
+    const m = readManifest(t.fs, saved!.id)!;
+    expect(m.course).toBe('전자기학');
+    expect(m.upload!.course).toBe('전자기학');
+    expect(t.created[0]!.courseName).toBe('전자기학');
+    expect('course' in t.created[0]!).toBe(false);
+    expect('levels' in t.created[0]!).toBe(false);
+  });
+
+  it('고르지 않고 끝내면 지금과 똑같이 같은 요일·시각 추정 결과로 시작한다', async () => {
+    const t = setupEndToUpload();
+    const consent = { version: 'v3-rec', agreed_at: new Date(t.clock.now()).toISOString() };
+    expect(await t.ctrl.start(consent)).toBe('ok');
+    t.clock.go(10_000);
+    const saved = await t.ctrl.end();
+    expect(saved).not.toBeNull();
+
+    await t.startUploadLikeContext(saved!.id);
+
+    const m = readManifest(t.fs, saved!.id)!;
+    expect('course' in m).toBe(false);
+    expect(m.upload!.course).toBe('회로이론');
+    expect(t.created[0]!.courseName).toBe('회로이론');
   });
 });

@@ -33,8 +33,8 @@ export function reasonOptions(check: boolean): { reason: ReportReason; label: st
 export const isCheck = (item: DeadlineItem) => item.tag === '확인 필요';
 
 export function ctaLabel(item: DeadlineItem): string {
-  if (item.source !== 'LMS') return '학과 공지에서 확인하기';
-  return item.itemKind === 'video' ? 'LMS에서 영상 보기' : 'LMS에서 열기';
+  if (item.source !== 'LMS') return '공지 원문 보기';
+  return item.itemKind === 'video' ? 'LMS에서 보기' : 'LMS에서 열기';
 }
 
 export function linkLabel(item: DeadlineItem): string {

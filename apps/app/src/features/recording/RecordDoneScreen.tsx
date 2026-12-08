@@ -9,16 +9,20 @@ import { Screen } from '../../components/Screen';
 import { TopEdge } from '../../components/TopEdge';
 import { useData } from '../../data';
 import { MOCK_DONE_ID, MOCK_PROGRESS_ID, MOCK_QUIET_ID } from '../../data/mockLecture';
-import { Text, useTheme } from '../../theme';
+import { RADIUS, SPACE, Text, useTheme } from '../../theme';
 import { MarkdownText } from '../chat/MarkdownText';
 import { parseMarkdown } from '../chat/markdown';
+import { CourseTile } from './CourseTile';
 import { LectureItemCard } from './LectureItemCard';
 import { REC_DATA_NOTE } from './recConsent';
 import { itemView, markLine, notesCaption, splitItems, doneSection } from './lectureModel';
 import { doneActions, doneChip, doneMeta, doneProgress, doneSections } from './recordDoneView';
+import { savedCardOf } from './recordingListModel';
 import { totalMs } from './recordingModel';
 import { useRecording } from './RecordingContext';
 import { Section, StatusChip } from './recordingParts';
+import { PILL, SAVED } from './recordingTokens';
+import { SavedCard } from './SavedCard';
 import { useLecture } from './useLecture';
 import { useRecordingRows } from './useRecordingRows';
 
@@ -29,18 +33,21 @@ declare const process: { env: { EXPO_PUBLIC_QA?: string } };
 const qaScrollY = () =>
   process.env.EXPO_PUBLIC_QA === '1' ? Number(Settings.get('qaScrollY')) || 0 : 0;
 
-/** QA 빌드 전용: -qaRecordScene 의 S-10 장면 -> 열 녹음. 기기 녹음 장면(uploading·failed)은 qaRecordScene.ts가 만든다. */
+/** QA 빌드 전용: -qaRecordScene 의 S-10 장면 -> 열 녹음. 기기 녹음 장면(uploading·failed·bp-done·bp-done-nocourse)은 qaRecordScene.ts가 만든다. */
 const QA_DONE_SCENES: Record<string, string> = {
   done: MOCK_DONE_ID,
   transcribing: MOCK_PROGRESS_ID,
   quiet: MOCK_QUIET_ID,
-  uploading: '<가림:uuid-4>',
-  failed: '<가림:uuid-5>',
+  uploading: '<가림:uuid-5>',
+  failed: '<가림:uuid-6>',
+  'bp-done': '<가림:uuid-20>',
+  'bp-done-nocourse': '<가림:uuid-20>',
 };
 
 /**
  * QA 빌드 전용: id 없이 열면(-qaRoute /record-done) 목의 정리가 끝난 녹음을 연다. launch arg -qaRecordScene
- * transcribing(받아쓰는 중 42%)·quiet(정리 끝, 일정 없음)·uploading(올리는 중)·failed(올리기 실패)로 다른 장면을 연다.
+ * transcribing(받아쓰는 중 42%)·quiet(정리 끝, 일정 없음)·uploading(올리는 중)·failed(올리기 실패)·
+ * bp-done(시안 B+ 저장 카드)·bp-done-nocourse(과목 없음 저장 카드)로 다른 장면을 연다.
  * 일반 번들에서는 상수 분기로 빠진다.
  */
 function qaSceneId(): string | null {
@@ -98,10 +105,11 @@ export function RecordDoneScreen() {
     return itemView(raw, picks[itemId]);
   };
 
-  const course = m?.upload?.course ?? row?.courseName ?? null;
+  const prog = id ? rec.progress(id) : null;
+  const savedCard = m ? savedCardOf(m, row, prog) : null;
+  const course = savedCard ? savedCard.course : (row?.courseName ?? null);
   const choices = course && !courses.includes(course) ? [course, ...courses] : courses;
   const status = section.line;
-  const prog = id ? rec.progress(id) : null;
   const uploading = !row || row.status === 'uploading';
 
   // 메타: 기기 녹음이면 manifest(올리기 전에도 있음), 다른 기기·목 녹음이면 서버 행
@@ -125,23 +133,47 @@ export function RecordDoneScreen() {
   const title = course ?? '과목 없음';
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  const pill = (label: string, on: boolean, onPress: () => void) => (
+  // 과목 칩 줄은 가로 스크롤이라, 고른 칩이 오른쪽에 잘리지 않게 그 칩이 줄 왼쪽 끝에 오도록 맞춘다.
+  const pillsRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pillX = useRef(new Map<string, number>());
+  const pillKey = (courseName: string | null) => courseName ?? '__none__';
+  const revealPill = (courseName: string | null) => {
+    const x = pillX.current.get(pillKey(courseName));
+    if (x !== undefined)
+      pillsRef.current?.scrollTo({ x: Math.max(0, x - SPACE.l), animated: false });
+  };
+  useEffect(() => revealPill(course), [course]);
+
+  const pill = (courseName: string | null, label: string, on: boolean, onPress: () => void) => (
     <Pressable
-      key={label}
+      key={pillKey(courseName)}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
+      onLayout={(e) => {
+        pillX.current.set(pillKey(courseName), e.nativeEvent.layout.x);
+        if (on) revealPill(courseName);
+      }}
       style={{
-        minHeight: TOUCH_MIN,
-        paddingHorizontal: 16,
-        borderRadius: TOUCH_MIN / 2,
-        justifyContent: 'center',
-        backgroundColor: on ? colors.accent : colors.fill,
+        minHeight: PILL.h,
+        paddingLeft: PILL.padL,
+        paddingRight: PILL.padR,
+        borderRadius: RADIUS.capsule,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: PILL.gap,
+        backgroundColor: on ? colors[PILL.selectedBg] : colors.fill,
       }}
     >
+      <CourseTile course={courseName} size={PILL.tile} inverted={on} />
       <Text
         variant="subhead"
-        style={{ color: on ? colors.accentFg : colors.fg, fontWeight: '600' }}
+        plain
+        style={{
+          fontSize: PILL.size,
+          fontWeight: PILL.weight,
+          color: on ? colors[PILL.selectedFg] : colors.fg,
+        }}
       >
         {label}
       </Text>
@@ -279,54 +311,77 @@ export function RecordDoneScreen() {
       >
         {found && id ? (
           <>
-            {/* 머리: 과목·날짜·시각·길이 한 묶음. 진행 중이면 진행 막대와 알림 약속 */}
+            {/* 머리: 이 기기 녹음(manifest)이면 큰 제목 + 검은 저장 카드 + 아래 안내, 서버 행만 있으면 기존 머리 */}
             <View
               onLayout={(e) => setHeroEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
-              style={{ gap: 12 }}
+              style={{ gap: SPACE.m }}
             >
-              <View style={{ gap: 4, paddingHorizontal: 4 }}>
-                <Text variant="footnote" style={{ color: colors.fg2, fontWeight: '600' }}>
-                  수업 정리
-                </Text>
-                <Text variant="title1" accessibilityRole="header">
-                  {title}
-                </Text>
-                {meta ? (
-                  <Text variant="subhead" plain style={{ color: colors.fg2 }}>
-                    {meta}
+              {m ? (
+                <View>
+                  <View style={{ paddingHorizontal: SPACE.xs }}>
+                    <Text variant="title1" accessibilityRole="header">
+                      {waiting ? '녹음을 저장했어요' : '수업 정리'}
+                    </Text>
+                  </View>
+                  <SavedCard manifest={m} row={row} progress={prog} />
+                </View>
+              ) : (
+                <View style={{ gap: SPACE.xs, paddingHorizontal: SPACE.xs }}>
+                  <Text variant="footnote" style={{ color: colors.fg2, fontWeight: '600' }}>
+                    수업 정리
                   </Text>
-                ) : null}
-              </View>
-
-              {waiting ? (
-                <Card kind="panel">
-                  {ratio !== null ? (
-                    <View
-                      accessible
-                      accessibilityRole="progressbar"
-                      accessibilityLabel={status.text}
-                      accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
-                      style={{ height: 6, borderRadius: 3, backgroundColor: colors.fill }}
-                    >
-                      <View
-                        style={{
-                          width: `${Math.max(2, ratio * 100)}%`,
-                          height: 6,
-                          borderRadius: 3,
-                          backgroundColor: colors.accent,
-                        }}
-                      />
-                    </View>
-                  ) : null}
-                  {uploading && prog && prog.total > 0 ? (
-                    <Text variant="footnote" plain style={{ color: colors.fg2 }}>
-                      {`조각 ${prog.sent}/${prog.total} 올림`}
+                  <Text variant="title1" accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {meta ? (
+                    <Text variant="subhead" plain style={{ color: colors.fg2 }}>
+                      {meta}
                     </Text>
                   ) : null}
-                  <Text variant="subhead" style={{ color: colors.fg2 }}>
-                    정리가 끝나면 대화방에서 알려 드릴게요
-                  </Text>
-                </Card>
+                </View>
+              )}
+
+              {waiting ? (
+                m ? (
+                  <View style={{ gap: SPACE.xs, paddingHorizontal: SPACE.xs }}>
+                    {uploading && prog && prog.total > 0 ? (
+                      <Text variant="footnote" plain style={{ color: colors.fg2 }}>
+                        {`조각 ${prog.sent}/${prog.total} 올림`}
+                      </Text>
+                    ) : null}
+                    <Text variant="subhead" style={{ color: colors.fg2 }}>
+                      정리가 끝나면 대화방에서 알려 드릴게요
+                    </Text>
+                  </View>
+                ) : (
+                  <Card kind="panel">
+                    {ratio !== null ? (
+                      <View
+                        accessible
+                        accessibilityRole="progressbar"
+                        accessibilityLabel={status.text}
+                        accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
+                        style={{
+                          height: SAVED.up.barH,
+                          borderRadius: SAVED.up.barRadius,
+                          backgroundColor: colors.fill,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${Math.max(2, ratio * 100)}%`,
+                            height: SAVED.up.barH,
+                            borderRadius: SAVED.up.barRadius,
+                            backgroundColor: colors.accent,
+                          }}
+                        />
+                      </View>
+                    ) : null}
+                    <Text variant="subhead" style={{ color: colors.fg2 }}>
+                      정리가 끝나면 대화방에서 알려 드릴게요
+                    </Text>
+                  </Card>
+                )
               ) : null}
 
               {status.tone === 'warn' || status.tone === 'error' ? (
@@ -336,14 +391,18 @@ export function RecordDoneScreen() {
 
             {m && !ready ? (
               <Section title="어느 수업이었어요?">
+                <Text variant="meta" style={{ color: colors.fg2, paddingHorizontal: SPACE.xs }}>
+                  고르면 그 과목 일정과 함께 정리해요
+                </Text>
                 <ScrollView
+                  ref={pillsRef}
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  style={{ marginHorizontal: -16 }}
-                  contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+                  style={{ marginHorizontal: -SPACE.l }}
+                  contentContainerStyle={{ gap: PILL.gap, paddingHorizontal: SPACE.l }}
                 >
-                  {choices.map((c) => pill(c, course === c, () => rec.setCourse(id, c)))}
-                  {pill('과목 없음', course === null, () => rec.setCourse(id, null))}
+                  {choices.map((c) => pill(c, c, course === c, () => rec.setCourse(id, c)))}
+                  {pill(null, '과목 없음', course === null, () => rec.setCourse(id, null))}
                 </ScrollView>
               </Section>
             ) : null}

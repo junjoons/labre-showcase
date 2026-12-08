@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dDay, formatDay, isQuietHour, seoulYmd, weekStart } from './seoul';
+import { dDay, formatDay, isQuietHour, semesterStart, seoulYmd, weekStart } from './seoul';
 
 describe('seoul date', () => {
   it('UTC 입력을 서울 날짜로 변환 (자정 경계)', () => {
@@ -34,11 +34,29 @@ describe('seoul date', () => {
     expect(isQuietHour(new Date('2026-03-03T22:59:00Z'))).toBe(true); // 07:59
     expect(isQuietHour(new Date('2026-03-03T23:00:00Z'))).toBe(false); // 08:00
   });
+  it('학기 시작일(semesterStart) 경계: 3~8월은 3/1, 9~12월은 9/1, 1~2월은 앞 해 9/1', () => {
+    // 2월 28일 23:59 서울 → 앞 해 9월 1일
+    expect(semesterStart(new Date('2026-02-28T14:59:59Z'))).toBe('2025-09-01');
+    // 3월 1일 00:00 서울 → 그 해 3월 1일
+    expect(semesterStart(new Date('2026-02-28T15:00:00Z'))).toBe('2026-03-01');
+    // 8월 31일 23:59 서울 → 그 해 3월 1일
+    expect(semesterStart(new Date('2026-08-31T14:59:59Z'))).toBe('2026-03-01');
+    // 9월 1일 00:00 서울 → 그 해 9월 1일
+    expect(semesterStart(new Date('2026-08-31T15:00:00Z'))).toBe('2026-09-01');
+    // 12월 31일 23:59 서울 → 그 해 9월 1일
+    expect(semesterStart(new Date('2026-12-31T14:59:59Z'))).toBe('2026-09-01');
+    // 1월 1일 00:00 서울 → 앞 해 9월 1일
+    expect(semesterStart(new Date('2026-12-31T15:00:00Z'))).toBe('2026-09-01');
+    // 윤년 2월 29일 23:59 서울 → 앞 해 9월 1일
+    expect(semesterStart(new Date('2028-02-29T14:59:59Z'))).toBe('2027-09-01');
+  });
   it('시스템 TZ와 무관', () => {
     for (const tz of ['UTC', 'America/Los_Angeles', 'Asia/Tokyo']) {
       vi.stubEnv('TZ', tz);
       expect(seoulYmd(new Date('2026-03-04T15:00:00Z'))).toBe('2026-03-05');
       expect(isQuietHour(new Date('2026-03-04T12:00:00Z'))).toBe(true);
+      expect(semesterStart(new Date('2026-02-28T15:00:00Z'))).toBe('2026-03-01');
+      expect(semesterStart(new Date('2026-12-31T15:00:00Z'))).toBe('2026-09-01');
     }
     vi.unstubAllEnvs();
   });

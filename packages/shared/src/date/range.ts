@@ -134,3 +134,29 @@ export function findPeriod(text: string, now: Date): Period | null {
 export function resolvePeriod(text: string, now: Date): Period {
   return findPeriod(text, now) ?? (findPeriod('이번 주', now) as Period);
 }
+
+/** 서울 날짜 글(YYYY-MM-DD)이 달력에 실제로 있는 날이면 그대로, 아니면 null(공백·요일 꼬리·다른 모양은 null) */
+export function checkedYmd(text: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  return m ? validYmd(Number(m[1]), Number(m[2]), Number(m[3])) : null;
+}
+
+/**
+ * 모델이 날짜 둘(YYYY-MM-DD, 양 끝 포함)로 준 기간(D-532). 기간 말은 읽지 않는다(findPeriod 호출 0). 날짜는 줄이거나 자르지 않고 그대로
+ * 쓰며, 카드·결과에 쓸 이름(label)만 코드가 시계로 계산한 오늘·내일·이번 주·다음 주와 같은 구간일 때 그 이름을 붙이고 아니면 날짜로 쓴다
+ */
+export function periodFromDates(from: string, to: string, now: Date): Period {
+  const today = seoulYmd(now);
+  if (from === to) {
+    const label = from === today ? '오늘' : from === addDays(today, 1) ? '내일' : dateLabel(from);
+    return dayPeriod(label, from);
+  }
+  const monday = weekStart(now);
+  const spans: [string, string, string][] = [
+    ['이번 주', monday, addDays(monday, 6)],
+    ['이번 주', today, addDays(monday, 6)],
+    ['다음 주', addDays(monday, 7), addDays(monday, 13)],
+  ];
+  const named = spans.find(([, a, b]) => a === from && b === to);
+  return { label: named?.[0] ?? `${dateLabel(from)}~${dateLabel(to)}`, from, to };
+}

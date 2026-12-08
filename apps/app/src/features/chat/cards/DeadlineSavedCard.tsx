@@ -16,7 +16,7 @@ import {
 /**
  * 대화 안 일정 등록 확인 카드(D-496):
  * 왼쪽 36 체크 칩 + '일정에 넣었어요'·제목·과목 + 오른쪽 D-day 칩,
- * 아래 달력 아이콘·날짜·시각, 맨 아래 선 위 안내 + [일정 보기](이번 주 탭 이동).
+ * 아래 달력 아이콘·날짜·시각, 맨 아래 선 위 안내 + [일정 보기](일정 탭 이동).
  */
 export function DeadlineSavedCard({ title, course, dueAt, timeUnknown }: DeadlineSavedItem) {
   const { colors } = useTheme();

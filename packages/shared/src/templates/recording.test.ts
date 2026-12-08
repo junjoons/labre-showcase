@@ -7,6 +7,7 @@ import {
   lectureReadyReply,
   lectureReminderText,
   lectureReminderTitle,
+  lectureWeeklyCapReply,
   recordingEmptyReply,
   recordingFailedReply,
   recordingFileReply,
@@ -14,6 +15,7 @@ import {
   recordingShortReply,
   sttDailyCapReply,
   sttOperatorPush,
+  sttWeeklyCapReply,
 } from './recording';
 
 const ALL = (course: string | null) => [
@@ -151,5 +153,29 @@ describe('말로 한 공지 하루 전 알림(D-219)', () => {
     );
     expect([...lectureReminderText('2026-11-25', '14:00')].length).toBeLessThanOrEqual(60);
     expect(lectureReminderText('2026-11-25', null)).not.toContain('23:59');
+  });
+});
+
+describe('주간 합산 한도 안내(D-594)', () => {
+  it('받아쓰기: 과목이 있으면 앞에 붙이고 없으면 뺀다', () => {
+    expect(sttWeeklyCapReply('회로이론')).toBe(
+      '회로이론 녹음은 이번 주 사용량을 다 써서 월요일에 이어서 할게요.',
+    );
+    expect(sttWeeklyCapReply(null)).toBe('이번 주 사용량을 다 써서 월요일에 이어서 할게요.');
+    expect(sttWeeklyCapReply('  ')).toBe('이번 주 사용량을 다 써서 월요일에 이어서 할게요.');
+  });
+  it('정리: 수업 녹음 머리 뒤에 붙인다', () => {
+    expect(lectureWeeklyCapReply('회로이론')).toBe(
+      '회로이론 수업 녹음 정리는 이번 주 사용량을 다 써서 월요일에 이어서 할게요.',
+    );
+    expect(lectureWeeklyCapReply(null)).toBe(
+      '수업 녹음 정리는 이번 주 사용량을 다 써서 월요일에 이어서 할게요.',
+    );
+  });
+  it('기존 하루 한도 문구는 그대로다', () => {
+    expect(sttDailyCapReply('회로이론')).toBe(
+      '회로이론 녹음은 오늘 받아쓰기 한도를 다 써서 내일 이어서 할게요.',
+    );
+    expect(lectureCapReply(null)).toBe('수업 녹음 정리는 오늘 한도를 다 써서 내일 이어서 할게요.');
   });
 });

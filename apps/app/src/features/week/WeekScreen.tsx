@@ -1,168 +1,340 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Fragment } from 'react';
-import { ScrollView, Settings, View } from 'react-native';
-import { Card, SectionLabel, TAB_TITLE_VARIANT } from '../../components/display';
-import { Segment } from '../../components/input';
-import { useData, useDemo, useSyncLabel } from '../../data';
-import { DEMO } from '../onboarding/demo';
-import type { DeadlineItem, WeekReminder, WeekView } from '../../data';
-import { Text, useTheme } from '../../theme';
-import { addDays } from '../chat/cards/DeadlineCard';
-import { formatDay } from '../../../../../packages/shared/src/date/seoul';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  RefreshControl,
+  ScrollView,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { TAB_TITLE_VARIANT } from '../../components/display';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopScrim } from '../../components/TopScrim';
-import { DeadlineRow } from './DeadlineRow';
-import { ReminderRow } from './ReminderRow';
-import { summarize } from './remaining';
-import { WeekEmpty } from './WeekEmpty';
-import { NextWeekFooter } from './NextWeek';
-import { buildWeekDays, isWeekEmpty, type WeekEntry } from './weekModel';
-
-type Seg = 'this' | 'next';
-
-// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면을 뺀다.
-declare const process: { env: { EXPO_PUBLIC_QA?: string } };
-// QA 빌드 전용: launch arg -qaWeekSeg next 는 다음 주 칸으로 시작한다(캡처용).
-const QA_NEXT = process.env.EXPO_PUBLIC_QA === '1' && Settings.get('qaWeekSeg') === 'next';
-
-function range(start: string) {
-  const [, m1, d1] = start.split('-').map(Number);
-  const [, m2, d2] = addDays(start, 6).split('-').map(Number);
-  return m1 === m2 ? `${m1}월 ${d1}일 – ${d2}일` : `${m1}월 ${d1}일 – ${m2}월 ${d2}일`;
-}
+import { useData, useDemo, useSyncLabel } from '../../data';
+import { Text, useTheme } from '../../theme';
+import { TAB_BAR_CLEARANCE } from '../nav/routes';
+import { DEMO } from '../onboarding/demo';
+import {
+  buildCalendar,
+  defaultSelectedYmdForMonth,
+  monthRange,
+  shiftMonth,
+  todayTarget,
+  type ScheduleViewMode,
+} from './calendarModel';
+import { CalendarView } from './CalendarView';
+import { KindChips } from './KindChips';
+import { runPullRefresh, shouldReloadOnFocus } from './refreshPolicy';
+import { ScheduleEmpty } from './ScheduleEmpty';
+import {
+  buildSchedule,
+  scheduleDetailHref,
+  type ScheduleFilter,
+  type ScheduleListRow,
+} from './scheduleModel';
+import { EndedSection, ScheduleSection } from './ScheduleSection';
+import {
+  FOOTER_TOKENS,
+  HEADER_TOKENS,
+  SCHEDULE_COLORS,
+  SCREEN_TOKENS,
+  VIEW_SWITCH_TOKENS,
+} from './scheduleTokens';
+import { useSchedule } from './useSchedule';
+import { ViewSwitch } from './ViewSwitch';
 
 export function WeekScreen() {
-  const { colors } = useTheme();
-  const data = useData();
+  const { scheme, colors } = useTheme();
+  const scheduleColors = SCHEDULE_COLORS[scheme];
   const router = useRouter();
-  const [seg, setSeg] = useState<Seg>(QA_NEXT ? 'next' : 'this');
-  const [week, setWeek] = useState<WeekView | null>(null);
-  const [reminders, setReminders] = useState<WeekReminder[]>([]);
-  const now = data.now();
+  const insets = useSafeAreaInsets();
+  const data = useData();
+  const { state, reload, loadRange } = useSchedule();
   const synced = useSyncLabel();
   const demo = useDemo();
+  const [view, setView] = useState<ScheduleViewMode>('list');
+  const [filter, setFilter] = useState<ScheduleFilter>('all');
+  const [endedOpen, setEndedOpen] = useState(false);
+  const [calendarCursor, setCalendarCursor] = useState(() => todayTarget(data.now()));
 
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // 학생이 목록을 직접 밀어서 만든 마지막 스크롤 값. 처음 열 때 스크롤 이벤트는 안전 영역 안쪽 여백을 빼고 0을 알려 주므로,
+  // 손대지 않은 값은 믿지 않는다(그 값으로 되돌리면 안전 영역만큼 아래로 밀린다).
+  const listScrollYRef = useRef<number | null>(null);
+  const draggedRef = useRef(false);
+  const prevViewRef = useRef<ScheduleViewMode>('list');
+  const pendingScrollRef = useRef<number | null>(null);
+
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const cursorYmRef = useRef(calendarCursor.ym);
+  cursorYmRef.current = calendarCursor.ym;
+
+  // 다시 읽기: 목록 범위를 읽고, 달력이면 보고 있는 달도 다시 읽는다.
+  const reloadAll = useCallback(async () => {
+    await reload();
+    if (viewRef.current === 'calendar') {
+      const range = monthRange(cursorYmRef.current);
+      await loadRange({ fromYmd: range.from, toYmd: range.to });
+    }
+  }, [reload, loadRange]);
+
+  // 탭이 눈에 들어올 때마다(첫 진입, 다른 탭에서 돌아올 때, 대화의 [일정 보기]로 올 때) 다시 읽는다. 5초 안에 또 읽지는 않는다(탭은 앱 시작 때 이미 마운트돼 시작 때 읽은 데이터가 낡을 수 있다).
+  const lastLoadedAtRef = useRef<number | null>(null);
+  const loadedNow = state.data?.now;
   useEffect(() => {
-    let alive = true;
-    setWeek(null);
-    setReminders([]);
-    const load = async () => {
-      const cur = await data.getWeek();
-      const targetStart = seg === 'this' ? cur.start : addDays(cur.start, 7);
-      const [w, rem] = await Promise.all([
-        seg === 'this' ? Promise.resolve(cur) : data.getWeek(targetStart),
-        Promise.resolve()
-          .then(() => data.getWeekReminders(targetStart))
-          .catch(() => [] as WeekReminder[]),
-      ]);
-      return { w, rem };
-    };
-    load().then(({ w, rem }) => {
-      if (!alive) return;
-      setWeek(w);
-      setReminders(rem);
+    if (loadedNow) lastLoadedAtRef.current = Date.now();
+  }, [loadedNow]);
+  useFocusEffect(
+    useCallback(() => {
+      if (shouldReloadOnFocus({ lastLoadedAt: lastLoadedAtRef.current, now: Date.now() })) {
+        void reloadAll().catch(() => undefined);
+      }
+    }, [reloadAll]),
+  );
+
+  // 당겨서 새로고침(목록·달력 모두 같은 스크롤 뷰).
+  const [pulling, setPulling] = useState(false);
+  const pullBusyRef = useRef(false);
+  const handlePull = useCallback(() => {
+    void runPullRefresh({
+      reload: reloadAll,
+      isBusy: () => pullBusyRef.current,
+      setBusy: (busy) => {
+        pullBusyRef.current = busy;
+        setPulling(busy);
+      },
     });
+  }, [reloadAll]);
+
+  const ready = state.status === 'ready';
+  useEffect(() => {
+    if (view !== 'calendar' || !ready) return;
+    const range = monthRange(calendarCursor.ym);
+    void loadRange({ fromYmd: range.from, toYmd: range.to });
+  }, [view, calendarCursor.ym, ready, loadRange]);
+
+  // 목록·달력은 스크롤 뷰를 새로 만든다(key). 새 뷰는 안전 영역까지 계산한 진짜 맨 위에서 시작하므로 달력은 따로 맞출 값이 없다.
+  // (옛 방식: scrollTo(0)이 안전 영역만큼 아래에 닿아 달력이 밀린 채 열렸다.) 목록으로 돌아올 때만 보던 자리를 되돌린다.
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    prevViewRef.current = view;
+    if (prev === view) return;
+    draggedRef.current = false;
+    if (view !== 'list') return;
+    const targetY = listScrollYRef.current;
+    if (targetY === null) return;
+    // 새 화면의 크기가 정해지기 전에 스크롤하면 iOS가 옛 위치로 되돌린다. 크기가 바뀐 직후(onContentSizeChange)에도 한 번 더 맞춘다.
+    pendingScrollRef.current = targetY;
+    const frame = requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: targetY, animated: false });
+    });
+    const clear = setTimeout(() => {
+      pendingScrollRef.current = null;
+    }, 400);
     return () => {
-      alive = false;
+      cancelAnimationFrame(frame);
+      clearTimeout(clear);
     };
-  }, [data, seg]);
+  }, [view]);
 
-  const open = (id: string) => router.push(`/deadline/${id}`);
-  const openRoutines = () => router.push('/settings/routines');
-  const all = week ? [...week.deadlines, ...week.changes, ...week.needsCheck] : [];
-  // 남은 마감은 지금 이후 마감만(채팅 헤더와 같은 함수). 지난 마감 행은 목록에 그대로 둔다.
-  const remaining = summarize(all, now).remaining;
+  const handleContentSizeChange = useCallback(() => {
+    const y = pendingScrollRef.current;
+    if (y === null) return;
+    scrollRef.current?.scrollTo({ y, animated: false });
+  }, []);
 
-  const days = buildWeekDays(week?.deadlines ?? [], reminders);
+  const handleScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = e.nativeEvent.contentOffset.y;
+      // 0보다 큰 값은 안쪽 여백과 상관없이 실제로 내려간 값이라 손으로 밀지 않았어도 믿는다.
+      if (view === 'list' && (draggedRef.current || y > 0)) listScrollYRef.current = y;
+    },
+    [view],
+  );
 
-  const rows = (items: DeadlineItem[]) =>
-    items.map((d, i) => (
-      <Fragment key={d.id}>
-        {i > 0 ? <View style={{ height: 1, backgroundColor: colors.sep }} /> : null}
-        <DeadlineRow item={d} now={now} onPress={() => open(d.id)} />
-      </Fragment>
-    ));
+  const model = useMemo(
+    () => (state.data ? buildSchedule({ ...state.data, filter }) : null),
+    [state.data, filter],
+  );
 
-  const entryRows = (entries: WeekEntry[]) =>
-    entries.map((e, i) => (
-      <Fragment key={`${e.kind}:${e.item.id}`}>
-        {i > 0 ? <View style={{ height: 1, backgroundColor: colors.sep }} /> : null}
-        {e.kind === 'deadline' ? (
-          <DeadlineRow item={e.item} now={now} onPress={() => open(e.item.id)} />
-        ) : (
-          <ReminderRow reminder={e.item} onPress={openRoutines} />
-        )}
-      </Fragment>
-    ));
+  const calendarModel = useMemo(() => {
+    if (!state.data || view !== 'calendar') return null;
+    const entries = [...state.data.overdue.items, ...state.data.items, ...state.data.reminders];
+    return buildCalendar({
+      ym: calendarCursor.ym,
+      selectedYmd: calendarCursor.ymd,
+      entries,
+      undated: state.data.undated,
+      now: state.data.now,
+      filter,
+    });
+  }, [state.data, view, calendarCursor, filter]);
 
-  const sub = week
-    ? `${range(week.start)} · ${
-        seg === 'next'
-          ? `마감 ${all.length}건`
-          : remaining
-            ? `남은 마감 ${remaining}건`
-            : '남은 마감 없음'
-      }`
-    : '';
+  const openRow = useCallback(
+    (row: ScheduleListRow) => router.push(scheduleDetailHref(row)),
+    [router],
+  );
+
+  const handleSelectDay = useCallback((ymd: string) => {
+    setCalendarCursor((prev) => ({ ...prev, ymd }));
+  }, []);
+
+  const handleShiftMonth = useCallback(
+    (delta: -1 | 1) => {
+      const now = state.data?.now ?? data.now();
+      setCalendarCursor((prev) => {
+        const nextYm = shiftMonth(prev.ym, delta);
+        return { ym: nextYm, ymd: defaultSelectedYmdForMonth(nextYm, now) };
+      });
+    },
+    [state.data?.now, data],
+  );
+
+  const handlePressToday = useCallback(() => {
+    const now = state.data?.now ?? data.now();
+    setCalendarCursor(todayTarget(now));
+  }, [state.data?.now, data]);
 
   // 스크롤 뷰가 화면 바로 아래 첫 자식이어야 iOS 26 탭 바가 스크롤에 따라 줄어든다. 안전 영역과 탭 바 높이는 시스템이 안쪽 여백으로 처리한다.
   return (
     <>
       <ScrollView
-        style={{ flex: 1, backgroundColor: colors.grouped }}
+        key={view}
+        ref={scrollRef}
+        onScroll={handleScroll}
+        onScrollBeginDrag={() => {
+          draggedRef.current = true;
+        }}
+        onContentSizeChange={handleContentSizeChange}
+        scrollEventThrottle={16}
+        style={{ flex: 1, backgroundColor: colors.bg }}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 32, gap: 22 }}
+        refreshControl={
+          <RefreshControl refreshing={pulling} onRefresh={handlePull} tintColor={colors.accent} />
+        }
+        contentContainerStyle={{
+          paddingTop: SCREEN_TOKENS.padTop,
+          paddingBottom: TAB_BAR_CLEARANCE + SCREEN_TOKENS.bottomExtra,
+        }}
       >
-        <View style={{ gap: 4, paddingHorizontal: 16 }}>
-          <Text variant={TAB_TITLE_VARIANT} accessibilityRole="header">
-            {seg === 'this' ? '이번 주' : '다음 주'}
-          </Text>
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            {sub}
-          </Text>
+        <View style={{ paddingHorizontal: HEADER_TOKENS.padH }}>
+          {/* 오른쪽 위 [목록|달력] 캡슐은 스크롤 밖에 떠 있다(아래). 이 줄은 캡슐 높이만큼 비워 둬 첫 줄이 가리지 않는다. */}
+          <View style={{ minHeight: VIEW_SWITCH_TOKENS.height, justifyContent: 'center' }}>
+            <Text variant={TAB_TITLE_VARIANT} accessibilityRole="header">
+              일정
+            </Text>
+          </View>
+
+          {model ? (
+            <Text
+              variant="meta"
+              plain
+              style={{
+                marginTop: HEADER_TOKENS.summaryTop,
+                fontSize: HEADER_TOKENS.summarySize,
+                lineHeight: HEADER_TOKENS.summaryLeading,
+                color: colors.fg2,
+              }}
+            >
+              {model.summaryParts.map((part, i) => (
+                <Text
+                  key={i}
+                  variant="meta"
+                  plain
+                  style={
+                    part.emphasis
+                      ? {
+                          fontSize: HEADER_TOKENS.summarySize,
+                          lineHeight: HEADER_TOKENS.summaryLeading,
+                          fontWeight: HEADER_TOKENS.summaryEmphasisWeight,
+                          color: scheduleColors.ddFg,
+                        }
+                      : {
+                          fontSize: HEADER_TOKENS.summarySize,
+                          lineHeight: HEADER_TOKENS.summaryLeading,
+                          color: colors.fg2,
+                        }
+                  }
+                >
+                  {part.text}
+                </Text>
+              ))}
+            </Text>
+          ) : null}
+
           {demo ? (
-            <Text variant="subhead" style={{ color: colors.fg2 }}>
+            <Text
+              variant="meta"
+              style={{
+                marginTop: HEADER_TOKENS.summaryTop,
+                fontSize: HEADER_TOKENS.summarySize,
+                lineHeight: HEADER_TOKENS.summaryLeading,
+                color: colors.fg2,
+              }}
+            >
               {DEMO.weekLine}
             </Text>
           ) : null}
         </View>
-        <View style={{ marginHorizontal: 16 }}>
-          <Segment
-            label="기간"
-            options={['이번 주', '다음 주']}
-            value={seg === 'this' ? 0 : 1}
-            onChange={(i) => setSeg(i === 0 ? 'this' : 'next')}
-          />
-        </View>
 
-        {week && seg === 'this' && isWeekEmpty(week, reminders) ? (
-          <WeekEmpty onPreviewNext={() => setSeg('next')} />
+        <KindChips value={filter} onChange={setFilter} />
+
+        {view === 'calendar' ? (
+          calendarModel ? (
+            <CalendarView
+              model={calendarModel}
+              onSelectDay={handleSelectDay}
+              onShiftMonth={handleShiftMonth}
+              onPressToday={handlePressToday}
+              onPressRow={openRow}
+              onPressUndated={() => setView('list')}
+            />
+          ) : null
+        ) : model ? (
+          model.empty.show ? (
+            <ScheduleEmpty empty={model.empty} onShowAll={() => setFilter('all')} />
+          ) : (
+            <>
+              {model.sections.map((section) => (
+                <ScheduleSection key={section.key} section={section} onPressRow={openRow} />
+              ))}
+              <EndedSection
+                ended={model.ended}
+                expanded={endedOpen}
+                onToggle={() => setEndedOpen((v) => !v)}
+                onPressRow={openRow}
+              />
+            </>
+          )
         ) : null}
 
-        {week && week.changes.length + week.needsCheck.length > 0 ? (
-          <View>
-            <SectionLabel>바뀐 것 · 확인 필요</SectionLabel>
-            <Card style={{ borderRadius: 26 }}>{rows([...week.changes, ...week.needsCheck])}</Card>
-          </View>
-        ) : null}
-
-        {days.map(({ ymd, entries }) => (
-          <View key={ymd}>
-            <SectionLabel>
-              {formatDay(ymd, now, 'default').replace(/^(\d+)\/(\d+)\((.)\)$/, '$1월 $2일 $3요일')}
-            </SectionLabel>
-            <Card style={{ borderRadius: 26 }}>{entryRows(entries)}</Card>
-          </View>
-        ))}
-
-        {week && seg === 'this' && synced ? (
-          <Text variant="footnote" style={{ color: colors.fg3, paddingHorizontal: 16 }}>
+        {model && synced ? (
+          <Text
+            variant="footnote"
+            plain
+            style={{
+              fontSize: FOOTER_TOKENS.fontSize,
+              lineHeight: FOOTER_TOKENS.leading,
+              color: colors.fg3,
+              paddingTop: FOOTER_TOKENS.padTop,
+              paddingHorizontal: FOOTER_TOKENS.padH,
+            }}
+          >
             {synced}
           </Text>
         ) : null}
-        {week && seg === 'next' && all.length > 0 ? <NextWeekFooter /> : null}
       </ScrollView>
-      <TopScrim tone="grouped" />
+      <TopScrim tone="bg" />
+      <View
+        style={{
+          position: 'absolute',
+          top: insets.top + SCREEN_TOKENS.padTop,
+          right: VIEW_SWITCH_TOKENS.rightOffset,
+        }}
+      >
+        <ViewSwitch value={view} onChange={setView} />
+      </View>
     </>
   );
 }

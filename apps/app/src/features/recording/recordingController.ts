@@ -1,5 +1,6 @@
 // 녹음기·파일·환경 포트를 묶어 녹음 한 건을 끌고 간다. React·RN을 모르는 순수 TS라 vitest로 가짜 녹음기를 넣어 시험한다.
 // 실제 포트는 nativeRecording.ts(expo-audio, expo-file-system, expo-notifications), QA·시험은 FakeRecorder와 memoryFs.
+import { LevelRing, SeriesBuilder, levelUnit } from './levelSeries';
 import { findUnfinished, writeManifest, type FsPort } from './manifest';
 import {
   END_MS,
@@ -11,6 +12,7 @@ import {
   reduce,
   totalMs,
   type InputInfo,
+  type LevelSeries,
   type Manifest,
   type RecAction,
   type RecSettings,
@@ -66,6 +68,9 @@ export type StartResult = 'ok' | 'denied' | 'background' | 'error' | 'busy';
 
 /** 건강 확인 간격(백그라운드)과 manifest 갱신 간격. */
 export const HEALTH_MS = 10_000;
+/** 녹음 중 파형 소리 크기 읽기 간격(일반·동작 줄이기). */
+export const LEVEL_SAMPLE_MS = 125;
+export const LEVEL_SAMPLE_MS_REDUCED = 1000;
 
 export class RecordingController {
   session: Session = null;
@@ -82,6 +87,12 @@ export class RecordingController {
   private notifiedPause = false;
   private persistedAt = 0;
   private listeners = new Set<() => void>();
+  private levelListeners = new Set<() => void>();
+  private ring = new LevelRing();
+  private builder = new SeriesBuilder();
+  private levelMs = 0;
+  private cachedLevels: readonly number[] = [];
+  private cachedLevelsVersion = 0;
 
   constructor(private d: ControllerDeps) {}
 
@@ -90,8 +101,54 @@ export class RecordingController {
     return () => void this.listeners.delete(fn);
   }
 
+  subscribeLevel(fn: () => void): () => void {
+    this.levelListeners.add(fn);
+    return () => void this.levelListeners.delete(fn);
+  }
+
+  /** 최근 소리 크기 고리 복사본(version이 바뀔 때만 새 배열을 만든다). */
+  levelsSnapshot(): readonly number[] {
+    if (this.cachedLevelsVersion !== this.ring.version) {
+      this.cachedLevels = this.ring.values();
+      this.cachedLevelsVersion = this.ring.version;
+    }
+    return this.cachedLevels;
+  }
+
   private emit() {
     this.listeners.forEach((f) => f());
+  }
+
+  private emitLevel() {
+    this.levelListeners.forEach((f) => f());
+  }
+
+  private resetRing() {
+    const prev = this.ring.version;
+    this.ring.clear();
+    if (this.ring.version !== prev) this.emitLevel();
+  }
+
+  private recordingMs(takeDurationMs: number): number {
+    const s = this.session;
+    if (!s) return this.levelMs;
+    const t = s.m.takes[s.m.takes.length - 1];
+    const dur = Number.isFinite(takeDurationMs) && takeDurationMs > 0 ? takeDurationMs : 0;
+    const base = t ? t.offset_ms + Math.max(t.duration_ms, dur) : 0;
+    const ms = Math.max(this.levelMs, base);
+    this.levelMs = ms;
+    return ms;
+  }
+
+  private syncLevels() {
+    if (!this.session) return;
+    const levels = this.builder.snapshot();
+    if (levels) {
+      this.session = { ...this.session, m: { ...this.session.m, levels } };
+    } else if ('levels' in this.session.m) {
+      const { levels: _unused, ...rest } = this.session.m;
+      this.session = { ...this.session, m: rest };
+    }
   }
 
   private apply(a: RecAction) {
@@ -100,6 +157,7 @@ export class RecordingController {
 
   private persist() {
     if (!this.session) return;
+    this.syncLevels();
     this.persistedAt = this.d.now();
     try {
       writeManifest(this.d.fs, this.session.m);
@@ -123,6 +181,9 @@ export class RecordingController {
     }
     if (!m) return null;
     this.session = recover(m, this.d.now());
+    this.builder = new SeriesBuilder(this.session.m.levels);
+    this.levelMs = totalMs(this.session.m);
+    this.resetRing();
     this.persist();
     this.emit();
     return this.session.m;
@@ -182,6 +243,9 @@ export class RecordingController {
       this.warned = false;
       this.notifiedPause = false;
       this.lastSaved = null;
+      this.builder = new SeriesBuilder();
+      this.levelMs = 0;
+      this.resetRing();
       this.persist();
       return 'ok';
     } catch {
@@ -220,6 +284,14 @@ export class RecordingController {
     this.emit();
   }
 
+  /** 녹음 중 과목 고르기·바꾸기·지우기. 세션이 없으면 아무 일도 없다. */
+  setCourse(name: string | null) {
+    if (!this.session) return;
+    this.apply({ type: 'course', name });
+    this.persist();
+    this.emit();
+  }
+
   /** 수업 끝: 녹음을 멈추고 manifest를 stopped로 바꾼다. */
   async end(): Promise<{ id: string; ms: number } | null> {
     if (this.busy || !this.session) return null;
@@ -238,6 +310,9 @@ export class RecordingController {
       this.lastSaved = { id: m.id, ms: totalMs(m) };
       this.session = null;
       this.level = null;
+      this.builder = new SeriesBuilder();
+      this.levelMs = 0;
+      this.resetRing();
       return this.lastSaved;
     } finally {
       this.busy = false;
@@ -256,6 +331,9 @@ export class RecordingController {
       const { file } = await this.openRecorder(this.session.m.settings);
       this.rec!.record();
       this.apply({ type: 'new_take', wall: this.d.now(), file });
+      this.builder = new SeriesBuilder(this.session.m.levels);
+      this.levelMs = totalMs(this.session.m);
+      this.resetRing();
       this.persist();
       return 'ok';
     } catch {
@@ -290,6 +368,45 @@ export class RecordingController {
   }
 
   /**
+   * 녹음 중 소리 크기를 읽어 파형 고리와 10초 평균 시계열에 쌓는다.
+   * 파형 전용 구독(subscribeLevel)만 알리고 일반 subscribe는 부르지 않는다.
+   */
+  sampleLevel() {
+    if (!this.session || this.session.phase !== 'recording' || !this.rec || this.busy) return;
+    const st = this.rec.status();
+    const unit = levelUnit(st.metering);
+    if (unit === null) return;
+    const ms = this.recordingMs(st.durationMillis);
+    this.ring.push(unit);
+    this.builder.add(ms, unit);
+    this.emitLevel();
+  }
+
+  /**
+   * 시험·QA용: 파형 고리와 10초 평균 시계열을 미리 채운다.
+   * 일반 녹음 경로에서는 부르지 않는다.
+   */
+  seedLevels(units: readonly number[], series?: LevelSeries): void {
+    const prev = this.ring.version;
+    this.ring.clear();
+    for (const u of units) {
+      if (typeof u === 'number' && Number.isFinite(u)) {
+        this.ring.push(Math.min(1, Math.max(0, u)));
+      }
+    }
+    if (this.ring.version !== prev) this.emitLevel();
+
+    if (series !== undefined) {
+      this.builder = new SeriesBuilder(series);
+      if (this.session) {
+        this.levelMs = Math.max(this.levelMs, totalMs(this.session.m));
+        this.persist();
+        this.emit();
+      }
+    }
+  }
+
+  /**
    * 상태 확인. 화면에 떠 있으면 1초마다(화면 갱신), 백그라운드면 10초마다(건강 확인만) 부른다.
    * 백그라운드에서는 상태가 바뀔 때만 화면에 알린다.
    */
@@ -312,6 +429,14 @@ export class RecordingController {
     });
     this.level = typeof st.metering === 'number' ? st.metering : null;
     const after = this.session!;
+    const total = totalMs(after.m);
+    if (after.phase === 'recording') {
+      const unit = levelUnit(st.metering);
+      if (unit !== null) {
+        this.levelMs = Math.max(this.levelMs, total);
+        this.builder.add(this.levelMs, unit);
+      }
+    }
     const changed =
       after.phase !== before.phase || after.m.events.length !== before.m.events.length;
 
@@ -319,7 +444,6 @@ export class RecordingController {
       this.notifiedPause = true;
       this.d.env.notify('녹음이 멈췄어요', '앱을 열고 [다시 녹음]을 눌러 주세요.');
     }
-    const total = totalMs(after.m);
     if (total >= WARN_MS && !this.warned) {
       this.warned = true;
       if (!this.d.env.isForeground())
@@ -353,6 +477,7 @@ export class FakeRecorder implements RecorderPort {
   private base = 0;
   private since: number | null = null;
   private resetFns = new Set<() => void>();
+  private meteringOverride: { value: number | undefined } | null = null;
 
   constructor(
     private now: () => number,
@@ -364,6 +489,8 @@ export class FakeRecorder implements RecorderPort {
       current?: InputInfo | null;
       /** 멈출 때 지금 조각 파일에 쓸 바이트 수를 알린다(QA 장면의 가짜 올리기용). */
       onStop?: (file: string, ms: number) => void;
+      /** 녹음 시각(ms)에 따른 가짜 소리 크기(dBFS). undefined면 status()에 metering을 싣지 않는다. */
+      meter?: (ms: number) => number | undefined;
     } = {},
   ) {}
 
@@ -392,12 +519,15 @@ export class FakeRecorder implements RecorderPort {
   }
   status(): RecorderStatus {
     const ms = this.base + (this.since !== null ? this.now() - this.since : 0);
-    return {
+    const metering = this.meteringOverride ? this.meteringOverride.value : this.opts.meter?.(ms);
+    const st: RecorderStatus = {
       isRecording: this.since !== null,
       durationMillis: ms,
       fileSize: Math.floor(ms * 6),
       mediaServicesDidReset: false,
     };
+    if (metering !== undefined) st.metering = metering;
+    return st;
   }
   onMediaReset(cb: () => void) {
     this.resetFns.add(cb);
@@ -427,6 +557,10 @@ export class FakeRecorder implements RecorderPort {
   seed(ms: number) {
     this.base = ms;
     if (this.since !== null) this.since = this.now();
+  }
+  /** 시험용 소리 크기(dBFS)를 지정한다. undefined면 status()에 metering을 싣지 않는다. */
+  setMetering(db: number | undefined) {
+    this.meteringOverride = { value: db };
   }
   /** 미디어 서비스 리셋. */
   resetMedia() {

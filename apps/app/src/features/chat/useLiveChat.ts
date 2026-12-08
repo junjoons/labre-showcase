@@ -2,13 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { SupabaseProvider } from '../../data';
 import type { ChatSnapshot } from '../../data/supabase/chatTypes';
 import type { DataProvider } from '../../data/types';
-import { mergeRow, timeOf, typingChange } from './liveModel';
+import { applyChatChange, timeOf } from './liveModel';
 
-const KEY = {
-  messages: 'messages',
-  tasks: 'tasks',
-  approvals: 'approvals',
-} as const;
 const RETRY_MS = 3000;
 
 /** Supabase 모드에서만 실제 행을 돌려준다. 목 모드는 null. 끊기면 다시 붙고 놓친 행을 다시 읽는다. */
@@ -22,20 +17,7 @@ export function useLiveChat(data: DataProvider): ChatSnapshot | null {
     if (!live) return;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const off = live.watchChat(
-      (c) =>
-        setSnap((s) =>
-          !s
-            ? s
-            : c.table === 'conversation_state'
-              ? { ...s, typingUntil: typingChange(c) }
-              : {
-                  ...s,
-                  [KEY[c.table]]: mergeRow(
-                    s[KEY[c.table]] as { id: string | number }[],
-                    c.record as { id: string | number },
-                  ),
-                },
-        ),
+      (c) => setSnap((s) => (s ? applyChatChange(s, c) : s)),
       // 열릴 때마다 다시 읽어 끊긴 동안 놓친 행을 메운다.
       () => void reload(),
       () => {

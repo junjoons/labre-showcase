@@ -29,10 +29,10 @@ const routeFiles = walk(APP_DIR)
   .filter((f) => !/(^|\/)_layout$/.test(f));
 
 describe('탭 바', () => {
-  it('4칸: 대화·이번 주·녹음·설정 순서, URL은 / /week /record /settings', () => {
+  it('4칸: 대화·일정·녹음·설정 순서, URL은 / /week /record /settings', () => {
     expect(TABS.map((t) => [t.label, t.href])).toEqual([
       ['대화', '/'],
-      ['이번 주', '/week'],
+      ['일정', '/week'],
       ['녹음', '/record'],
       ['설정', '/settings'],
     ]);

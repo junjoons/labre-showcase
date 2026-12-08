@@ -56,18 +56,19 @@ describe('FACT_SLOTS', () => {
     }
   });
 
-  it('user_items 칸에는 model_inferred·external이 없다', () => {
+  it('user_items 칸에는 model_inferred가 없다(external은 마감 칸만, D-505)', () => {
     for (const s of FACT_SLOTS.filter((x) => x.storage === 'user_items')) {
       expect(s.allowedOrigins).not.toContain('model_inferred');
-      expect(s.allowedOrigins).not.toContain('external');
+      expect(s.allowedOrigins.includes('external')).toBe(s.slot === 'deadline.student');
     }
   });
 
-  it('external은 externalShape가 있는 칸에만, 지금은 reminder.time_pref뿐', () => {
+  it('external은 externalShape가 있는 칸에만, 지금은 deadline.student·reminder.time_pref뿐', () => {
     for (const s of FACT_SLOTS) {
       expect(s.allowedOrigins.includes('external')).toBe(s.externalShape !== undefined);
     }
     expect(FACT_SLOTS.filter((s) => s.externalShape).map((s) => s.slot)).toEqual([
+      'deadline.student',
       'reminder.time_pref',
     ]);
   });
@@ -83,8 +84,11 @@ describe('FACT_SLOTS', () => {
     expect([...pick('deadline.student').allowedOrigins].sort()).toEqual([
       'card_pick',
       'code_computed',
+      'external',
       'student_said',
     ]);
+    // 마감 칸 external은 행동 대상이 아니다(D-505)
+    expect(pick('deadline.student').actionTarget).toBe(false);
     expect(pick('reminder.time_pref')).toMatchObject({
       storage: 'memories',
       ttl: 'end_of_semester',
@@ -222,6 +226,19 @@ describe('checkFact', () => {
     expect(checkFact('reminder.time_pref', { ...v, phrase: '가'.repeat(31) }, 'external')).toEqual({
       ok: false,
       reason: 'bad_value',
+    });
+  });
+
+  it('마감 칸 external은 값 모양이 맞을 때만(D-505)', () => {
+    const v = { title: '기말시험', due_at: '2026-12-10T07:00:00.000Z' };
+    expect(checkFact('deadline.student', v, 'external')).toEqual({ ok: true });
+    expect(checkFact('deadline.student', { ...v, due_at: '내일' }, 'external')).toEqual({
+      ok: false,
+      reason: 'bad_value',
+    });
+    expect(checkFact('deadline.student', v, 'model_inferred')).toEqual({
+      ok: false,
+      reason: 'origin_not_allowed',
     });
   });
 

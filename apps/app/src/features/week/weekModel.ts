@@ -32,6 +32,7 @@ export function buildWeekDays(
   };
 
   for (const d of deadlines) {
+    if (d.undated || !d.ymd) continue;
     if (d.tag === '변경' || d.tag === '확인 필요') continue;
     push(d.ymd, { kind: 'deadline', item: d });
   }

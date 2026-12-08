@@ -8,14 +8,25 @@ import {
   listStopped,
   writeManifest,
 } from './manifest';
-import { FakeRecorder, RecordingController, type RecEnv } from './recordingController';
+import {
+  FakeRecorder,
+  LEVEL_SAMPLE_MS,
+  LEVEL_SAMPLE_MS_REDUCED,
+  RecordingController,
+  type RecEnv,
+} from './recordingController';
 import { readRecConsent, saveRecConsent, REC_CONSENT, REC_DATA_NOTE } from './recConsent';
 import { END_MS, WARN_MS, type Manifest } from './recordingModel';
 
 const T0 = Date.parse('2026-11-16T01:31:00Z');
 
 function setup(
-  opts: { foreground?: boolean; permission?: boolean; reject?: (rate: number) => boolean } = {},
+  opts: {
+    foreground?: boolean;
+    permission?: boolean;
+    reject?: (rate: number) => boolean;
+    meter?: (ms: number) => number | undefined;
+  } = {},
 ) {
   let now = T0;
   const clock = { now: () => now, go: (ms: number) => void (now += ms) };
@@ -43,6 +54,7 @@ function setup(
             { name: 'AirPods', type: 'BluetoothHFP', uid: 'p' },
           ],
           current: { name: 'AirPods', type: 'BluetoothHFP', uid: 'p' },
+          meter: opts.meter,
         });
         recorders.push(r);
         return r;
@@ -355,5 +367,495 @@ describe('첫 녹음 전 책임 문구 동의', () => {
       '받아쓴 글은 내 계정에만 남아요. 서버에 올린 녹음은 받아쓴 뒤 지우고, 폰의 원본은 남아요.',
     );
     expect(REC_CONSENT.lines.join(' ')).not.toContain('녹음과 받아쓴 글은 내 계정에만');
+  });
+});
+
+describe('소리 크기 고리·10초 시계열 저장', () => {
+  it('샘플링 상수와 FakeRecorder의 setMetering·meter 옵션을 지원한다', () => {
+    expect(LEVEL_SAMPLE_MS).toBe(125);
+    expect(LEVEL_SAMPLE_MS_REDUCED).toBe(1000);
+
+    let now = T0;
+    const plain = new FakeRecorder(() => now);
+    expect('metering' in plain.status()).toBe(false);
+    plain.setMetering(-24);
+    expect(plain.status().metering).toBe(-24);
+    plain.setMetering(undefined);
+    expect('metering' in plain.status()).toBe(false);
+
+    const dynamic = new FakeRecorder(() => now, {
+      meter: (ms) => (ms < 1000 ? -30 : undefined),
+    });
+    dynamic.record();
+    expect(dynamic.status().metering).toBe(-30);
+    now += 1000;
+    expect('metering' in dynamic.status()).toBe(false);
+  });
+
+  it('녹음 중 125ms 간격 sampleLevel 80번이면 첫 칸 평균이 기대값이고 고리 크기는 80이다', async () => {
+    const t = setup({
+      meter: (ms) => (Math.floor(ms / LEVEL_SAMPLE_MS) % 2 === 0 ? -36 : -12),
+    });
+    await t.c.start(null);
+
+    for (let i = 0; i < 80; i++) {
+      t.c.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+
+    const snap1 = t.c.levelsSnapshot();
+    const snap2 = t.c.levelsSnapshot();
+    expect(snap1).toBe(snap2); // version 불변이면 같은 배열 참조
+    expect(snap1).toHaveLength(80);
+    expect(snap1[0]).toBeCloseTo(0.4, 5);
+    expect(snap1[1]).toBeCloseTo(0.8, 5);
+
+    // 다음 샘플이 들어오면 새 배열 참조를 돌려준다
+    t.c.sampleLevel();
+    const snap3 = t.c.levelsSnapshot();
+    expect(snap3).not.toBe(snap1);
+    expect(snap3).toHaveLength(81);
+
+    await t.c.end();
+    // 끝낸 뒤에는 마지막 칸까지 포함해 저장되고 고리는 비워진다
+    const m = readManifest(t.fs, 'rec1')!;
+    expect(m.levels).toEqual({ stepMs: 10_000, v: [60, 40] });
+    expect(t.c.levelsSnapshot()).toEqual([]);
+  });
+
+  it('일시정지·system_paused·interrupted·세션 없음·busy에서 sampleLevel은 고리·builder를 안 바꾸고 재개 뒤 이어 쌓는다', async () => {
+    const t = setup();
+    // 세션 없음
+    t.c.sampleLevel();
+    expect(t.c.levelsSnapshot()).toEqual([]);
+
+    await t.c.start(null);
+    t.recorders[0]!.setMetering(-30); // unit 0.5
+    let levelNotifies = 0;
+    t.c.subscribeLevel(() => void levelNotifies++);
+
+    for (let i = 0; i < 32; i++) {
+      t.c.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+    const beforePause = t.c.levelsSnapshot();
+    expect(beforePause).toHaveLength(32);
+    expect(levelNotifies).toBe(32);
+
+    // 일시정지 중 호출은 무시된다
+    t.c.pause();
+    t.recorders[0]!.setMetering(-6); // unit 0.9 — 들어가면 평균이 올라간다
+    t.clock.go(60_000);
+    for (let i = 0; i < 10; i++) t.c.sampleLevel();
+    expect(t.c.levelsSnapshot()).toBe(beforePause);
+    expect(levelNotifies).toBe(32);
+
+    // 재개 뒤 이어 쌓인다(벽시계 64초가 아니라 녹음 시각 4초대)
+    t.c.resume();
+    t.recorders[0]!.setMetering(-30);
+    t.clock.go(LEVEL_SAMPLE_MS);
+    t.c.sampleLevel();
+    expect(t.c.levelsSnapshot()).toHaveLength(33);
+    expect(levelNotifies).toBe(33);
+
+    // system_paused 중에도 무시된다
+    t.recorders[0]!.systemPause();
+    t.clock.go(1_000);
+    t.c.poll(true);
+    expect(t.c.session!.phase).toBe('system_paused');
+    const beforeSysPause = t.c.levelsSnapshot();
+    t.recorders[0]!.setMetering(-6);
+    t.c.sampleLevel();
+    expect(t.c.levelsSnapshot()).toBe(beforeSysPause);
+
+    // 다시 녹음 후 10초대로 넘어가면 둘째 칸에 쌓인다
+    t.c.resume();
+    t.clock.go(6_000); // 누적 ~10.125s
+    t.recorders[0]!.setMetering(-12); // unit 0.8
+    t.c.sampleLevel();
+
+    // busy(비동기 end 진행 중)에도 무시된다
+    let releaseStop!: () => void;
+    const origStop = t.recorders[0]!.stop.bind(t.recorders[0]!);
+    t.recorders[0]!.stop = () =>
+      new Promise<void>((resolve) => {
+        releaseStop = () => void origStop().then(resolve);
+      });
+    const ending = t.c.end();
+    const beforeBusy = t.c.levelsSnapshot();
+    t.recorders[0]!.setMetering(0);
+    t.c.sampleLevel();
+    expect(t.c.levelsSnapshot()).toBe(beforeBusy);
+    releaseStop();
+    await ending;
+
+    const m = readManifest(t.fs, 'rec1')!;
+    expect(m.levels).toEqual({ stepMs: 10_000, v: [50, 80] });
+  });
+
+  it('끝난 manifest에 levels가 있고 기존 칸과 writeManifest 호출 횟수가 metering 없는 시나리오와 똑같다', async () => {
+    const runScenario = async (withMeter: boolean) => {
+      const t = setup(withMeter ? { meter: () => -24 } : {});
+      let manifestWrites = 0;
+      const countedFs = {
+        ...t.fs,
+        move: (from: string, to: string) => {
+          if (to === manifestPath('rec1')) manifestWrites += 1;
+          t.fs.move(from, to);
+        },
+      };
+      const c = t.make(countedFs);
+      const consent = { version: 'v3-rec', agreed_at: new Date(T0).toISOString() };
+      await c.start(consent);
+
+      for (let i = 0; i < 80; i++) {
+        if (withMeter) c.sampleLevel();
+        t.clock.go(LEVEL_SAMPLE_MS);
+        if ((i + 1) % 8 === 0) c.poll(true);
+      }
+      c.mark();
+      t.clock.go(2_000);
+      c.pause();
+      t.clock.go(5_000);
+      c.mark();
+      c.resume();
+      for (let i = 0; i < 40; i++) {
+        if (withMeter) c.sampleLevel();
+        t.clock.go(LEVEL_SAMPLE_MS);
+        if ((i + 1) % 8 === 0) c.poll(true);
+      }
+      await c.end();
+      return { manifest: readManifest(t.fs, 'rec1')!, manifestWrites };
+    };
+
+    const withoutMeter = await runScenario(false);
+    const withMeter = await runScenario(true);
+
+    expect(withMeter.manifestWrites).toBe(withoutMeter.manifestWrites);
+    expect(withMeter.manifest.levels).toEqual({ stepMs: 10_000, v: [60, 60] });
+    expect('levels' in withoutMeter.manifest).toBe(false);
+
+    const { levels: _levels, ...existingFields } = withMeter.manifest;
+    expect(existingFields).toEqual(withoutMeter.manifest);
+  });
+
+  it('metering이 없는 녹음기면 levels 키가 없고 고리가 비어 있다', async () => {
+    const t = setup();
+    await t.c.start(null);
+    let levelNotifies = 0;
+    t.c.subscribeLevel(() => void levelNotifies++);
+
+    for (let i = 0; i < 80; i++) {
+      t.c.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+    t.c.poll(true);
+    expect(t.c.levelsSnapshot()).toEqual([]);
+    expect(levelNotifies).toBe(0);
+
+    await t.c.end();
+    const m = readManifest(t.fs, 'rec1')!;
+    expect(m.levels).toBeUndefined();
+    expect('levels' in m).toBe(false);
+    expect(t.fs.read(manifestPath('rec1'))).not.toContain('"levels"');
+  });
+
+  it('sampleLevel은 subscribe 알림을 한 번도 안 보내고 subscribeLevel만 보낸다', async () => {
+    const t = setup({ meter: () => -30 });
+    await t.c.start(null);
+
+    let stateEmits = 0;
+    let levelEmits = 0;
+    t.c.subscribe(() => void stateEmits++);
+    const offLevel = t.c.subscribeLevel(() => void levelEmits++);
+
+    for (let i = 0; i < 10; i++) {
+      t.c.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+    expect(stateEmits).toBe(0);
+    expect(levelEmits).toBe(10);
+
+    offLevel();
+    t.c.sampleLevel();
+    expect(stateEmits).toBe(0);
+    expect(levelEmits).toBe(10);
+  });
+
+  it('백그라운드 poll(false)은 builder에 더하되 고리에는 넣지 않는다', async () => {
+    const t = setup({ meter: () => -18 }); // unit 0.7
+    await t.c.start(null);
+    let levelEmits = 0;
+    t.c.subscribeLevel(() => void levelEmits++);
+
+    t.state.foreground = false;
+    t.clock.go(10_000);
+    t.c.poll(false);
+    t.clock.go(10_000);
+    t.c.poll(false);
+
+    expect(t.c.levelsSnapshot()).toEqual([]);
+    expect(levelEmits).toBe(0);
+
+    await t.c.end();
+    expect(readManifest(t.fs, 'rec1')!.levels).toEqual({ stepMs: 10_000, v: [null, 70, 70] });
+  });
+
+  it('복구 뒤 이어 녹음하면 levels가 이어지고, 끊긴 상태에서 끝내면 기존 levels가 그대로 남는다', async () => {
+    const t = setup({
+      meter: (ms) => (ms < 10_000 ? -30 : -18),
+    });
+    await t.c.start(null);
+    for (let i = 0; i < 160; i++) {
+      t.c.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+    // 19.875초까지 0~20초 구간 두 칸을 채우고, 20초 직전 값으로 persist
+    t.recorders[0]!.setMetering(undefined);
+    t.c.poll(true); // takes[0].duration_ms = 20_000, levels = [50, 70]
+    expect(readManifest(t.fs, 'rec1')!.levels).toEqual({ stepMs: 10_000, v: [50, 70] });
+
+    // 복구 뒤 끊긴 상태에서 바로 [끝내기]: 있는 levels 그대로 남는다
+    const snapshotFiles = new Map(t.fs.files);
+    const tEnd = t.make();
+    tEnd.restore();
+    tEnd.sampleLevel(); // interrupted 상태에서는 무시
+    expect(tEnd.levelsSnapshot()).toEqual([]);
+    await tEnd.end();
+    expect(readManifest(t.fs, 'rec1')!.levels).toEqual({ stepMs: 10_000, v: [50, 70] });
+
+    // 같은 디스크 상태로 되돌려 복구 뒤 [이어서 녹음]: builder 이어 받고 고리는 새로 쌓는다
+    t.fs.files.clear();
+    snapshotFiles.forEach((v, k) => void t.fs.files.set(k, v));
+    const tCont = t.make();
+    tCont.restore();
+    expect(await tCont.continueRecovered()).toBe('ok');
+    expect(tCont.levelsSnapshot()).toEqual([]);
+
+    t.recorders.at(-1)!.setMetering(-6); // unit 0.9
+    for (let i = 0; i < 40; i++) {
+      tCont.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+    expect(tCont.levelsSnapshot()).toHaveLength(40);
+    await tCont.end();
+    expect(readManifest(t.fs, 'rec1')!.levels).toEqual({ stepMs: 10_000, v: [50, 70, 90] });
+  });
+
+  it('미디어 서비스 리셋 뒤 새 조각에서도 시각이 이어져 builder 칸이 뒤로 가지 않는다', async () => {
+    const t = setup();
+    await t.c.start(null);
+    t.recorders[0]!.setMetering(-30); // unit 0.5
+    for (let i = 0; i < 80; i++) {
+      t.c.sampleLevel();
+      t.clock.go(LEVEL_SAMPLE_MS);
+    }
+    // 10초 시점 poll(metering 잠시 비워 2번째 칸을 미리 열지 않고 take[0] 길이 10초만 반영)
+    t.recorders[0]!.setMetering(undefined);
+    t.c.poll(true);
+
+    // poll 없이 sampleLevel로 22초대까지 진행한 뒤 리셋이 와도 칸이 뒤로 가지 않는다
+    t.recorders[0]!.setMetering(-18); // unit 0.7
+    t.clock.go(2_000); // 12s (take 0)
+    t.c.sampleLevel(); // bucket 1 = 70
+    t.clock.go(10_000); // 22s (take 0)
+    t.c.sampleLevel(); // bucket 2 = 70
+
+    t.recorders[0]!.resetMedia();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 리셋 뒤 새 조각의 offset_ms는 마지막 poll 기준 10s지만 levelMs는 22s라 칸이 뒤로 가지 않는다
+    t.recorders[0]!.setMetering(-6); // unit 0.9
+    t.clock.go(1_000); // rawMs = 11s < levelMs(22s) → 22s(bucket 2)에 이어지고 bucket 1을 건드리지 않는다
+    t.c.sampleLevel();
+    t.clock.go(20_000); // rawMs = 31s → bucket 3 = 90
+    t.c.sampleLevel();
+
+    await t.c.end();
+    const m = readManifest(t.fs, 'rec1')!;
+    expect(m.levels).toEqual({ stepMs: 10_000, v: [50, 70, 80, 90] });
+  });
+
+  it('옛 manifest(levels 없음)로 restore·continueRecovered·end가 던지지 않는다', async () => {
+    const oldManifest: Manifest = {
+      v: 1,
+      id: 'legacy1',
+      started_at: new Date(T0).toISOString(),
+      settings: { sampleRate: 24000, bitRate: 48000, numberOfChannels: 1, extension: '.aac' },
+      takes: [{ file: 'ExpoAudio/legacy-1.aac', offset_ms: 0, duration_ms: 30_000 }],
+      marks: [],
+      events: [{ type: 'start', wall_ts: new Date(T0).toISOString(), take: 0, media_ms: 0 }],
+      status: 'recording',
+      health_at: new Date(T0 + 30_000).toISOString(),
+      consent: null,
+    };
+
+    // (1) 복구 → 바로 끝내기
+    const t1 = setup();
+    writeManifest(t1.fs, oldManifest);
+    expect(t1.c.restore()?.id).toBe('legacy1');
+    expect(await t1.c.end()).toEqual({ id: 'legacy1', ms: 30_000 });
+    const m1 = readManifest(t1.fs, 'legacy1')!;
+    expect(m1.status).toBe('stopped');
+    expect('levels' in m1).toBe(false);
+
+    // (2) 복구 → 이어서 녹음(metering 있음) → 끝내기
+    const t2 = setup({ meter: () => -30 });
+    writeManifest(t2.fs, oldManifest);
+    expect(t2.c.restore()?.id).toBe('legacy1');
+    expect(await t2.c.continueRecovered()).toBe('ok');
+    t2.c.sampleLevel();
+    t2.clock.go(5_000);
+    expect(await t2.c.end()).toEqual({ id: 'legacy1', ms: 35_000 });
+    const m2 = readManifest(t2.fs, 'legacy1')!;
+    expect(m2.status).toBe('stopped');
+    expect(m2.levels).toEqual({ stepMs: 10_000, v: [null, null, null, 50] });
+  });
+});
+
+describe('녹음 중 과목 고르기(setCourse)', () => {
+  it('세션이 없을 때 setCourse는 던지지 않고 아무 일도 하지 않는다', () => {
+    const t = setup();
+    let emits = 0;
+    t.c.subscribe(() => void emits++);
+    expect(() => t.c.setCourse('회로이론')).not.toThrow();
+    expect(() => t.c.setCourse(null)).not.toThrow();
+    expect(emits).toBe(0);
+    expect(t.fs.files.size).toBe(0);
+  });
+
+  it('과목을 고른 채 pause → resume → end 하면 끝난 manifest.course가 유지된다', async () => {
+    const t = setup();
+    await t.c.start(null);
+    let emits = 0;
+    t.c.subscribe(() => void emits++);
+
+    t.c.setCourse('  회로이론  ');
+    expect(emits).toBe(1);
+    expect(t.c.session!.m.course).toBe('회로이론');
+    expect(saved(t.fs, 'rec1').course).toBe('회로이론');
+
+    t.clock.go(10_000);
+    t.c.pause();
+    t.clock.go(5_000);
+    t.c.resume();
+    t.clock.go(10_000);
+    await t.c.end();
+
+    const m = saved(t.fs, 'rec1');
+    expect(m.status).toBe('stopped');
+    expect(m.course).toBe('회로이론');
+  });
+
+  it('끊긴 녹음 복구와 continueRecovered를 거쳐도 course가 유지되고 지울 수도 있다', async () => {
+    const t = setup();
+    await t.c.start(null);
+    t.c.setCourse('전자기학');
+    t.clock.go(20_000);
+    t.c.poll(true);
+
+    const t2 = t.make();
+    const restored = t2.restore();
+    expect(restored?.course).toBe('전자기학');
+    expect(await t2.continueRecovered()).toBe('ok');
+    expect(t2.session!.m.course).toBe('전자기학');
+
+    t.clock.go(10_000);
+    await t2.end();
+    expect(saved(t.fs, 'rec1').course).toBe('전자기학');
+
+    // 과목 없음으로 지우기
+    const t3 = setup();
+    await t3.c.start(null);
+    t3.c.setCourse('물리학');
+    expect(saved(t3.fs, 'rec1').course).toBe('물리학');
+    t3.c.setCourse('과목 없음');
+    expect('course' in saved(t3.fs, 'rec1')).toBe(false);
+    await t3.c.end();
+    expect('course' in saved(t3.fs, 'rec1')).toBe(false);
+  });
+
+  it('옛 manifest(course 없음)로 restore·end가 던지지 않는다', async () => {
+    const oldManifest: Manifest = {
+      v: 1,
+      id: 'legacy-no-course',
+      started_at: new Date(T0).toISOString(),
+      settings: { sampleRate: 24000, bitRate: 48000, numberOfChannels: 1, extension: '.aac' },
+      takes: [{ file: 'ExpoAudio/legacy-no-course-1.aac', offset_ms: 0, duration_ms: 45_000 }],
+      marks: [],
+      events: [{ type: 'start', wall_ts: new Date(T0).toISOString(), take: 0, media_ms: 0 }],
+      status: 'recording',
+      health_at: new Date(T0 + 45_000).toISOString(),
+      consent: null,
+    };
+    const t = setup();
+    writeManifest(t.fs, oldManifest);
+    const restored = t.c.restore();
+    expect(restored?.id).toBe('legacy-no-course');
+    expect('course' in restored!).toBe(false);
+    expect(await t.c.end()).toEqual({ id: 'legacy-no-course', ms: 45_000 });
+    const done = readManifest(t.fs, 'legacy-no-course')!;
+    expect(done.status).toBe('stopped');
+    expect('course' in done).toBe(false);
+  });
+});
+
+describe('시험·QA용 seedLevels(units, series)', () => {
+  it('고리를 41개 넘게 미리 채우고 subscribeLevel만 한 번 알리며 series 없이 subscribe는 부르지 않는다', async () => {
+    const t = setup();
+    await t.c.start(null);
+
+    let stateEmits = 0;
+    let levelEmits = 0;
+    t.c.subscribe(() => void stateEmits++);
+    t.c.subscribeLevel(() => void levelEmits++);
+
+    const units = Array.from({ length: 64 }, (_, i) => (i % 10) / 10);
+    t.c.seedLevels(units);
+
+    expect(t.c.levelsSnapshot()).toEqual(units);
+    expect(t.c.levelsSnapshot().length).toBeGreaterThan(41);
+    expect(levelEmits).toBe(1);
+    expect(stateEmits).toBe(0);
+    expect('levels' in t.c.session!.m).toBe(false);
+
+    // 빈 배열로 다시 채우면 고리가 비워진다
+    t.c.seedLevels([]);
+    expect(t.c.levelsSnapshot()).toEqual([]);
+    expect(levelEmits).toBe(2);
+  });
+
+  it('series를 함께 주면 manifest.levels에 저장되고 일시정지·끝내기 뒤에도 남는다', async () => {
+    const t = setup();
+    await t.c.start(null);
+    t.clock.go(30_000);
+    t.c.poll(true);
+    t.c.pause();
+
+    let stateEmits = 0;
+    let levelEmits = 0;
+    t.c.subscribe(() => void stateEmits++);
+    t.c.subscribeLevel(() => void levelEmits++);
+
+    const units = [0.2, 0.8, Number.NaN, -0.5, 1.5];
+    const series = { stepMs: 10_000 as const, v: [25, 65, 80] };
+    t.c.seedLevels(units, series);
+
+    expect(t.c.levelsSnapshot()).toEqual([0.2, 0.8, 0, 1]);
+    expect(t.c.session!.m.levels).toEqual(series);
+    expect(readManifest(t.fs, 'rec1')!.levels).toEqual(series);
+    expect(levelEmits).toBe(1);
+    expect(stateEmits).toBe(1);
+
+    await t.c.end();
+    expect(readManifest(t.fs, 'rec1')!.levels).toEqual(series);
+    expect(t.c.levelsSnapshot()).toEqual([]);
+  });
+
+  it('세션이 없어도 던지지 않고 고리를 채운다', () => {
+    const t = setup();
+    expect(() => t.c.seedLevels([0.3, 0.7], { stepMs: 10_000, v: [40] })).not.toThrow();
+    expect(t.c.levelsSnapshot()).toEqual([0.3, 0.7]);
   });
 });

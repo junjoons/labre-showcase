@@ -9,6 +9,6 @@
 //   it: 학교 계정 능력 사실과 받아 둔 자료 사실을 plain 판에 싣는다(D-499)
 //   it: 지금 설명보다 짧다
 // describe: 켜진 요청의 도구
-//   it: 설명만 바뀌고 이름·순서·입력 스키마(strict·cache 표시 포함)는 같다
+//   it: 설명만 바뀌고 이름·순서·입력 스키마(strict·cache 표시 포함)는 같다(의도한 변경: accept_offer time_local, deadlines_list from·to)
 //   it: 켜진 요청의 설명은 plain 판과 같다(reply·wait 포함)
 //   it: 꺼진 요청(없음·빈 객체·principles false)의 도구는 서로 글자까지 같다

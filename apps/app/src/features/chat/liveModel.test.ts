@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyChatChange,
   buildLive,
   focusTarget,
   isTyping,
@@ -26,6 +27,8 @@ import {
   schoolLoginResultBody,
 } from '../../../../../packages/shared/src/templates/school-login';
 import { deadlineListText } from '../../../../../packages/shared/src/templates/answers';
+import type { WorkStepRow } from '../../data/supabase/workSteps';
+import { reuseItems } from './chatMotion';
 import { readQaChatFixture } from './qaChatFixture';
 import { handoffCopy, taskCardView } from './cards/taskCardModel';
 
@@ -563,6 +566,79 @@ describe('mergeRow', () => {
     const a = [{ id: 'x', v: 1 }];
     expect(mergeRow(a, { id: 'x', v: 2 })).toEqual([{ id: 'x', v: 2 }]);
     expect(mergeRow(a, { id: 'y', v: 3 })).toHaveLength(2);
+  });
+});
+
+describe('applyChatChange (D-538)', () => {
+  const U = '11111111-1111-4111-8111-111111111111';
+  const step = (id: number, kind = 'tool_call') => ({
+    id,
+    at: '2026-12-07T01:00:00Z',
+    work_ref: `m:${U}`,
+    turn_id: U,
+    step_no: id,
+    kind,
+    source_kind: 'student',
+  });
+  const base = (): ChatSnapshot => ({
+    messages: [{ id: 'm1', direction: 'in', body: 'a', card: null, created_at: 't' }],
+    tasks: [],
+    approvals: [],
+    typingUntil: null,
+  });
+  it('messages 행은 mergeRow와 같은 결과다', () => {
+    const s = base();
+    const row = { id: 'm2', direction: 'out', body: 'b', card: null, created_at: 't2' };
+    expect(applyChatChange(s, { table: 'messages', type: 'INSERT', record: row }).messages).toEqual(
+      mergeRow(s.messages, row as never),
+    );
+    const upd = { ...s.messages[0]!, body: 'z' };
+    expect(applyChatChange(s, { table: 'messages', type: 'UPDATE', record: upd }).messages).toEqual(
+      [upd],
+    );
+  });
+  it('tasks·approvals 행도 id로 합친다', () => {
+    const s = applyChatChange(base(), {
+      table: 'tasks',
+      type: 'INSERT',
+      record: { id: 't1', status: 'running' },
+    });
+    expect(s.tasks).toEqual([{ id: 't1', status: 'running' }]);
+    const a = applyChatChange(s, { table: 'approvals', type: 'INSERT', record: { id: 'a1' } });
+    expect(a.approvals).toEqual([{ id: 'a1' }]);
+  });
+  it('conversation_state는 typingUntil만 바꾼다', () => {
+    const s = applyChatChange(base(), {
+      table: 'conversation_state',
+      type: 'UPDATE',
+      record: { typing_until: '2026-12-07T01:00:40Z' },
+    });
+    expect(s.typingUntil).toBe('2026-12-07T01:00:40Z');
+    expect(s.workSteps).toBeUndefined();
+  });
+  it('work_steps INSERT는 더하고 같은 id UPDATE는 바꾼다', () => {
+    const s1 = applyChatChange(base(), { table: 'work_steps', type: 'INSERT', record: step(1) });
+    expect(s1.workSteps?.map((r) => r.id)).toEqual([1]);
+    const s2 = applyChatChange(s1, {
+      table: 'work_steps',
+      type: 'UPDATE',
+      record: step(1, 'done'),
+    });
+    expect(s2.workSteps).toHaveLength(1);
+    expect(s2.workSteps![0]!.kind).toBe('done');
+    expect(s2.messages).toBe(s1.messages);
+  });
+  it('알 수 없는 kind의 work_steps 행은 버려진다', () => {
+    const s = applyChatChange(base(), {
+      table: 'work_steps',
+      type: 'INSERT',
+      record: step(2, 'mystery'),
+    });
+    expect(s.workSteps).toEqual([]);
+  });
+  it('모르는 표의 행은 상태를 바꾸지 않는다', () => {
+    const s = base();
+    expect(applyChatChange(s, { table: 'nope', type: 'INSERT', record: { id: 'x' } })).toBe(s);
   });
 });
 
@@ -2356,5 +2432,418 @@ describe('buildLive 제출 확인 카드(D-497)', () => {
     if (card?.kind === 'submissions') {
       expect(card.items).toHaveLength(3);
     }
+  });
+});
+
+describe('buildLive: 라브레가 한 일 행(D-544)', () => {
+  const U1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const U2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const TURN = '11111111-1111-4111-8111-111111111111';
+  const BASE = Date.parse('2026-12-07T01:00:00.000Z');
+  let seq = 1;
+  const iso = (sec: number) => new Date(BASE + Math.round(sec * 1000)).toISOString();
+  const step = (
+    workRef: string,
+    sec: number,
+    kind: WorkStepRow['kind'],
+    label: string | null,
+    extra: Partial<WorkStepRow> = {},
+  ): WorkStepRow => {
+    const id = seq++;
+    return {
+      id,
+      at: iso(sec),
+      work_ref: workRef,
+      ask_ref: null,
+      turn_id: TURN,
+      turn_kind: 'student',
+      step_no: id,
+      kind,
+      label,
+      state: null,
+      item_count: null,
+      source_kind: 'system',
+      in_message_id: null,
+      task_id: null,
+      ...extra,
+    };
+  };
+  const msg = (id: string, direction: 'in' | 'out', sec: number, body = id) => ({
+    id,
+    direction,
+    body,
+    card: null,
+    created_at: iso(sec),
+  });
+  const ids = (items: ReturnType<typeof buildLive>) => items.map((i) => i.id);
+  const REF1 = `m:${U1}`;
+  const scene1 = (ref: string): WorkStepRow[] => [
+    step(ref, 2.4, 'tool_call', 'read_lms'),
+    step(ref, 4.4, 'tool_result', 'read_lms', { state: 'ok', item_count: 3 }),
+    step(ref, 38.6, 'done', 'done.answered'),
+  ];
+
+  it('workSteps가 없거나 비었거나 undefined면 결과가 같다', () => {
+    const base = snap({
+      messages: [msg('m1', 'in', 0), msg('m2', 'out', 2)],
+      tasks: [{ id: 't1', goal: '과제', status: 'running', created_at: iso(1) }],
+    });
+    const want = JSON.stringify(buildLive(base, BASE));
+    expect(JSON.stringify(buildLive({ ...base, workSteps: [] }, BASE))).toBe(want);
+    expect(JSON.stringify(buildLive({ ...base, workSteps: undefined }, BASE))).toBe(want);
+    expect(buildLive(base, BASE).some((i) => i.kind === 'steps')).toBe(false);
+  });
+
+  it('장면 1: 학생 말 → 말풍선 → 한 일 → 마지막 말풍선', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg(U1, 'in', 0), msg('b1', 'out', 2.0), msg('b2', 'out', 41.4)],
+        workSteps: scene1(REF1),
+      }),
+      BASE,
+    );
+    expect(ids(items)).toEqual([U1, 'b1', `steps:${REF1}`, 'b2']);
+    const row = items[2]!;
+    expect(row.kind === 'steps' && row.workRef).toBe(REF1);
+    expect(row.kind === 'steps' && row.view.status).toBe('done');
+    expect(row.kind === 'steps' && row.taskId).toBeNull();
+  });
+
+  it('장면 2: 학생 말 → 한 일 → 답 말풍선', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg(U1, 'in', 0), msg('b1', 'out', 11.3)],
+        workSteps: [
+          step(REF1, 0.8, 'tool_call', 'check_deadlines'),
+          step(REF1, 2.4, 'tool_result', 'check_deadlines', { state: 'ok', item_count: 3 }),
+          step(REF1, 8.8, 'done', 'done.answered'),
+        ],
+      }),
+      BASE,
+    );
+    expect(ids(items)).toEqual([U1, `steps:${REF1}`, 'b1']);
+  });
+
+  it('서버 시각이 학생 말보다 앞서도 학생 말 아래에 놓인다', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg(U1, 'in', 10), msg('b1', 'out', 20)],
+        workSteps: [
+          step(REF1, 9.5, 'tool_call', 'read_lms'),
+          step(REF1, 12, 'done', 'done.answered'),
+        ],
+      }),
+      BASE,
+    );
+    expect(ids(items)).toEqual([U1, `steps:${REF1}`, 'b1']);
+  });
+
+  it('메시지 목록에 없는 m: 일도 시각대로 놓이고 던지지 않는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg('x1', 'in', 0), msg('x2', 'out', 100)],
+        workSteps: scene1(`m:${U2}`).map((r) => ({ ...r, at: iso(50) })),
+      }),
+      BASE,
+    );
+    expect(ids(items)).toEqual(['x1', `steps:m:${U2}`, 'x2']);
+  });
+
+  it('t:·e: 묶음은 첫 행 시각 그대로, taskId는 묶음의 작업', () => {
+    const TASK = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const tRef = `t:${TASK}`;
+    const eRef = `e:${U2}`;
+    const items = buildLive(
+      snap({
+        messages: [msg('x1', 'in', 0), msg('x2', 'out', 100)],
+        workSteps: [
+          step(tRef, 30, 'tool_call', 'read_lms', { task_id: TASK }),
+          step(tRef, 31, 'done', 'done.completed', { task_id: TASK }),
+          step(eRef, 60, 'tool_call', 'read_lms'),
+          step(eRef, 61, 'done', 'done.silent'),
+        ],
+      }),
+      BASE,
+    );
+    expect(ids(items)).toEqual(['x1', `steps:${tRef}`, `steps:${eRef}`, 'x2']);
+    const t = items[1]!;
+    expect(t.kind === 'steps' && t.taskId).toBe(TASK);
+  });
+
+  it('서로 다른 work_ref 둘이 섞여도 각자 묶이고 시각 순', () => {
+    const REF2 = `m:${U2}`;
+    const rows = [
+      step(REF1, 1, 'tool_call', 'read_lms'),
+      step(REF2, 21, 'tool_call', 'read_lms'),
+      step(REF1, 2, 'done', 'done.answered'),
+      step(REF2, 22, 'done', 'done.answered'),
+    ];
+    const items = buildLive(
+      snap({ messages: [msg(U1, 'in', 0), msg(U2, 'in', 20)], workSteps: rows }),
+      BASE,
+    );
+    expect(ids(items)).toEqual([U1, `steps:${REF1}`, U2, `steps:${REF2}`]);
+    const first = items[1]!;
+    expect(first.kind === 'steps' && first.view.lines).toHaveLength(1);
+  });
+
+  it('같은 입력을 두 번 부르면 JSON이 같고 reuseItems를 거치면 같은 객체', () => {
+    const input = snap({
+      messages: [msg(U1, 'in', 0), msg('b1', 'out', 2)],
+      workSteps: scene1(REF1),
+    });
+    const a = buildLive(input, BASE);
+    const b = buildLive(input, BASE + 60_000);
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+    const out = reuseItems(a, b);
+    expect(out).toBe(a);
+    expect(out.find((i) => i.kind === 'steps')).toBe(a.find((i) => i.kind === 'steps'));
+  });
+
+  it('줄이 없는 묶음은 행이 없다', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg(U1, 'in', 0)],
+        workSteps: [step(REF1, 1, 'done', 'done.silent')],
+      }),
+      BASE,
+    );
+    expect(items.some((i) => i.kind === 'steps')).toBe(false);
+  });
+
+  it('한 일 행이 있어도 기존 종류의 id·필드는 그대로', () => {
+    const base = snap({
+      messages: [msg(U1, 'in', 0), msg('b1', 'out', 2)],
+      tasks: [{ id: 't1', goal: '과제', status: 'running', created_at: iso(1) }],
+    });
+    const plain = buildLive(base, BASE);
+    const withSteps = buildLive({ ...base, workSteps: scene1(REF1) }, BASE);
+    expect(withSteps.filter((i) => i.kind !== 'steps')).toEqual(plain);
+  });
+
+  it('같은 시각이면 말풍선·카드가 먼저, 한 일 행이 그다음', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg('0aa', 'out', 5), msg('zzz', 'out', 5)],
+        workSteps: [step('e:' + U2, 5, 'tool_call', 'read_lms')],
+      }),
+      BASE,
+    );
+    expect(items.at(-1)!.id).toBe(`steps:e:${U2}`);
+  });
+});
+
+describe('buildLive: 작업 진행 카드 대체(D-549)', () => {
+  const U1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const T1 = '11111111-1111-4111-8111-111111111111';
+  const T2 = '22222222-2222-4222-8222-222222222222';
+  const TURN = '33333333-3333-4333-8333-333333333333';
+  const BASE = Date.parse('2026-12-07T01:00:00.000Z');
+  let seq = 100;
+  const iso = (sec: number) => new Date(BASE + Math.round(sec * 1000)).toISOString();
+  const step = (
+    workRef: string,
+    sec: number,
+    kind: WorkStepRow['kind'],
+    label: string | null,
+    extra: Partial<WorkStepRow> = {},
+  ): WorkStepRow => {
+    const id = seq++;
+    return {
+      id,
+      at: iso(sec),
+      work_ref: workRef,
+      ask_ref: null,
+      turn_id: TURN,
+      turn_kind: 'student',
+      step_no: id,
+      kind,
+      label,
+      state: null,
+      item_count: null,
+      source_kind: 'task',
+      in_message_id: null,
+      task_id: null,
+      ...extra,
+    };
+  };
+  const msg = (id: string, direction: 'in' | 'out', sec: number, body = id) => ({
+    id,
+    direction,
+    body,
+    card: null,
+    created_at: iso(sec),
+  });
+
+  it('같은 task_id의 발걸음 행이 steps 행으로 들어간 작업은 task 행을 만들지 않는다', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg(U1, 'in', 0), msg('b1', 'out', 1, '확인해 볼게요.')],
+        tasks: [{ id: T1, goal: '출결 확인', status: 'running', created_at: iso(2) }],
+        workSteps: [
+          step(`m:${U1}`, 2, 'tool_call', 'request_login', { task_id: T1 }),
+          step(`m:${U1}`, 4, 'wait', 'wait.task', { task_id: T1 }),
+        ],
+      }),
+      BASE,
+    );
+    expect(items.some((i) => i.kind === 'task')).toBe(false);
+    const s = items.find((i) => i.kind === 'steps');
+    expect(s?.kind).toBe('steps');
+    if (s?.kind === 'steps') {
+      expect(s.task).toEqual({ taskId: T1, live: false, stalled: false });
+    }
+  });
+
+  it('작업 둘 중 발걸음 행이 있는 작업만 task 행을 빼고, 없는 작업은 task 행을 유지한다', () => {
+    const items = buildLive(
+      snap({
+        messages: [msg(U1, 'in', 0)],
+        tasks: [
+          { id: T1, goal: '발걸음 있는 작업', status: 'running', created_at: iso(2) },
+          { id: T2, goal: '발걸음 없는 작업', status: 'running', created_at: iso(3) },
+        ],
+        workSteps: [step(`t:${T1}`, 2, 'tool_call', 'request_login', { task_id: T1 })],
+      }),
+      BASE,
+    );
+    expect(items.filter((i) => i.kind === 'task').map((i) => i.id)).toEqual([`task-${T2}`]);
+    const stepsRow = items.find((i) => i.kind === 'steps');
+    expect(stepsRow?.kind === 'steps' && stepsRow.task).toEqual({
+      taskId: T1,
+      live: false,
+      stalled: false,
+    });
+  });
+
+  it('발걸음 행이 있어도 줄이 0개라 steps 행이 안 만들어지면 task 행을 유지한다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [{ id: T1, goal: '출결 확인', status: 'running', created_at: iso(2) }],
+        workSteps: [step(`t:${T1}`, 2, 'done', 'done.silent', { task_id: T1 })],
+      }),
+      BASE,
+    );
+    expect(items.some((i) => i.kind === 'steps')).toBe(false);
+    expect(items.map((i) => i.id)).toEqual([`task-${T1}`]);
+  });
+
+  it('같은 작업의 승인·넘겨받기(otp·easy_auth·handoff)·결과 카드는 그대로 따로 나온다', () => {
+    const withApprovals = buildLive(
+      snap({
+        tasks: [{ id: T1, goal: '장학 신청', status: 'waiting_human', created_at: iso(2) }],
+        approvals: [
+          {
+            id: 'a1',
+            task_id: T1,
+            tier: 'approve',
+            action: 'submit',
+            summary: '제출',
+            status: 'pending',
+          },
+          {
+            id: 'a2',
+            task_id: T1,
+            tier: 'human',
+            action: 'otp',
+            summary: '인증번호',
+            status: 'pending',
+          },
+          {
+            id: 'a3',
+            task_id: T1,
+            tier: 'human',
+            action: 'easy_auth',
+            summary: '간편인증',
+            status: 'pending',
+          },
+          {
+            id: 'a4',
+            task_id: T1,
+            tier: 'human',
+            action: 'handoff',
+            summary: '직접 필요',
+            status: 'pending',
+            phase: 'requested',
+            deadline_at: iso(600),
+          },
+        ],
+        workSteps: [step(`t:${T1}`, 2, 'tool_call', 'request_login', { task_id: T1 })],
+      }),
+      BASE,
+    );
+    expect(withApprovals.some((i) => i.kind === 'task')).toBe(false);
+    expect(withApprovals.map((i) => i.kind).sort()).toEqual([
+      'approval',
+      'easy_auth',
+      'handoff',
+      'otp',
+      'steps',
+    ]);
+    const stepsRow = withApprovals.find((i) => i.kind === 'steps');
+    expect(stepsRow?.kind === 'steps' && stepsRow.task).toEqual({
+      taskId: T1,
+      live: true,
+      stalled: false,
+    });
+
+    const withResult = buildLive(
+      snap({
+        tasks: [
+          { id: T1, goal: '장학 신청', status: 'done', created_at: iso(2), finished_at: iso(9) },
+        ],
+        workSteps: [
+          step(`t:${T1}`, 2, 'tool_call', 'request_login', { task_id: T1 }),
+          step(`t:${T1}`, 9, 'done', 'done.completed', { task_id: T1 }),
+        ],
+      }),
+      BASE,
+    );
+    expect(withResult.map((i) => i.kind)).toEqual(['steps', 'result']);
+    const doneSteps = withResult.find((i) => i.kind === 'steps');
+    expect(doneSteps?.kind === 'steps' && doneSteps.task).toBeUndefined();
+  });
+
+  it('멈춘 작업(stalled)은 task 행도 없고 steps.task도 없어 중지·보기를 숨긴다', () => {
+    const items = buildLive(
+      snap({
+        tasks: [{ id: T1, goal: '장학 신청', status: 'waiting_human', created_at: iso(2) }],
+        approvals: [
+          {
+            id: 'h1',
+            task_id: T1,
+            tier: 'human',
+            action: 'handoff',
+            summary: '직접 필요',
+            status: 'pending',
+            phase: 'parked',
+            deadline_at: iso(-10),
+          },
+        ],
+        workSteps: [step(`t:${T1}`, 2, 'tool_call', 'request_login', { task_id: T1 })],
+      }),
+      BASE,
+    );
+    expect(items.some((i) => i.kind === 'task')).toBe(false);
+    expect(items.some((i) => i.kind === 'handoff')).toBe(true);
+    const stepsRow = items.find((i) => i.kind === 'steps');
+    expect(stepsRow?.kind === 'steps' && stepsRow.task).toBeUndefined();
+  });
+
+  it('맡긴 작업 steps 행에도 시계 값이 없어 reuseItems가 같은 객체를 돌려준다', () => {
+    const input = snap({
+      messages: [msg(U1, 'in', 0), msg('b1', 'out', 1)],
+      tasks: [{ id: T1, goal: '출결 확인', status: 'running', created_at: iso(2) }],
+      workSteps: [
+        step(`m:${U1}`, 2, 'tool_call', 'request_login', { task_id: T1 }),
+        step(`m:${U1}`, 4, 'wait', 'wait.task', { task_id: T1 }),
+      ],
+    });
+    const a = buildLive(input, BASE);
+    const b = buildLive(input, BASE + 60_000);
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+    const out = reuseItems(a, b);
+    expect(out).toBe(a);
+    expect(out.find((i) => i.kind === 'steps')).toBe(a.find((i) => i.kind === 'steps'));
   });
 });

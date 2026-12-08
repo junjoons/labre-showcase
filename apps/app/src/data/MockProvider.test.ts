@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_REGISTER_MS, MockProvider } from './MockProvider';
-import { MOCK_DONE_ID, MOCK_PROGRESS_ID } from './mockLecture';
+import { MOCK_DONE_ID, MOCK_LECTURE_ROWS, MOCK_PHYSICS_ID, MOCK_PROGRESS_ID } from './mockLecture';
 
 const clock = { now: () => new Date('2026-03-04T11:12:00+09:00') };
 
@@ -60,6 +60,15 @@ describe('MockProvider', () => {
     expect(await p.getLectureNotes(MOCK_DONE_ID)).not.toBeNull();
     expect(await p.getLectureItems(MOCK_PROGRESS_ID)).toEqual([]);
     expect(await p.getLectureNotes(MOCK_PROGRESS_ID)).toBeNull();
+    expect(MOCK_LECTURE_ROWS).toHaveLength(4);
+    const [physics] = await p.getRecordings({ ids: [MOCK_PHYSICS_ID] });
+    expect(physics).toMatchObject({
+      id: MOCK_PHYSICS_ID,
+      courseName: '과목A',
+      status: 'ready',
+      progress: 100,
+    });
+    expect(await p.getLectureNotes(MOCK_PHYSICS_ID)).not.toBeNull();
   });
 
   describe('수업 항목 결정(서버 lecture_item_decide와 같은 규칙)', () => {
@@ -286,5 +295,199 @@ describe('MockProvider 가짜 녹음 처리', () => {
     expect(await p.handoffTakeOver('t1')).toBe(true);
     expect(await p.handoffTouch('t1')).toBe(true);
     expect(await p.handoffFinish('t1')).toBe(true);
+  });
+});
+
+describe('MockProvider 일정 조회(D-519)', () => {
+  const base = {
+    source: 'LMS' as const,
+    tag: '일반' as const,
+    todo: '제출',
+    why: '수강 중',
+    originalUrl: 'https://lms.example.com/item',
+    confidence: 0.97,
+  };
+
+  it('getSchedule은 범위 안 항목을 오름차순으로 주고, 낸 행은 포함하며 폐기·신고·마감일 없음 행은 뺀다', async () => {
+    const p = new MockProvider(clock, undefined, {
+      seed: [
+        { ...base, id: 'in-late', title: '과제 2', ymd: '2026-03-08', time: '23:59' },
+        {
+          ...base,
+          id: 'in-done',
+          title: '낸 과제',
+          ymd: '2026-03-05',
+          time: '18:00',
+          submitted: true,
+          submittedAt: '2026-03-05T08:00:00Z',
+          summaryTitle: '정리한 제목',
+        },
+        {
+          ...base,
+          id: 'in-disc',
+          title: '폐기',
+          ymd: '2026-03-06',
+          time: '12:00',
+          discarded: true,
+        },
+        {
+          ...base,
+          id: 'in-rep',
+          title: '신고',
+          ymd: '2026-03-06',
+          time: '13:00',
+          reported: 'not-target',
+        },
+        { ...base, id: 'out-range', title: '범위 밖', ymd: '2026-03-09', time: '09:00' },
+        { ...base, id: 'no-due', title: '마감일 없음', undated: true, itemKind: 'assignment' },
+      ],
+    });
+
+    const sched = await p.getSchedule('2026-03-02', '2026-03-08');
+    expect(sched.map((d) => d.id)).toEqual(['in-done', 'in-late']);
+    expect(sched[0]).toMatchObject({
+      submitted: true,
+      submittedAt: '2026-03-05T08:00:00Z',
+      summaryTitle: '정리한 제목',
+    });
+    // getWeek은 낸 행과 마감일 없는 행을 뺀다
+    const week = await p.getWeek('2026-03-02');
+    expect(week.deadlines.map((d) => d.id)).toEqual(['in-late']);
+  });
+
+  it('getOverdue는 이번 학기 지난 미제출 과제·토론만 최신 마감순 최대 3개와 total을 돌려준다', async () => {
+    const nowClock = { now: () => new Date('2026-03-10T12:00:00+09:00') };
+    const p = new MockProvider(nowClock, undefined, {
+      seed: [
+        {
+          ...base,
+          id: 'prev-sem',
+          title: '지난 학기',
+          ymd: '2026-02-28',
+          time: '23:59',
+          itemKind: 'assignment',
+        },
+        {
+          ...base,
+          id: 'ov-1',
+          title: '미제출 1',
+          ymd: '2026-03-02',
+          time: '23:59',
+          itemKind: 'assignment',
+        },
+        {
+          ...base,
+          id: 'ov-2',
+          title: '미제출 2',
+          ymd: '2026-03-05',
+          time: '18:00',
+          itemKind: 'discussion',
+        },
+        {
+          ...base,
+          id: 'ov-3',
+          title: '미제출 3',
+          ymd: '2026-03-08',
+          time: '23:59',
+          itemKind: 'assignment',
+        },
+        {
+          ...base,
+          id: 'ov-4',
+          title: '미제출 4',
+          ymd: '2026-03-10',
+          time: '11:00',
+          itemKind: 'discussion',
+        },
+        {
+          ...base,
+          id: 'video',
+          title: '영상',
+          ymd: '2026-03-09',
+          time: '23:59',
+          itemKind: 'video',
+        },
+        { ...base, id: 'plain', title: '일정', ymd: '2026-03-09', time: '23:59' },
+        {
+          ...base,
+          id: 'done',
+          title: '낸 과제',
+          ymd: '2026-03-09',
+          time: '23:59',
+          itemKind: 'assignment',
+          submitted: true,
+        },
+        {
+          ...base,
+          id: 'disc',
+          title: '폐기 과제',
+          ymd: '2026-03-09',
+          time: '23:59',
+          itemKind: 'assignment',
+          discarded: true,
+        },
+        {
+          ...base,
+          id: 'future',
+          title: '아직 안 지남',
+          ymd: '2026-03-10',
+          time: '15:00',
+          itemKind: 'assignment',
+        },
+      ],
+    });
+
+    const overdue = await p.getOverdue();
+    expect(overdue.total).toBe(4);
+    expect(overdue.items.map((d) => d.id)).toEqual(['ov-4', 'ov-3', 'ov-2']);
+  });
+
+  it('getUndated는 마감일 없는 미제출 과제·토론만 제목순으로 돌려주고 ymd·time은 빈 문자열이다', async () => {
+    const p = new MockProvider(clock, undefined, {
+      seed: [
+        { ...base, id: 'u-b', title: '중간 과제', undated: true, itemKind: 'assignment' },
+        { ...base, id: 'u-a', title: '가이드 토론', undated: true, itemKind: 'discussion' },
+        {
+          ...base,
+          id: 'u-done',
+          title: '제출 완료',
+          undated: true,
+          itemKind: 'assignment',
+          submitted: true,
+        },
+        {
+          ...base,
+          id: 'u-disc',
+          title: '폐기됨',
+          undated: true,
+          itemKind: 'assignment',
+          discarded: true,
+        },
+        { ...base, id: 'u-vid', title: '영상', undated: true, itemKind: 'video' },
+        {
+          ...base,
+          id: 'dated',
+          title: '마감 있는 과제',
+          ymd: '2026-03-05',
+          time: '23:59',
+          itemKind: 'assignment',
+        },
+      ],
+    });
+
+    const undated = await p.getUndated();
+    expect(undated.map((d) => [d.id, d.title, d.undated, d.ymd, d.time])).toEqual([
+      ['u-a', '가이드 토론', true, '', ''],
+      ['u-b', '중간 과제', true, '', ''],
+    ]);
+  });
+
+  it('getScheduleReminders는 월요일 경계를 걸치는 범위에서 각 주 알림을 합치고 범위 밖을 자른다', async () => {
+    const p = new MockProvider(clock);
+    const items = await p.getScheduleReminders('2026-03-05', '2026-03-10');
+    expect(items.map((r) => [r.title, r.ymd, r.time])).toEqual([
+      ['도서관 책 반납', '2026-03-05', '18:00'],
+      ['과제 확인', '2026-03-09', '09:00'],
+    ]);
   });
 });

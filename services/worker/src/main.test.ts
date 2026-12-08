@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 97개
+// 남긴 것: 시험 이름 101개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
@@ -13,6 +13,7 @@
 //   it: remembers through the assembled intake: memories read, memory_worker_create RPC, card row, cached memory block (D-57)
 //   it: refuses a duplicate task_create through the assembled intake using DB course names (D-39)
 //   it: answers attendance from lms_attendance through the assembled intake without a deadline table (D-41)
+//   it: D-529 reads the ring effort switch at assembly: unknown value logs only a reason code, known or empty logs nothing
 //   it: hands runner task ends to the interaction event rules only with the Anthropic key (D-50)
 //   it: D-379 passes the agent report of a finished task to the event as data, never of a failed one
 //   it: fills the blocked reason of a failed task end from the block-reason table (D-275)
@@ -94,6 +95,9 @@
 // describe: turnTraceHooksFromEnv (D-358)
 //   it: is off unless LABRE_TURN_TRACE=owner, the owner id and a Supabase client are all there
 //   it: gives the hooks when all three are there, and the worker still builds with the switch on
+// describe: stepLogHooksFromEnv (D-535)
+//   it: is off unless LABRE_STEP_LOG=owner, the owner id and a Supabase client are all there
+//   it: gives only onStep when all three are there, and the worker still builds with the switch on
 // describe: expForUserFromEnv (D-504)
 //   it: turns on all 5 switches only for LABRE_SELF_USER_ID when LABRE_EXP=owner, and logs worker.exp_env_ignored for unknown or empty values
 //   it: assembled worker with LABRE_EXP=owner sends <principles> and <fact_sheet> only for owner, and leaves other student unchanged

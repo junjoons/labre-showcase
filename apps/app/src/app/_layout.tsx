@@ -29,6 +29,11 @@ const qaRealStudent =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('../data/qaRealStudent') as typeof import('../data/qaRealStudent'))
     : null;
+// QA 빌드 전용: -qaWeekFixture proto|empty|noSummary 는 확정 시안의 일정 데이터를 목 제공자로 그린다(일반 번들에서는 빠진다).
+const qaWeekFixture =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('../data/qaWeekFixture') as typeof import('../data/qaWeekFixture'))
+    : null;
 // QA 빌드 전용: 목 제공자의 기억 화면 픽스처(일반 번들에서는 빠진다).
 const qaMemories =
   process.env.EXPO_PUBLIC_QA === '1'
@@ -48,6 +53,7 @@ const qaGet = (k: string) => Settings.get(k);
 const qaUsage = qaScenes?.readQaUsage(qaGet);
 const qaSignedOut = qaScenes?.readQaSignedOut(qaGet) ?? false;
 const realStudentFixture = qaRealStudent?.readQaRealStudent((k) => Settings.get(k)) ?? false;
+const weekFixture = qaWeekFixture?.readQaWeekFixture(qaGet) ?? null;
 // 데이터 연결 정보가 없는 일반 Release 빌드는 목 제공자를 만들지 않고 오류 화면만 보인다. QA 전용 -qaConfigError 1 은 그 화면을 강제로 연다.
 const misconfigured =
   dataConfig.kind === 'misconfigured' ||
@@ -57,34 +63,36 @@ const provider = misconfigured
   ? null
   : supabaseTarget
     ? new SupabaseProvider({ ...supabaseTarget, getToken })
-    : realStudentFixture && qaRealStudent
-      ? new MockProvider(
-          { now: () => qaRealStudent.REAL_STUDENT_NOW },
-          qaRealStudent.REAL_STUDENT_PROFILE,
-          qaRealStudent.REAL_STUDENT_DATA,
-        )
-      : new MockProvider(
-          { now: () => MOCK_NOW },
-          // QA 빌드 전용: -qaNoName 1 은 이름·학과가 없는 실제 로그인 사용자 상태를 목 데이터로 만든다.
-          process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaNoName')) === '1'
-            ? { name: '', department: null, grade: null }
-            : // QA 빌드 전용: -qaDemo 1 은 이미 체험 모드인 계정으로 연다(체험 표시 캡처용).
-              process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaDemo')) === '1'
-              ? { name: '김한양', department: '융합전자공학부', grade: 1, demo: true }
+    : weekFixture && qaWeekFixture
+      ? qaWeekFixture.createQaWeekProvider(weekFixture)
+      : realStudentFixture && qaRealStudent
+        ? new MockProvider(
+            { now: () => qaRealStudent.REAL_STUDENT_NOW },
+            qaRealStudent.REAL_STUDENT_PROFILE,
+            qaRealStudent.REAL_STUDENT_DATA,
+          )
+        : new MockProvider(
+            { now: () => MOCK_NOW },
+            // QA 빌드 전용: -qaNoName 1 은 이름·학과가 없는 실제 로그인 사용자 상태를 목 데이터로 만든다.
+            process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaNoName')) === '1'
+              ? { name: '', department: null, grade: null }
+              : // QA 빌드 전용: -qaDemo 1 은 이미 체험 모드인 계정으로 연다(체험 표시 캡처용).
+                process.env.EXPO_PUBLIC_QA === '1' && String(Settings.get('qaDemo')) === '1'
+                ? { name: '김한양', department: '융합전자공학부', grade: 1, demo: true }
+                : undefined,
+            qaMemories && qaRoutines
+              ? {
+                  memories: qaMemories.QA_MEMORIES,
+                  routines: qaRoutines.QA_ROUTINES,
+                  // QA 빌드 전용: -qaRest 1 은 워커가 꺼진 상태(대화의 '쉬는 중' 줄)를 목으로 만든다.
+                  ...(String(Settings.get('qaRest')) === '1'
+                    ? { status: { online: false, paused: false } }
+                    : {}),
+                  // QA 빌드 전용: -qaUsage 0|37|100|unknown 은 설정 사용량 카드 상태(D-257).
+                  ...(qaUsage !== undefined ? { usage: qaUsage } : {}),
+                }
               : undefined,
-          qaMemories && qaRoutines
-            ? {
-                memories: qaMemories.QA_MEMORIES,
-                routines: qaRoutines.QA_ROUTINES,
-                // QA 빌드 전용: -qaRest 1 은 워커가 꺼진 상태(대화의 '쉬는 중' 줄)를 목으로 만든다.
-                ...(String(Settings.get('qaRest')) === '1'
-                  ? { status: { online: false, paused: false } }
-                  : {}),
-                // QA 빌드 전용: -qaUsage 0|37|100|unknown 은 설정 사용량 카드 상태(D-257).
-                ...(qaUsage !== undefined ? { usage: qaUsage } : {}),
-              }
-            : undefined,
-        );
+          );
 
 // QA 빌드 전용: launch arg -qaRoute <경로> [-qaOnboarded 1]. 일반 빌드는 EXPO_PUBLIC_QA 치환으로 제거된다.
 function QaRoute() {

@@ -78,7 +78,7 @@ describe('sendMessage', () => {
 });
 
 describe('sendLoginResult', () => {
-  const CARD = '<가림:uuid-6>';
+  const CARD = '<가림:uuid-7>';
   // 014: 학생이 messages에 쓸 수 있는 열
   const ALLOWED = ['id', 'user_id', 'direction', 'body', 'card', 'card_ref', 'created_at'];
 
@@ -128,15 +128,101 @@ describe('submitOtp', () => {
 });
 
 describe('loadChat / watchChat', () => {
-  it('네 표를 읽어 오래된 순으로 돌려준다(단계 기록은 읽지 않음, D-262)', async () => {
+  it('다섯 표를 읽어 오래된 순으로 돌려준다(단계 기록은 읽지 않음, D-262)', async () => {
     const { p, calls } = make((url) =>
       url.includes('/messages?') ? [{ id: 'm2' }, { id: 'm1' }] : [],
     );
     const s = await p.loadChat();
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(6);
+    expect(calls.some((c) => c.url.includes('/work_steps?'))).toBe(true);
     expect(calls.some((c) => c.url.includes('/conversation_state?'))).toBe(true);
     expect(s.typingUntil).toBeNull();
     expect(s.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
+  });
+  it('work_steps 읽기가 실패해도(404·500) 나머지는 그대로 돌려준다', async () => {
+    for (const status of [404, 500]) {
+      const p = new SupabaseProvider({
+        url: 'https://<가림:supabase-주소>',
+        anonKey: 'anon',
+        getToken: async () => TOKEN,
+        fetch: (async (url: string) => {
+          if (url.includes('/work_steps?'))
+            return { ok: false, status, text: async () => '{"code":"x"}' };
+          const body = url.includes('/messages?')
+            ? [{ id: 'm2' }, { id: 'm1' }]
+            : url.includes('/conversation_state?')
+              ? [{ typing_until: '2026-12-07T01:00:40Z' }]
+              : url.includes('/tasks?')
+                ? [{ id: 't1' }]
+                : url.includes('status=eq.pending')
+                  ? [{ id: 'a1' }]
+                  : [];
+          return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+        }) as unknown as typeof fetch,
+        sha256: async () => 'a'.repeat(64),
+      });
+      const s = await p.loadChat();
+      expect(s.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
+      expect(s.tasks.map((t) => t.id)).toEqual(['t1']);
+      expect(s.approvals.map((a) => a.id)).toEqual(['a1']);
+      expect(s.typingUntil).toBe('2026-12-07T01:00:40Z');
+      expect(s.workSteps).toEqual([]);
+    }
+  });
+  it('정상이면 workSteps를 P2-d 규칙으로 채운다(모르는 행은 버림)', async () => {
+    const U = '11111111-1111-4111-8111-111111111111';
+    const good = {
+      id: 1,
+      at: '2026-12-07T01:00:00Z',
+      work_ref: `m:${U}`,
+      ask_ref: null,
+      turn_id: U,
+      turn_kind: 'student',
+      step_no: 1,
+      kind: 'tool_call',
+      label: 'read_page',
+      state: null,
+      item_count: null,
+      source_kind: 'student',
+      in_message_id: null,
+      task_id: null,
+    };
+    const { p } = make((url) =>
+      url.includes('/work_steps?') ? [good, { ...good, id: 2, step_no: 2, kind: 'mystery' }] : [],
+    );
+    const s = await p.loadChat();
+    expect(s.workSteps).toEqual([good]);
+  });
+  it('watchChat은 다섯 표를 순서대로 구독한다(기존 넷 + work_steps)', () => {
+    const sent: string[] = [];
+    const sock: SocketLike = {
+      onopen: null,
+      onmessage: null,
+      onclose: null,
+      send: (d) => void sent.push(d),
+      close: () => undefined,
+    };
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => TOKEN,
+      fetch: (async () => ({ ok: true, status: 200, text: async () => '[]' })) as never,
+      sha256: async () => 'a'.repeat(64),
+      openSocket: () => sock,
+    });
+    const off = p.watchChat(() => undefined);
+    sock.onopen!();
+    return new Promise<void>((r) => setTimeout(r, 0)).then(() => {
+      const join = JSON.parse(sent[0]!);
+      expect(join.payload.config.postgres_changes.map((c: { table: string }) => c.table)).toEqual([
+        'messages',
+        'tasks',
+        'approvals',
+        'conversation_state',
+        'work_steps',
+      ]);
+      off();
+    });
   });
   it('승인은 evidence의 카드 조각만 json 경로로 읽는다(화면 캡처 id·identity는 안 읽음, D-243)', async () => {
     const { p, calls } = make(() => []);
@@ -248,7 +334,7 @@ describe('looksLikeSecret (앱 전송 전 검사)', () => {
     '비밀번호 바꾸는 법 알려줘',
     '로그인이 필요하면 비밀번호를 묻지 말고 보안 로그인 카드를 안내',
     'PW 변경 공지 찾아줘',
-    '<가림:uuid-7>',
+    '<가림:uuid-8>',
     'MAT1001',
     'GEN2052-12',
     '2021012345',

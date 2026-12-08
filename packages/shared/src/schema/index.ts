@@ -3,6 +3,7 @@ import { classificationSchema, lmsItemTypeSchema, sourceSchema } from './enums';
 import { deadlineLineSchema, replyToneSchema } from './memory';
 
 export * from './enums';
+export * from './item-summary';
 export * from './memory';
 export * from './routine';
 export * from './school-login-card';

@@ -37,7 +37,8 @@ export const TITLE_BAR = {
   hitSlopV: 7,
 } as const;
 
-/** 칩 최대 폭: 화면 폭에서 양옆 칸(여백 24, '작업 중' 버튼이 있으면 그 자리까지)을 같은 만큼 빼 가운데에 둔다 */
-export function titleChipMaxWidth(windowWidth: number, running: boolean): number {
-  return Math.max(0, windowWidth - 2 * (running ? 104 : 24));
+/** 칩 최대 폭: 화면 폭에서 양옆 칸(여백 24, '작업 중' 104, '확인 필요' 116.5)을 같은 만큼 빼 가운데에 둔다 */
+export function titleChipMaxWidth(windowWidth: number, running: boolean, hold = false): number {
+  const side = hold ? 116.5 : running ? 104 : 24;
+  return Math.max(0, windowWidth - 2 * side);
 }

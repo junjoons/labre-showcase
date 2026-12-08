@@ -37,3 +37,16 @@ export function isQuietHour(d: Date): boolean {
   const h = shifted(d).getUTCHours();
   return h >= 21 || h < 8;
 }
+
+/**
+ * 서울 기준 이번 학기 시작일 YYYY-MM-DD.
+ * 3~8월이면 그 해 3월 1일, 9~12월이면 그 해 9월 1일, 1~2월이면 앞 해 9월 1일.
+ */
+export function semesterStart(d: Date): string {
+  const s = shifted(d);
+  const y = s.getUTCFullYear();
+  const m = s.getUTCMonth() + 1;
+  if (m >= 3 && m <= 8) return `${y}-03-01`;
+  if (m >= 9) return `${y}-09-01`;
+  return `${y - 1}-09-01`;
+}

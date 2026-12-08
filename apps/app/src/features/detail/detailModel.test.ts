@@ -32,9 +32,9 @@ describe('detailModel', () => {
   });
   it('CTA는 출처로 갈린다', () => {
     const video = { ...item, itemKind: 'video' } as DeadlineItem;
-    expect(ctaLabel(video)).toBe('LMS에서 영상 보기');
+    expect(ctaLabel(video)).toBe('LMS에서 보기');
     expect(ctaLabel(item)).toBe('LMS에서 열기');
-    expect(ctaLabel({ ...item, source: '학과' })).toBe('학과 공지에서 확인하기');
+    expect(ctaLabel({ ...item, source: '학과' })).toBe('공지 원문 보기');
   });
   it('사유는 DB 값으로 만들고 없으면 null', () => {
     const lms = { ...item, course: '회로이론', why: '' } as DeadlineItem;

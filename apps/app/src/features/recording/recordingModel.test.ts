@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { memoryFs, parseManifest, readManifest, writeManifest } from './manifest';
 import {
   END_MS,
   REC_SETTINGS,
@@ -17,6 +18,7 @@ import {
   recover,
   reduce,
   totalMs,
+  type Manifest,
   type RecAction,
   type Session,
 } from './recordingModel';
@@ -240,5 +242,182 @@ describe('화면 글', () => {
     expect(barRatio({ paused: false, reduceMotion: false, metering: -90 })).toBe(0.1);
     expect(barRatio({ paused: false, reduceMotion: true })).toBe(0.5);
     expect(barRatio({ paused: false, reduceMotion: false })).toBeNull();
+  });
+});
+
+describe('manifest levels 호환성', () => {
+  const legacyManifest = (): Manifest => ({
+    v: 1,
+    id: 'r-legacy',
+    started_at: new Date(T0).toISOString(),
+    settings: S,
+    takes: [{ file: 'ExpoAudio/r-legacy-1.aac', offset_ms: 0, duration_ms: 30_000 }],
+    marks: [],
+    events: [{ type: 'start', wall_ts: new Date(T0).toISOString(), take: 0, media_ms: 0 }],
+    status: 'stopped',
+    health_at: new Date(T0 + 30_000).toISOString(),
+    consent: null,
+    ended_at: new Date(T0 + 30_000).toISOString(),
+  });
+
+  it('levels 칸이 없는 옛 manifest JSON은 그대로 읽히고 결과에 levels 키가 생기지 않는다', () => {
+    const fs = memoryFs();
+    const old = legacyManifest();
+    writeManifest(fs, old);
+    const parsed = readManifest(fs, old.id)!;
+    expect(parsed).toEqual(old);
+    expect('levels' in parsed).toBe(false);
+  });
+
+  it('levels가 있는 manifest는 writeManifest/parseManifest 왕복에서 그대로 유지된다', () => {
+    const fs = memoryFs();
+    const withLevels: Manifest = {
+      ...legacyManifest(),
+      id: 'r-levels',
+      levels: { stepMs: 10000, v: [15, null, 72] },
+    };
+    writeManifest(fs, withLevels);
+    const parsed = readManifest(fs, withLevels.id)!;
+    expect(parsed).toEqual(withLevels);
+    expect(parsed.levels).toEqual({ stepMs: 10000, v: [15, null, 72] });
+  });
+
+  it('levels가 엉터리여도 manifest 전체를 버리지 않고 levels만 뺀다', () => {
+    const base = legacyManifest();
+    const badText = JSON.stringify({ ...base, levels: { stepMs: 5000, v: [10] } });
+    const parsed = parseManifest(badText)!;
+    expect(parsed).not.toBeNull();
+    expect(parsed.id).toBe(base.id);
+    expect('levels' in parsed).toBe(false);
+
+    const badType = parseManifest(JSON.stringify({ ...base, levels: 'broken' }))!;
+    expect(badType).not.toBeNull();
+    expect('levels' in badType).toBe(false);
+
+    // 모양은 맞고 원소가 섞여 있으면 정리해서 읽는다
+    const dirty = parseManifest(
+      JSON.stringify({ ...base, levels: { stepMs: 10000, v: [-5, 42.6, 'bad', null, 150] } }),
+    )!;
+    expect(dirty.levels).toEqual({ stepMs: 10000, v: [0, 43, null, null, 100] });
+  });
+});
+
+describe('녹음 중 과목 고르기(reduce course)', () => {
+  it('녹음 중·일시정지·system_paused·끊김에서 정해지고 다른 칸·phase는 안 바뀐다', () => {
+    const rec = run([start])!;
+    const s1 = reduce(rec, { type: 'course', name: '  회로이론  ' })!;
+    expect(s1.phase).toBe('recording');
+    expect(s1.m.course).toBe('회로이론');
+    expect(s1.m.events).toEqual(rec.m.events);
+    expect(s1.fileSize).toBe(rec.fileSize);
+
+    const paused = reduce(s1, { type: 'pause', wall: T0 + 1000, takeMs: 1000 })!;
+    const s2 = reduce(paused, { type: 'course', name: '전자기학' })!;
+    expect(s2.phase).toBe('paused');
+    expect(s2.m.course).toBe('전자기학');
+
+    const sysPaused = reduce(rec, {
+      type: 'status',
+      wall: T0 + 1000,
+      takeMs: 1000,
+      isRecording: false,
+      fileSize: 10,
+    })!;
+    expect(sysPaused.phase).toBe('system_paused');
+    const s3 = reduce(sysPaused, { type: 'course', name: '신호및시스템' })!;
+    expect(s3.phase).toBe('system_paused');
+    expect(s3.m.course).toBe('신호및시스템');
+
+    const interrupted = recover(rec.m, T0 + 5000);
+    expect(interrupted.phase).toBe('interrupted');
+    const s4 = reduce(interrupted, { type: 'course', name: '선형대수' })!;
+    expect(s4.phase).toBe('interrupted');
+    expect(s4.m.course).toBe('선형대수');
+  });
+
+  it('세션이 없거나 stopped 세션은 안 바뀐다', () => {
+    expect(reduce(null, { type: 'course', name: '회로이론' })).toBeNull();
+    const stopped = run([
+      start,
+      { type: 'course', name: '회로이론' },
+      { type: 'stop', wall: T0 + 4000, takeMs: 4000 },
+    ])!;
+    expect(stopped.phase).toBe('stopped');
+    expect(stopped.m.course).toBe('회로이론');
+    expect(reduce(stopped, { type: 'course', name: '전자기학' })).toBe(stopped);
+    expect(reduce(stopped, { type: 'course', name: null })).toBe(stopped);
+  });
+
+  it('이름 trim, 200자 이하 허용·200자 초과 무시, null·빈 글·과목 없음이면 칸을 지운다', () => {
+    let s = run([start])!;
+    const exact200 = '가'.repeat(200);
+    s = reduce(s, { type: 'course', name: `  ${exact200}  ` })!;
+    expect(s.m.course).toBe(exact200);
+
+    // 200자 초과는 무시(기존 값 유지)
+    const over200 = '나'.repeat(201);
+    expect(reduce(s, { type: 'course', name: over200 })).toBe(s);
+    expect(s.m.course).toBe(exact200);
+
+    // 없는 상태에서 200자 초과도 무시
+    const fresh = run([start])!;
+    expect(reduce(fresh, { type: 'course', name: over200 })).toBe(fresh);
+    expect('course' in fresh.m).toBe(false);
+
+    // '과목 없음' 지움
+    s = reduce(s, { type: 'course', name: '과목 없음' })!;
+    expect('course' in s.m).toBe(false);
+
+    // 빈 글·공백·null 지움
+    s = reduce(s, { type: 'course', name: '물리학' })!;
+    expect(s.m.course).toBe('물리학');
+    s = reduce(s, { type: 'course', name: '   ' })!;
+    expect('course' in s.m).toBe(false);
+
+    s = reduce(s, { type: 'course', name: '화학' })!;
+    s = reduce(s, { type: 'course', name: '' })!;
+    expect('course' in s.m).toBe(false);
+
+    s = reduce(s, { type: 'course', name: '생물' })!;
+    s = reduce(s, { type: 'course', name: null })!;
+    expect('course' in s.m).toBe(false);
+  });
+});
+
+describe('manifest course 호환성', () => {
+  const legacyManifest = (): Manifest => ({
+    v: 1,
+    id: 'r-legacy-course',
+    started_at: new Date(T0).toISOString(),
+    settings: S,
+    takes: [{ file: 'ExpoAudio/r-legacy-course-1.aac', offset_ms: 0, duration_ms: 30_000 }],
+    marks: [],
+    events: [{ type: 'start', wall_ts: new Date(T0).toISOString(), take: 0, media_ms: 0 }],
+    status: 'stopped',
+    health_at: new Date(T0 + 30_000).toISOString(),
+    consent: null,
+    ended_at: new Date(T0 + 30_000).toISOString(),
+  });
+
+  it('course 칸이 없는 옛 manifest는 그대로 읽히고 결과에 course 키가 생기지 않는다', () => {
+    const fs = memoryFs();
+    const old = legacyManifest();
+    writeManifest(fs, old);
+    const parsed = readManifest(fs, old.id)!;
+    expect(parsed).toEqual(old);
+    expect('course' in parsed).toBe(false);
+  });
+
+  it('course가 문자열이 아니거나 trim하면 비면 그 칸만 빼고 manifest는 살린다', () => {
+    const base = legacyManifest();
+    for (const bad of [123, null, {}, [], true, '', '   ']) {
+      const parsed = parseManifest(JSON.stringify({ ...base, course: bad }))!;
+      expect(parsed).not.toBeNull();
+      expect(parsed.id).toBe(base.id);
+      expect('course' in parsed).toBe(false);
+    }
+
+    const padded = parseManifest(JSON.stringify({ ...base, course: '  회로이론  ' }))!;
+    expect(padded.course).toBe('회로이론');
   });
 });

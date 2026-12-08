@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 18개
+// 남긴 것: 시험 이름 22개
 // describe: 플래그 모드: 글은 그대로 kept, 코드는 bubble.flag.*
 //   it: %s
 //   it: 말풍선 수 상한을 넘어도 버리지 않고 too_many만 남긴다
@@ -18,3 +18,7 @@
 // describe: 모드 선택
 //   it: enforce만 되돌림이고 나머지는 flag
 //   it: enforce 모드는 D-65 동작 그대로다
+// describe: D-533 ringSpeech: 링 안은 내부 낱말 문장 버리기를 건너뛴다
+//   it: ringSpeech가 켜지면 내부 낱말 문장이 그대로 남고 internal_leak 코드가 없다
+//   it: 꺼져 있으면 지금처럼 내부 낱말 말풍선은 버려진다
+//   it: ringSpeech여도 비밀 모양·주소 모양 말풍선은 버린다

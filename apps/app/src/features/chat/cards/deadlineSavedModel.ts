@@ -25,10 +25,10 @@ export interface DeadlineSavedView {
 }
 
 export const DEADLINE_SAVED_HEADER = '일정에 넣었어요';
-export const DEADLINE_SAVED_NOTE = '이번 주 탭에 표시돼요';
+export const DEADLINE_SAVED_NOTE = '일정 탭에 표시돼요';
 export const DEADLINE_SAVED_ACTION = '일정 보기';
 
-/** [일정 보기]가 여는 이번 주 탭 경로(routes.ts의 기존 TABS 상수에서 꺼낸다) */
+/** [일정 보기]가 여는 일정 탭 경로(routes.ts의 기존 TABS 상수에서 꺼낸다) */
 export const DEADLINE_SAVED_WEEK_HREF = TABS.find(
   (t): t is Extract<(typeof TABS)[number], { name: 'week' }> => t.name === 'week',
 )!.href;

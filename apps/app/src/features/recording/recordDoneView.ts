@@ -107,3 +107,14 @@ export function lectureCardTone(items: LectureItem[]): 'check' | 'done' | 'none'
   if (dated.some((i) => i.status === 'pending')) return 'check';
   return dated.length > 0 ? 'done' : 'none';
 }
+
+/** 저장 카드 진행 줄에서 끝 퍼센트('18%'·'42%')만 떼어 흰색 600으로 강조할 수 있게 나눈다. */
+export function splitStatusPercent(
+  label: string,
+  percent: number | null,
+): { head: string; pct: string | null } {
+  if (percent === null) return { head: label, pct: null };
+  const pct = `${percent}%`;
+  if (!label.endsWith(pct)) return { head: label, pct: null };
+  return { head: label.slice(0, label.length - pct.length), pct };
+}

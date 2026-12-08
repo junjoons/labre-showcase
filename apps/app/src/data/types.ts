@@ -46,6 +46,8 @@ export interface DeadlineItem {
   ymd: string;
   /** HH:mm */
   time: string;
+  /** 끝나는 시각 HH:mm(시험·행사처럼 시간대가 있는 일정, 선택). 있으면 상세에 '시작–끝'으로 보인다 */
+  endTime?: string;
   /** 시각을 말하지 않은 구두 마감(user_items.due_time_unknown). true면 날짜만 보이고 time(23:59)은 보이지 않는다 */
   timeUnknown?: boolean;
   source: DeadlineSource;
@@ -72,6 +74,24 @@ export interface DeadlineItem {
   previous?: string;
   /** 신고해서 목록에서 빠진 상태 */
   reported?: ReportReason;
+  /** 정리한 제목(user_items.summary_title, D-517) */
+  summaryTitle?: string;
+  /** 무엇을(user_items.summary_what, D-517) */
+  summaryWhat?: string;
+  /** 어디에(user_items.summary_where, D-517) */
+  summaryWhere?: string;
+  /** 제출 완료 여부(status '완료' 또는 user_items.submitted true) */
+  submitted?: boolean;
+  /** 제출 시각 ISO(user_items.submitted_at, D-203) */
+  submittedAt?: string;
+  /** 마감일 없는 행(due_at null, D-516). true면 ymd·time은 빈 문자열이며 날짜 계산에 쓰지 않는다 */
+  undated?: boolean;
+}
+
+/** 지난 미제출 과제·토론 요약(최대 3개와 이번 학기 총 개수). */
+export interface OverdueSummary {
+  items: DeadlineItem[];
+  total: number;
 }
 
 export interface WeekView {
@@ -163,6 +183,14 @@ export interface DataProvider extends RecordingApi, LectureApi {
   getWeek(start?: string): Promise<WeekView>;
   /** 그 주(월요일 YYYY-MM-DD, 기본값은 getWeek과 같은 이번 주 월요일)에 예정·발송된 리마인더 회차 목록. */
   getWeekReminders(start?: string): Promise<WeekReminder[]>;
+  /** 서울 기준 [fromYmd, toYmd] 범위 안의 일정 전부(폐기·신고 제외, 제출 완료 포함, due_at 오름차순). */
+  getSchedule(fromYmd: string, toYmd: string): Promise<DeadlineItem[]>;
+  /** 이번 학기 안 마감이 지났고 안 낸 과제·토론(최신 마감순 최대 3개와 총 개수). */
+  getOverdue(): Promise<OverdueSummary>;
+  /** 마감일이 없는 미제출 과제·토론(폐기·완료·신고 제외, 제목순). */
+  getUndated(): Promise<DeadlineItem[]>;
+  /** [fromYmd, toYmd] 범위의 리마인더 회차 목록(걸치는 월요일마다 getWeekReminders 합침, 실패한 주는 빈 목록). */
+  getScheduleReminders(fromYmd: string, toYmd: string): Promise<WeekReminder[]>;
   getDeadline(id: string): Promise<DeadlineItem | null>;
   /** "나한테 해당 안 됨". 목록에서 빠지고 getDeadline에는 reported가 남는다. */
   reportNotApplicable(id: string, reason: ReportReason): Promise<void>;

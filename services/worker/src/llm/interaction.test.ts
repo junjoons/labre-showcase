@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 47개
+// 남긴 것: 시험 이름 53개
 // describe: interaction adapter
 //   it: builds params with cached system (1h, D-104), tool schemas and alternating messages
 //   it: Sonnet 5.5 기본 설정: adaptive 사고, medium effort(API 기본 high라 명시), 사고가 들어갈 max_tokens(D-48)
@@ -34,6 +34,12 @@
 //   it: 기본은 adaptive·medium, 알려진 값은 그대로, 모르는 값은 기본 + 사유 코드(값은 싣지 않음)
 //   it: 요청에 스위치 값이 실린다
 //   it: env에서 읽어 어댑터가 쓰고, 모르는 값은 사유 코드만 남긴다
+// describe: 링 안 effort·max_tokens(D-529)
+//   it: 링 안 high 요청은 effort high·max_tokens 16384, 링 밖(칸 없음)은 medium·8192 그대로다
+//   it: 링 값 medium·low는 8192이고, medium이면 링 밖과 한 글자도 다르지 않은 요청이다
+//   it: request.effort가 대화 스위치(LABRE_CHAT_EFFORT)보다 앞서고, 칸이 없으면 스위치 값이다
+//   it: LABRE_CHAT_EFFORT_RING: 비면 high, 알려진 값은 그대로(공백·대소문자 무시), 모르는 값은 high + 사유 코드(값은 싣지 않음)
+//   it: 어댑터는 request.effort를 보내고 돌려주는 턴에 실제 보낸 effort를 싣는다
 // describe: lms_read 입력 모양(D-154)
 //   it: kinds는 열린 여덟 종류(메뉴 LMS_READ_ACTIVE, D-160 board 포함)와 같고 query는 낱말 배열, strict 아님
 //   test: labcde

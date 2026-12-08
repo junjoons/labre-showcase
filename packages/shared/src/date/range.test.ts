@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RANGE_WORDS, findPeriod, resolvePeriod } from './range';
+import { RANGE_WORDS, checkedYmd, findPeriod, periodFromDates, resolvePeriod } from './range';
 
 // 2026-11-08 일요일 12:00 서울. 주는 월요일에 시작한다
 const SUN = new Date('2026-11-08T03:00:00Z');
@@ -130,5 +130,29 @@ describe('이번 달·이번 학기(D-123)', () => {
 
   it('알아듣는 기간 말 목록(RANGE_WORDS)은 하나하나 findPeriod가 읽는다', () => {
     for (const word of RANGE_WORDS) expect(findPeriod(word, SUN), word).not.toBeNull();
+  });
+});
+
+describe('D-532 날짜로 준 기간', () => {
+  const MON = new Date('2026-12-07T03:00:00Z');
+  const SUN = new Date('2026-12-13T03:00:00Z');
+
+  it('checkedYmd는 달력에 있는 YYYY-MM-DD만 받는다', () => {
+    expect(checkedYmd('2026-12-07')).toBe('2026-12-07');
+    for (const bad of ['2026-02-30', '2026-13-01', '12/07', '2026-12-7', ' 2026-12-07', '2026-12-07(월)', ''])
+      expect(checkedYmd(bad)).toBeNull();
+  });
+
+  it('날짜는 그대로 쓰고 이름만 시계 기준 오늘·내일·이번 주·다음 주 구간일 때 붙인다', () => {
+    expect(periodFromDates('2026-12-07', '2026-12-07', MON)).toEqual({ label: '오늘', from: '2026-12-07', to: '2026-12-07' });
+    expect(periodFromDates('2026-12-08', '2026-12-08', MON).label).toBe('내일');
+    expect(periodFromDates('2026-12-10', '2026-12-10', MON).label).toBe('12월 10일');
+    expect(periodFromDates('2026-12-07', '2026-12-13', MON).label).toBe('이번 주');
+    expect(periodFromDates('2026-12-14', '2026-12-20', MON).label).toBe('다음 주');
+    expect(periodFromDates('2026-12-07', '2026-12-20', MON).label).toBe('12월 7일~12월 20일');
+  });
+
+  it('일요일에 이번 주 날짜를 줘도 오늘 하루로 줄이지 않는다', () => {
+    expect(periodFromDates('2026-12-07', '2026-12-13', SUN)).toEqual({ label: '이번 주', from: '2026-12-07', to: '2026-12-13' });
   });
 });

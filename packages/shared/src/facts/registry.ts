@@ -2,7 +2,7 @@
  * 학생 사실 사전(순수). 사전 안의 칸만 자동 저장한다.
  * 민감 칸(건강·성적·가족)은 일부러 넣지 않는다 — 사전 밖은 자동 저장하지 않는 것이 규칙이다.
  * 출처 엄격도는 칸마다 다르다: 행동의 대상 칸(actionTarget)은 학생이 직접 한 것만, 나머지는 코드 계산·모델 추정도 받고,
- * external은 짧은 구조 값(externalShape)을 가진 칸에만 받는다. 저장 자리가 user_items인 칸은 origin 자리가 없어 model_inferred·external 불가.
+ * external은 짧은 구조 값(externalShape)을 가진 칸에만 받는다. 저장 자리가 user_items인 칸은 origin 자리가 없어 model_inferred 불가(마감 칸의 external은 user_items.reason '공지에서 찾음'으로 구분한다, D-515).
  * 칸 이름은 supabase/migrations/017_memories.sql check(^[a-z_]+(\.[a-z_]+)*$, 64자 이하)를 따른다.
  */
 import { z } from 'zod';
@@ -78,8 +78,10 @@ export const FACT_SLOTS: readonly FactSlot[] = [
   {
     slot: 'deadline.student',
     valueSchema: deadlineValue,
-    allowedOrigins: ['student_said', 'card_pick', 'code_computed'],
+    // external은 권한 판정(interaction/permit.ts)이 오염 상태로 정한 마감만(D-515, memory/fact-record.ts의 permitLabel). 판정이 없으면 문이 거절한다. 행동 대상이 아니고 출처 순위는 그대로 낮다
+    allowedOrigins: ['student_said', 'card_pick', 'code_computed', 'external'],
     actionTarget: false,
+    externalShape: deadlineValue,
     storage: 'user_items',
     ttl: 'date',
     plain: '직접 알려준 마감',

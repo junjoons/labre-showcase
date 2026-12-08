@@ -145,6 +145,16 @@ export function defaultCourse(
   return hit[0]?.course ?? null;
 }
 
+/** 올리기 시작 과목: 녹음 중 고른 과목이 있으면 그대로, 없으면 같은 요일·시각 추정. */
+export function initialCourse(
+  m: Manifest,
+  history: { course: string | null; started_at: string }[],
+): string | null {
+  const chosen = typeof m.course === 'string' ? m.course.trim() : '';
+  if (chosen) return chosen;
+  return defaultCourse(history, m.started_at);
+}
+
 export type UploadProgress = { sent: number; total: number; active: number };
 
 export class RecordingUploader {

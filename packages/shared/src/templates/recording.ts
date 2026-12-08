@@ -29,6 +29,12 @@ export function sttDailyCapReply(course: string | null): string {
   return `${head ? `${head}녹음은 ` : ''}오늘 받아쓰기 한도를 다 써서 내일 이어서 할게요.`;
 }
 
+/** 이번 주 합산 한도(대화·웹 작업·받아쓰기·정리)에 걸려 월요일로 미뤘을 때(D-594) */
+export function sttWeeklyCapReply(course: string | null): string {
+  const head = subject(course);
+  return `${head ? `${head}녹음은 ` : ''}이번 주 사용량을 다 써서 월요일에 이어서 할게요.`;
+}
+
 /** 2분보다 짧아 받아쓰기·정리를 하지 않았을 때 */
 export function recordingShortReply(course: string | null, durationMs: number): string {
   return `${subject(course)}${recordingLength(durationMs)} 녹음은 2분보다 짧아서 정리하지 않았어요.`;
@@ -84,6 +90,11 @@ export function lectureFailedReply(course: string | null): string {
 /** 오늘 정리 한도(학생 하루·워커 하루)에 걸려 다음 날로 미뤘을 때 */
 export function lectureCapReply(course: string | null): string {
   return `${lectureHead(course)} 정리는 오늘 한도를 다 써서 내일 이어서 할게요.`;
+}
+
+/** 이번 주 합산 한도에 걸려 정리를 월요일로 미뤘을 때(D-594) */
+export function lectureWeeklyCapReply(course: string | null): string {
+  return `${lectureHead(course)} 정리는 이번 주 사용량을 다 써서 월요일에 이어서 할게요.`;
 }
 
 // 말로 한 공지 하루 전 알림(D-219). 등록 단계가 once 루틴의 제목·글로 쓴다. 과목은 DB 값(recordings.course_name),

@@ -2,10 +2,17 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { AppState, Settings } from 'react-native';
 import { MockProvider, useData } from '../../data';
 import type { RecordingApi, RecordingRow } from '../../data/recordings';
+import { useReduceMotion } from '../../theme';
 import type { BytesFs } from './chunks';
 import { RECORDINGS_DIR, listStopped, readManifest, type FsPort } from './manifest';
 import { readRecConsent, saveRecConsent, type RecConsent } from './recConsent';
-import { HEALTH_MS, RecordingController, type StartResult } from './recordingController';
+import {
+  HEALTH_MS,
+  LEVEL_SAMPLE_MS,
+  LEVEL_SAMPLE_MS_REDUCED,
+  RecordingController,
+  type StartResult,
+} from './recordingController';
 import {
   createExpoRecorder,
   documentBytes,
@@ -13,15 +20,20 @@ import {
   nativeEnv,
   nativePut,
 } from './nativeRecording';
+import { visibleRows } from './recordingListModel';
 import { lowSpace, newRecordingId, type Manifest, type Session } from './recordingModel';
-import { RecordingUploader, defaultCourse, type UploadPort, type UploadProgress } from './upload';
+import { RecordingUploader, initialCourse, type UploadPort, type UploadProgress } from './upload';
 
 type Value = {
   session: Session;
   /** 녹음 중 화면에 쓰는 값: 전체 오디오 시각, 레벨(dBFS), 입력 장치, 3시간 30분 안내 여부. */
   elapsedMs: number;
   level: number | null;
+  /** 실시간 파형 전용 구독(0.125초·동작 줄이기 1초). useLiveLevels 훅으로 쓴다. */
+  levels: { subscribe: (fn: () => void) => () => void; get: () => readonly number[] };
   input: string | null;
+  /** 녹음 중 고른 과목. 세션이 없거나 안 골랐으면 null. */
+  liveCourse: string | null;
   warned: boolean;
   lastSaved: { id: string; ms: number } | null;
   /** 시작 전 남은 저장 공간이 1GB 아래. */
@@ -33,6 +45,7 @@ type Value = {
   end: () => Promise<{ id: string; ms: number } | null>;
   togglePause: () => void;
   mark: () => void;
+  setLiveCourse: (name: string | null) => void;
   continueRecovered: () => Promise<StartResult>;
   /** 끝난 녹음(manifest)과 올리기. */
   manifest: (id: string) => Manifest | null;
@@ -54,6 +67,8 @@ export type RecRuntime = {
   fs: FsPort;
   bytes: BytesFs;
   api?: (base: RecordingApi) => RecordingApi;
+  /** QA 빌드 전용: 정지 파형 장면에서 소리 크기 읽기 간격을 끈다. */
+  pauseLevelSampling?: boolean;
 };
 
 // 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 장면을 뺀다.
@@ -103,6 +118,11 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
   const [, setVersion] = useState(0);
   const [consent, setConsent] = useState(() => readRecConsent(Settings));
   const [active, setActive] = useState(AppState.currentState === 'active');
+  const reduceMotion = useReduceMotion();
+  const [levels] = useState(() => ({
+    subscribe: (fn: () => void) => c.subscribeLevel(fn),
+    get: () => c.levelsSnapshot(),
+  }));
 
   useEffect(() => {
     const bump = () => setVersion((v) => v + 1);
@@ -122,14 +142,14 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, []);
 
-  /** 끝난 녹음의 올리기를 건다(처음이면 과목 기본값으로 시작). */
+  /** 끝난 녹음의 올리기를 건다(처음이면 녹음 중 고른 과목 또는 과목 기본값으로 시작). */
   const startUpload = (m: Manifest, history: Manifest[]) =>
     up
       .start(
         m.id,
-        defaultCourse(
+        initialCourse(
+          m,
           history.map((h) => ({ course: h.upload?.course ?? null, started_at: h.started_at })),
-          m.started_at,
         ),
       )
       .catch(() => undefined);
@@ -158,12 +178,25 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [c, live, active]);
 
+  const pauseSampling = process.env.EXPO_PUBLIC_QA === '1' && Boolean(rt.pauseLevelSampling);
+  const sampling = live && active && c.session?.phase === 'recording' && !pauseSampling;
+  useEffect(() => {
+    if (!sampling) return;
+    const id = setInterval(
+      () => c.sampleLevel(),
+      reduceMotion ? LEVEL_SAMPLE_MS_REDUCED : LEVEL_SAMPLE_MS,
+    );
+    return () => clearInterval(id);
+  }, [c, sampling, reduceMotion]);
+
   const free = c.session ? null : nativeFree();
   const value: Value = {
     session: c.session,
     elapsedMs: c.elapsedMs(),
     level: c.level,
+    levels,
     input: c.input,
+    liveCourse: c.session?.m.course ?? null,
     warned: c.warned,
     lastSaved: c.lastSaved,
     lowSpace: lowSpace(free),
@@ -184,9 +217,10 @@ export function RecordingProvider({ children }: { children: ReactNode }) {
     },
     togglePause: () => (c.session?.phase === 'recording' ? c.pause() : c.resume()),
     mark: () => c.mark(),
+    setLiveCourse: (name) => c.setCourse(name),
     continueRecovered: () => c.continueRecovered(),
     manifest: (id) => readManifest(rt.fs, id),
-    recent: () => listStopped(rt.fs).slice(0, 3),
+    recent: () => visibleRows(listStopped(rt.fs)),
     progress: (id) => up.progress(id),
     resumeUpload: (id) => void up.resume(id).catch(() => undefined),
     retryUpload: (id, row) => up.retry(id, row).catch(() => undefined),

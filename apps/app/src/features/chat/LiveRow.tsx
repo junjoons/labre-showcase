@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../../theme';
 import type { SupabaseProvider } from '../../data';
@@ -20,6 +20,9 @@ import { Bubble, TypingBubble } from './Bubble';
 import { taskActionsVisible, taskStatusLine, type LiveItem } from './liveModel';
 import type { ApprovalScope } from './cards/taskCardModel';
 import { MotionRow } from './motion';
+import { StepsFold } from './steps/StepsFold';
+import { stepsActions } from './steps/stepsActions';
+import type { StepsOpenStore } from './steps/useStepsOpen';
 
 /** 대화 안 학교 계정 연결 카드 처리기(D-318이 연결). 없으면 카드 버튼이 막힌다 */
 export interface SchoolLoginActions {
@@ -44,6 +47,49 @@ export interface RowActions {
   /** 입력창 위에 떠 있는 승인. 그 작업의 카드 버튼을 숨긴다 */
   docked: { taskId: string | null } | null;
   schoolLogin?: SchoolLoginActions;
+  /** '라브레가 한 일' 묶음의 열림 상태(학생이 누른 값). 화면 단위라 행이 다시 그려져도 유지된다 */
+  stepsOpen: StepsOpenStore;
+  /** 머리 줄을 누르기 직전: 목록이 그 줄을 제자리에 두고 펼쳐지도록 화면이 위치를 붙든다 */
+  holdSteps: (workRef: string) => void;
+}
+
+/** 열림은 학생이 누른 값(화면 단위 보관)이 이기고, 안 눌렀으면 StepsFold가 상태를 보고 정한다. */
+function StepsRow({
+  item,
+  actions,
+}: {
+  item: Extract<LiveItem, { kind: 'steps' }>;
+  actions: RowActions;
+}) {
+  const { view, task } = item;
+  const { stepsOpen, holdSteps, openLive, cancelTask, docked } = actions;
+  const userOpen = useSyncExternalStore(stepsOpen.subscribe, () => stepsOpen.get(view.workRef));
+  const taskId = task?.taskId ?? null;
+  const act = stepsActions({
+    view,
+    task: taskId,
+    docked,
+    stalled: task?.stalled ?? false,
+    live: task?.live ?? false,
+    hasOpenLive: Boolean(openLive),
+    hasStop: Boolean(cancelTask),
+  });
+  return (
+    <StepsFold
+      view={view}
+      userOpen={userOpen}
+      onToggle={(open) => {
+        holdSteps(view.workRef);
+        stepsOpen.set(view.workRef, open);
+      }}
+      nowMs={Date.now()}
+      onStop={taskId && act.showStop ? () => cancelTask(taskId) : undefined}
+      openLiveLineKey={taskId && act.showOpenLive ? act.openLiveLineKey : null}
+      onOpenLive={
+        taskId && act.showOpenLive && act.openLiveLineKey ? () => openLive(taskId) : undefined
+      }
+    />
+  );
 }
 
 function Content({
@@ -70,6 +116,8 @@ function Content({
       );
     case 'typing':
       return <TypingBubble />;
+    case 'steps':
+      return <StepsRow item={item} actions={actions} />;
     case 'task':
       return (
         <TaskCard

@@ -776,7 +776,7 @@ describe('SupabaseProvider 오늘 사용량(D-252)', () => {
 });
 
 describe('SupabaseProvider 넘겨받기 돌려받기(D-279)', () => {
-  const TASK = '<가림:uuid-10>';
+  const TASK = '<가림:uuid-11>';
   const calls3 = [
     ['handoffTakeOver', 'handoff_take_over'],
     ['handoffTouch', 'handoff_touch'],
@@ -819,5 +819,358 @@ describe('SupabaseProvider 넘겨받기 돌려받기(D-279)', () => {
     const { p, calls } = provider(() => true);
     for (const bad of ['', 'a/b', '../x', 'x?y=1', 'a b']) expect(await p[fn](bad)).toBe(false);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('SupabaseProvider 일정 데이터 조회(D-519)', () => {
+  const baseRow = {
+    course: '회로이론',
+    kind: 'lms',
+    due_at: '2026-03-06T14:59:00Z',
+    reason: null,
+    response: null,
+    status: '확정',
+    item_type: 'assignment',
+    opens_at: null,
+    submitted: false,
+    submitted_at: null,
+    lms_url: 'https://lms.example.com/courses/1/assignments/1',
+    duration_sec: null,
+    due_time_unknown: false,
+    summary_title: null,
+    summary_what: null,
+    summary_where: null,
+    notice_items: null,
+  };
+
+  it('getSchedule: 서울 날짜 범위·폐기 제외·오름차순으로 요청하고 제출 행은 submitted·submittedAt과 함께 포함한다', async () => {
+    const { p, calls } = provider(() => [
+      {
+        ...baseRow,
+        id: 'open-1',
+        title: 'LMS 원제 과제 1',
+        summary_title: '팀 발표 PPT 올리기',
+        summary_what: '발표 슬라이드 PDF',
+        summary_where: 'LMS 과제함',
+      },
+      {
+        ...baseRow,
+        id: 'done-status',
+        title: '제출 과제 A',
+        status: '완료',
+        submitted: false,
+        submitted_at: '2026-03-05T11:30:00Z',
+      },
+      {
+        ...baseRow,
+        id: 'done-flag',
+        title: '제출 과제 B',
+        status: '확정',
+        submitted: true,
+        submitted_at: null,
+      },
+      {
+        ...baseRow,
+        id: 'discarded',
+        title: '폐기 행',
+        status: '폐기',
+      },
+      {
+        ...baseRow,
+        id: 'reported',
+        title: '신고 행',
+        response: 'not-target',
+      },
+      // 새 칸이 아예 없는 옛 서버 응답
+      {
+        id: 'legacy-1',
+        title: '옛 응답 행',
+        course: null,
+        kind: 'dept',
+        due_at: '2026-03-07T08:00:00Z',
+        reason: null,
+        response: null,
+        notice_items: null,
+      },
+    ]);
+
+    const items = await p.getSchedule('2026-03-02', '2026-03-08');
+    expect(calls).toHaveLength(1);
+    const decoded = decodeURIComponent(calls[0]!.url);
+    expect(decoded).toContain('summary_title,summary_what,summary_where,submitted_at');
+    expect(decoded).toContain('due_at=gte.2026-03-01T15:00:00.000Z');
+    expect(decoded).toContain('due_at=lt.2026-03-08T15:00:00.000Z');
+    expect(decoded).toContain('status=neq.폐기');
+    expect(decoded).toContain('order=due_at');
+    // 낸 행은 빼지 않으므로 submitted=eq.false나 완료 제외가 없다
+    expect(decoded).not.toContain('submitted=eq.false');
+    expect(decoded).not.toContain('완료');
+
+    expect(items.map((d) => d.id)).toEqual(['open-1', 'done-status', 'done-flag', 'legacy-1']);
+    expect(items[0]).toMatchObject({
+      summaryTitle: '팀 발표 PPT 올리기',
+      summaryWhat: '발표 슬라이드 PDF',
+      summaryWhere: 'LMS 과제함',
+    });
+    expect('submitted' in items[0]!).toBe(false);
+    expect('submittedAt' in items[0]!).toBe(false);
+    expect(items[1]).toMatchObject({
+      submitted: true,
+      submittedAt: '2026-03-05T11:30:00Z',
+    });
+    expect('summaryTitle' in items[1]!).toBe(false);
+    expect(items[2]).toMatchObject({ submitted: true });
+    expect('submittedAt' in items[2]!).toBe(false);
+    expect('summaryTitle' in items[3]!).toBe(false);
+    expect('submitted' in items[3]!).toBe(false);
+    expect('undated' in items[3]!).toBe(false);
+  });
+
+  it('046 미적용 서버: 새 select가 400이면 옛 select로 한 번만 재시도하고 다음 호출부터는 옛 select를 기억해 쓴다', async () => {
+    const urls: string[] = [];
+    const fetchFn = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.includes('summary_title')) {
+        return { ok: false, status: 400, text: async () => '{"code":"42703"}' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify([
+            {
+              id: 'i1',
+              title: '기존 과제',
+              course: '전자기학',
+              kind: 'lms',
+              due_at: '2026-03-06T14:59:00Z',
+              reason: null,
+              response: null,
+              status: '확정',
+              item_type: 'assignment',
+              opens_at: null,
+              submitted: false,
+              lms_url: null,
+              duration_sec: null,
+              due_time_unknown: false,
+              notice_items: null,
+            },
+          ]),
+      };
+    });
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => 'user-jwt',
+      fetch: fetchFn as unknown as typeof fetch,
+    });
+
+    const first = await p.getSchedule('2026-03-02', '2026-03-08');
+    expect(first.map((d) => d.id)).toEqual(['i1']);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain('summary_title');
+    expect(urls[1]).not.toContain('summary_title');
+
+    // 두 번째 호출(getWeek·getDeadline 포함)은 400 없이 바로 옛 select로 1회만 호출한다
+    const second = await p.getDeadline('i1');
+    expect(second?.id).toBe('i1');
+    expect(urls).toHaveLength(3);
+    expect(urls[2]).not.toContain('summary_title');
+
+    await p.getWeek('2026-03-02');
+    expect(urls).toHaveLength(4);
+    expect(urls[3]).not.toContain('summary_title');
+  });
+
+  it('046 미적용이 아닌 500 오류는 재시도하지 않고 던진다', async () => {
+    const urls: string[] = [];
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => 'user-jwt',
+      fetch: (async (url: string) => {
+        urls.push(url);
+        return { ok: false, status: 500, text: async () => '' };
+      }) as unknown as typeof fetch,
+    });
+    await expect(p.getSchedule('2026-03-02', '2026-03-08')).rejects.toThrow('500');
+    expect(urls).toHaveLength(1);
+  });
+
+  it('getOverdue: 이번 학기 안 지난 미제출 과제·토론만 최신 마감순 최대 3개와 총 개수로 돌려준다', async () => {
+    const { p, calls } = provider(() => [
+      { ...baseRow, id: 'old-sem', title: '지난 학기 과제', due_at: '2026-02-28T14:59:00Z' },
+      { ...baseRow, id: 'ov-1', title: '가장 오래된 미제출', due_at: '2026-03-02T14:59:00Z' },
+      { ...baseRow, id: 'ov-2', title: '미제출 2', due_at: '2026-03-05T14:59:00Z' },
+      {
+        ...baseRow,
+        id: 'ov-3',
+        title: '미제출 토론',
+        item_type: 'discussion',
+        due_at: '2026-03-07T14:59:00Z',
+      },
+      { ...baseRow, id: 'ov-4', title: '가장 최근 미제출', due_at: '2026-03-09T14:59:00Z' },
+      {
+        ...baseRow,
+        id: 'vid',
+        title: '지난 영상',
+        item_type: null,
+        reason: '출결 반영',
+        due_at: '2026-03-09T14:00:00Z',
+      },
+      {
+        ...baseRow,
+        id: 'notice',
+        title: '지난 학사 일정',
+        kind: 'academic',
+        item_type: null,
+        due_at: '2026-03-09T13:00:00Z',
+      },
+      { ...baseRow, id: 'sub', title: '낸 과제', submitted: true, due_at: '2026-03-08T14:59:00Z' },
+      {
+        ...baseRow,
+        id: 'done',
+        title: '완료 과제',
+        status: '완료',
+        due_at: '2026-03-08T14:59:00Z',
+      },
+      {
+        ...baseRow,
+        id: 'disc',
+        title: '폐기 과제',
+        status: '폐기',
+        due_at: '2026-03-08T14:59:00Z',
+      },
+      {
+        ...baseRow,
+        id: 'rep',
+        title: '신고 과제',
+        response: 'done',
+        due_at: '2026-03-08T14:59:00Z',
+      },
+      { ...baseRow, id: 'future', title: '앞으로 과제', due_at: '2026-03-11T14:59:00Z' },
+    ]);
+    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-03-10T12:00:00+09:00'));
+
+    const res = await p.getOverdue();
+    expect(calls).toHaveLength(1);
+    const decoded = decodeURIComponent(calls[0]!.url);
+    expect(decoded).toContain('due_at=gte.2026-02-28T15:00:00.000Z');
+    expect(decoded).toContain('due_at=lt.2026-03-10T03:00:00.000Z');
+    expect(decoded).toContain('item_type=in.(assignment,discussion)');
+    expect(decoded).toContain('submitted=eq.false');
+    expect(decoded).toContain('status=not.in.(완료,폐기)');
+    expect(decoded).toContain('response=is.null');
+    expect(decoded).toContain('order=due_at.desc');
+
+    expect(res.total).toBe(4);
+    expect(res.items.map((d) => d.id)).toEqual(['ov-4', 'ov-3', 'ov-2']);
+  });
+
+  it('getUndated & getDeadline: due_at이 null인 행은 undated true·빈 ymd/time이고, getUndated는 과제·토론만 제목순으로 돌려준다', async () => {
+    const { p, calls } = provider(() => [
+      { ...baseRow, id: 'u-b', title: '중간 보고서', due_at: null, item_type: 'assignment' },
+      { ...baseRow, id: 'u-a', title: '개별 토론', due_at: null, item_type: 'discussion' },
+      { ...baseRow, id: 'u-done', title: '끝난 과제', due_at: null, status: '완료' },
+      { ...baseRow, id: 'u-sub', title: '낸 과제', due_at: null, submitted: true },
+      { ...baseRow, id: 'u-disc', title: '폐기 과제', due_at: null, status: '폐기' },
+      { ...baseRow, id: 'u-rep', title: '신고 과제', due_at: null, response: 'other' },
+      {
+        ...baseRow,
+        id: 'u-vid',
+        title: '영상',
+        due_at: null,
+        item_type: null,
+        reason: '출결 반영',
+      },
+    ]);
+
+    const items = await p.getUndated();
+    expect(calls).toHaveLength(1);
+    const decoded = decodeURIComponent(calls[0]!.url);
+    expect(decoded).toContain('due_at=is.null');
+    expect(decoded).toContain('item_type=in.(assignment,discussion)');
+    expect(decoded).toContain('submitted=eq.false');
+    expect(decoded).toContain('status=not.in.(완료,폐기)');
+    expect(decoded).toContain('response=is.null');
+    expect(decoded).toContain('order=title');
+
+    expect(items.map((d) => [d.id, d.title, d.undated, d.ymd, d.time])).toEqual([
+      ['u-a', '개별 토론', true, '', ''],
+      ['u-b', '중간 보고서', true, '', ''],
+    ]);
+
+    const single = await p.getDeadline('u-b');
+    expect(single).toMatchObject({ id: 'u-b', undated: true, ymd: '', time: '' });
+  });
+
+  it('getScheduleReminders: 월요일 경계를 걸치면 각 주 월요일마다 getWeekReminders를 불러 합치고 범위 밖은 자르며 실패한 주는 빈 목록이다', async () => {
+    const routines = [
+      {
+        id: 'r-weekly',
+        seq: 1,
+        title: '매주 월요일 알림',
+        status: 'active',
+        trigger_type: 'recurring',
+        run_at: null,
+        rrule: 'FREQ=WEEKLY;BYDAY=MO',
+        dtstart_local: '2026-03-02T09:00:00',
+        until_at: null,
+      },
+      {
+        id: 'r-sun',
+        seq: 2,
+        title: '일요일 밤 알림',
+        status: 'active',
+        trigger_type: 'once',
+        run_at: '2026-03-08T21:00:00+09:00',
+        rrule: null,
+        dtstart_local: null,
+        until_at: null,
+      },
+      {
+        id: 'r-wed',
+        seq: 3,
+        title: '범위 밖 수요일 알림',
+        status: 'active',
+        trigger_type: 'once',
+        run_at: '2026-03-11T10:00:00+09:00',
+        rrule: null,
+        dtstart_local: null,
+        until_at: null,
+      },
+    ];
+    const { p } = provider((url) => (url.includes('/routines?') ? routines : []));
+    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-03-04T11:12:00+09:00'));
+    const spy = vi.spyOn(p, 'getWeekReminders');
+
+    const res = await p.getScheduleReminders('2026-03-07', '2026-03-10');
+    expect(spy.mock.calls.map((c) => c[0])).toEqual(['2026-03-02', '2026-03-09']);
+    expect(res.map((r) => [r.routineId, r.ymd, r.time])).toEqual([
+      ['r-sun', '2026-03-08', '21:00'],
+      ['r-weekly', '2026-03-09', '09:00'],
+    ]);
+
+    // 한 주가 실패해도 나머지 주 결과는 돌려준다
+    spy.mockClear();
+    spy.mockImplementation(async (start) => {
+      if (start === '2026-03-09') throw new Error('boom');
+      return [
+        {
+          id: 'r-sun:at:x',
+          routineId: 'r-sun',
+          seq: 2,
+          title: '일요일 밤 알림',
+          ymd: '2026-03-08',
+          time: '21:00',
+          at: '2026-03-08T12:00:00.000Z',
+          trigger: 'once',
+          past: false,
+        },
+      ];
+    });
+    const partial = await p.getScheduleReminders('2026-03-07', '2026-03-10');
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(partial.map((r) => r.routineId)).toEqual(['r-sun']);
   });
 });

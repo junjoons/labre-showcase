@@ -1,3 +1,5 @@
+import type { WorkStepRow } from './workSteps';
+
 export type ApprovalScope = 'once' | 'task' | 'until' | 'always';
 
 export interface MessageRow {
@@ -48,6 +50,8 @@ export interface ChatSnapshot {
   approvals: ApprovalRow[];
   /** conversation_state.typing_until. 없거나 지났으면 입력 중이 아니다 */
   typingUntil?: string | null;
+  /** 일 하나의 발걸음(D-538). 옛 응답·옛 DB는 칸이 없다 */
+  workSteps?: WorkStepRow[];
 }
 
 export interface ChatFile {
@@ -56,4 +60,4 @@ export interface ChatFile {
   mimeType?: string;
 }
 
-export type ChatTable = 'messages' | 'tasks' | 'approvals' | 'conversation_state';
+export type ChatTable = 'messages' | 'tasks' | 'approvals' | 'conversation_state' | 'work_steps';

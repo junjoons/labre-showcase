@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { headerSubtitle } from '../week/remaining';
+import { STEP_CAPSULE } from './steps/stepTokens';
 import { TITLE_BAR, titleChipMaxWidth, titleChipModel } from './titleChip';
 
 describe('titleChipModel(대화 위쪽 제목 칩)', () => {
@@ -44,5 +45,23 @@ describe('한 줄 헤더(D-236)', () => {
     expect(titleChipMaxWidth(393, false)).toBe(345);
     expect(titleChipMaxWidth(393, true)).toBe(185);
     expect(titleChipMaxWidth(200, true)).toBe(0);
+  });
+  it('확인 필요(hold=true)가 보이면 제목 캡슐 폭을 160(393 화면)으로 줄이고 음수가 안 된다(D-548)', () => {
+    expect(titleChipMaxWidth(393, false, false)).toBe(345);
+    expect(titleChipMaxWidth(393, true, false)).toBe(185);
+    expect(titleChipMaxWidth(393, false, true)).toBe(160);
+    expect(titleChipMaxWidth(393, true, true)).toBe(160);
+    expect(titleChipMaxWidth(200, false, true)).toBe(0);
+    expect(titleChipMaxWidth(233, true, true)).toBe(0);
+  });
+  it('확인 필요 캡슐(폭 94, 오른쪽 여백 16)과 제목 캡슐 사이 간격은 6 이상이다(393 화면 6.5)', () => {
+    const windowWidth = 393;
+    const maxW = titleChipMaxWidth(windowWidth, true, true);
+    const titleRight = windowWidth / 2 + maxW / 2;
+    const capsuleLeft = windowWidth - STEP_CAPSULE.rightMargin - STEP_CAPSULE.checkWidth;
+    expect(titleRight).toBe(276.5);
+    expect(capsuleLeft).toBe(283);
+    expect(capsuleLeft - titleRight).toBe(6.5);
+    expect(capsuleLeft - titleRight).toBeGreaterThanOrEqual(6);
   });
 });

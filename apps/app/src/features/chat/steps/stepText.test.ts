@@ -37,9 +37,13 @@ describe('blockedTag', () => {
     });
   });
   it('학교 로그인 문제', () => {
-    for (const l of ['blocked.login_required', 'blocked.bad_password', 'blocked.no_login_saved']) {
+    for (const l of ['blocked.login_required', 'blocked.no_login_saved']) {
       expect(blockedTag(l, 'waiting_student')).toEqual({ text: '학교 로그인 필요', tone: 'chg' });
     }
+    expect(blockedTag('blocked.bad_password', 'waiting_student')).toEqual({
+      text: '비밀번호 확인',
+      tone: 'chg',
+    });
   });
   it('그 밖의 학생 기다림', () => {
     expect(blockedTag('blocked.captcha', 'waiting_student')).toEqual({

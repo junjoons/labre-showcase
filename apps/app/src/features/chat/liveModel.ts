@@ -4,9 +4,9 @@ import {
   parseSchoolLoginRef,
   schoolLoginCardSchema,
   schoolLoginResultCardSchema,
+  type SchoolLoginCardSite,
   type SchoolLoginCardVariant,
   type SchoolLoginResult,
-  type SchoolLoginSite,
 } from '../../../../../packages/shared/src/schema/school-login-card';
 import {
   parseStudentDeadlineRef,
@@ -17,7 +17,7 @@ import {
   type SubmissionItem,
 } from '../../../../../packages/shared/src/schema/submissions-card';
 import { groupWorkSteps, mergeStep } from '../../data/supabase/workSteps';
-import { approvalView, orderDoneOf, type ApprovalValue, type OrderDoneLine } from './approvalView';
+import { approvalView, type ApprovalValue, type OrderDoneLine } from './approvalView';
 import { parseDeadlineList, type DeadlineListSection } from './cards/deadlineListModel';
 import { offerView, type OfferOp, type OfferState } from './cards/offerCardModel';
 import { parseMarkdown } from './markdown';
@@ -27,7 +27,12 @@ export type { ChatSnapshot };
 
 export type SchoolLoginState = 'active' | 'done' | 'dismissed' | 'expired' | 'superseded';
 export type SchoolAccountState = 'connected' | 'none' | 'wrong_item' | null;
-export type LiveInput = ChatSnapshot & { schoolAccount?: SchoolAccountState };
+export type LiveInput = ChatSnapshot & {
+  /** 옛 입력: 한양대 계정 상태. 한양대 카드만 이것으로 접는다 */
+  schoolAccount?: SchoolAccountState;
+  /** 이미 연결된 사이트: 목록 사이트 키, 직접 넣은 주소는 origin 문자열(D-621) */
+  connectedSites?: readonly string[];
+};
 
 export type LiveItem =
   /** plain: 템플릿·DB 필드(작업 제목 등)로 만든 문구라 Markdown 없이 글자 그대로 그린다(규칙 6) */
@@ -102,7 +107,11 @@ export type LiveItem =
   | {
       id: string;
       kind: 'school_login';
-      site: SchoolLoginSite;
+      site: SchoolLoginCardSite;
+      /** site가 custom일 때의 https origin */
+      origin?: string;
+      /** 학생이 부른 카드 */
+      by?: 'student';
       cardId: string;
       expiresAt: string;
       variant: SchoolLoginCardVariant;
@@ -236,7 +245,9 @@ const LECTURE_REF = /^lecture:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 
 type ParsedSchoolLoginCard = {
   id: string;
-  site: SchoolLoginSite;
+  site: SchoolLoginCardSite;
+  origin?: string;
+  by?: 'student';
   cardId: string;
   expiresAt: string;
   variant: SchoolLoginCardVariant;
@@ -255,6 +266,8 @@ function schoolLoginCard(
   return {
     id,
     site: parsed.data.site,
+    ...(parsed.data.origin !== undefined ? { origin: parsed.data.origin } : {}),
+    ...(parsed.data.by !== undefined ? { by: parsed.data.by } : {}),
     cardId: parsed.data.card_id,
     expiresAt: parsed.data.expires_at,
     variant: parsed.data.variant,
@@ -340,14 +353,6 @@ function textOf(m: ChatSnapshot['messages'][number]): string | null {
   return typeof card?.text === 'string' && card.text ? card.text : null;
 }
 
-/** 끝난 작업의 결과 카드. 글 끝에 코드가 붙인 '한 일 목록'이 있으면 보고문과 떼어 따로 싣는다 */
-function resultItem(id: string, text: string, card: unknown): LiveItem {
-  const split = orderDoneOf(text, card);
-  return split
-    ? { id, kind: 'result', title: split.report, done: split.lines }
-    : { id, kind: 'result', title: text };
-}
-
 /**
  * 일(work_ref)마다 '한 일' 행 하나(D-544). 자리 시각 = 첫 행의 at. 학생 말에서 시작한 일('m:'+메시지 id)은
  * 서버 시각 오차로 줄이 자기 학생 말보다 위로 가지 않게 그 말의 created_at + 1ms 이상으로 둔다.
@@ -393,6 +398,7 @@ function stepsEntries(
  */
 export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] {
   const schoolAccount: SchoolAccountState = s.schoolAccount ?? null;
+  const connectedSites = new Set(s.connectedSites ?? []);
   const loginResults = new Map<string, SchoolLoginResult>();
   for (const m of s.messages) {
     if (m.direction !== 'in') continue;
@@ -404,7 +410,6 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
       loginResults.set(ref.cardId, parsed.data.result);
     }
   }
-  const done = new Set(s.tasks.filter((t) => t.status === 'done').map((t) => t.id));
   const reported = new Set<string>();
   const entries: Entry[] = [];
   for (const m of s.messages) {
@@ -425,21 +430,25 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
     const text = textOf(m);
     if (!text) continue;
     const taskId = m.card_ref?.startsWith(RESULT_REF) ? m.card_ref.slice(RESULT_REF.length) : null;
-    if (taskId) reported.add(taskId);
+    if (taskId) {
+      // D-639: 결과 행(result:*)은 화면에 아무것도 만들지 않는다. 보고됨 표시만 남겨 지어낸 줄이 대신 생기지 않게 한다.
+      reported.add(taskId);
+      continue;
+    }
     // 막힘 안내 행이 작업 id를 들고 있으면 그 작업의 보고다. 실패 문장이 따로 또 나오지 않는다.
     const blocked = (m.card as { task_id?: unknown } | null)?.task_id;
     if (m.card_ref === SECURE_LOGIN_REF && typeof blocked === 'string') reported.add(blocked);
     // 결과 카드는 끝난 작업의 보고 문장을 제목으로 쓴다. 실패·취소 보고는 문장으로 둔다.
     entries.push({
       at,
-      item:
-        memoryChip(m.id, m.card) ??
+      item: memoryChip(m.id, m.card) ??
         routineCard(m.id, m.card) ??
         deadlinesCard(m.id, m.direction, m.card_ref, text) ??
-        offerCard(m.id, m.direction, m.body, m.card, nowMs) ??
-        (taskId && done.has(taskId)
-          ? resultItem(m.id, text, m.card)
-          : { id: m.id, kind: m.direction === 'in' ? 'me' : 'labre', text }),
+        offerCard(m.id, m.direction, m.body, m.card, nowMs) ?? {
+          id: m.id,
+          kind: m.direction === 'in' ? 'me' : 'labre',
+          text,
+        },
     });
     // 수업 정리 알림 말풍선은 바로 아래에 그 녹음의 작은 카드가 붙는다(녹음 id 꼴이 아니면 말풍선만)
     const lecture = m.card_ref ? LECTURE_REF.exec(m.card_ref)?.[1] : undefined;
@@ -465,22 +474,9 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
     if (reported.has(t.id)) continue;
     // 끝난 작업의 보고 카드는 끝난 시각에 놓는다. 끝난 시각이 없으면 생성 시각이다.
     const ended = t.finished_at ? timeOf(t.finished_at) : created;
-    if (t.status === 'done')
-      entries.push({
-        at: ended,
-        item: { id: `result-${t.id}`, kind: 'result', title: `${title}을 마쳤어요`, plain: true },
-      });
-    else if (t.status === 'failed')
-      entries.push({
-        at: ended,
-        item: {
-          id: `fail-${t.id}`,
-          kind: 'labre',
-          text: `${title}을 끝내지 못했어요.`,
-          plain: true,
-        },
-      });
-    else if (t.status === 'cancelled')
+    // D-639: 끝난·실패 작업의 완료·실패 줄은 만들지 않는다(결과는 Labre 말풍선 글로만).
+    if (t.status === 'done' || t.status === 'failed') continue;
+    if (t.status === 'cancelled')
       entries.push({
         at: ended,
         item: { id: `cancel-${t.id}`, kind: 'labre', text: `${title}을 멈췄어요.`, plain: true },
@@ -549,6 +545,7 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
       collapseRoutines(groupBubbles(entries.sort(order))),
       loginResults,
       schoolAccount,
+      connectedSites,
       nowMs,
     ),
   );
@@ -632,14 +629,22 @@ function collapseRoutines(items: LiveItem[]): LiveItem[] {
   return out.reverse();
 }
 
-/** 학교 계정 연결 카드의 상태를 도출한다(행을 고치지 않음). 뒤쪽(최신)부터 훑어 같은 사이트의 더 새 카드가 있으면 superseded */
+/** 카드가 겨냥한 사이트: 목록 사이트는 키, 직접 넣은 주소는 origin */
+const loginSiteKey = (item: { site: SchoolLoginCardSite; origin?: string }): string =>
+  item.site === 'custom' ? (item.origin ?? 'custom') : item.site;
+
+/**
+ * 계정 연결 카드의 상태를 도출한다(행을 고치지 않음). 뒤쪽(최신)부터 훑어 같은 사이트의 더 새 카드가 있으면 superseded.
+ * 이미 연결된 사이트면 done이다. 다만 fix_password는 계정이 이미 있는 채로 비밀번호만 고치는 카드라 결과 행 saved로만 접힌다.
+ */
 function deriveSchoolLoginStates(
   items: LiveItem[],
   results: Map<string, SchoolLoginResult>,
   schoolAccount: SchoolAccountState,
+  connectedSites: ReadonlySet<string>,
   nowMs: number,
 ): LiveItem[] {
-  const seenSite = new Set<SchoolLoginSite>();
+  const seenSite = new Set<string>();
   const out: LiveItem[] = new Array(items.length);
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i]!;
@@ -647,11 +652,15 @@ function deriveSchoolLoginStates(
       out[i] = item;
       continue;
     }
-    const superseded = seenSite.has(item.site);
-    seenSite.add(item.site);
+    const siteKey = loginSiteKey(item);
+    const superseded = seenSite.has(siteKey);
+    seenSite.add(siteKey);
     const result = results.get(item.cardId);
+    const connected =
+      item.variant !== 'fix_password' &&
+      ((item.site === 'hanyang' && schoolAccount === 'connected') || connectedSites.has(siteKey));
     const state: SchoolLoginState =
-      result === 'saved' || schoolAccount === 'connected'
+      result === 'saved' || connected
         ? 'done'
         : result === 'cancelled'
           ? 'dismissed'

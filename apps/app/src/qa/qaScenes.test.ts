@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLive, isTyping } from '../features/chat/liveModel';
 import { readQaChatFixture } from '../features/chat/qaChatFixture';
-import { TESTER_LIMITS, usageView } from '../features/settings/sections/usage';
+import { WEEKLY_LIMIT_USD, usageView } from '../features/settings/sections/usage';
 import { readQaSheet, readQaSignedOut, readQaUsage } from './qaScenes';
 
 const args = (m: Record<string, unknown>) => (k: string) => m[k];
@@ -16,6 +16,13 @@ describe('QA 장면 launch arg(D-257)', () => {
     expect(pct('37')).toBe(37);
     expect(pct('100')).toBe(100);
     expect(pct('unknown')).toBe('unknown');
+    const head = (v: string) => {
+      const view = usageView(readQaUsage(args({ qaUsage: v })));
+      return view.state === 'ready' ? [view.headline, view.note] : view.state;
+    };
+    expect(head('0')).toEqual(['이번 주 아직 안 썼어요', '월요일 0시에 다시 열려요']);
+    expect(head('37')).toEqual(['63% 남았어요', '월요일 0시에 다시 열려요']);
+    expect(head('100')).toEqual(['이번 주는 다 썼어요', '월요일 0시에 다시 열려요']);
     expect(readQaUsage(args({ qaUsage: 'unknown' }))).toBeNull();
   });
 
@@ -25,7 +32,7 @@ describe('QA 장면 launch arg(D-257)', () => {
     expect(readQaUsage(args({ qaUsage: '-5' }))).toBeUndefined();
     expect(readQaUsage(args({ qaUsage: '101' }))).toBeUndefined();
     const u = readQaUsage(args({ qaUsage: 37 }));
-    expect(u?.aiUsd).toBeLessThanOrEqual(TESTER_LIMITS.aiUsd);
+    expect(u?.totalUsd).toBeLessThanOrEqual(WEEKLY_LIMIT_USD);
   });
 
   it('-qaSignedOut 1 만 로그아웃 상태로 연다', () => {

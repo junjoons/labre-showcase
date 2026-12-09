@@ -1,17 +1,24 @@
 // QA 빌드(EXPO_PUBLIC_QA=1) 전용. 일반 번들에는 들어가지 않는다(ChatScreen이 정적 분기로 require).
 // launch arg `-qaChatFixture markdown|order|resultmd|empty|emptytyping …` 로 대화 화면에 고정 스냅샷을 그린다. 실제 학생 데이터 없음.
+// D-621 `-qaChatCard hanyang-connect|naver-connect|custom-connect|fix-password|saved|dismissed|expired`(-qaRoute / 와 함께)는 계정 연결 카드 장면이다.
+// D-623 `-qaChatCard plus-menu|picker|picker-address`는 입력창 + 메뉴와 사이트 고르기 시트 장면이다(Composer가 연다).
 import { useEffect, useRef, useState } from 'react';
 import type { ChatSnapshot, MessageRow } from '../../data/supabase/chatTypes';
 import { QA_TASK_SNAPSHOTS } from './cards/qaTaskScene';
 import {
+  qaChatCardFixed,
   qaStepsFixed,
   qaStepsInitialScrollUp,
   qaStepsSeconds,
+  readQaChatCard,
+  readQaPickerScene,
   readQaSteps,
   stepsSnapshotAt,
   QA_STEPS_BASE_MS,
   type QaStepsArgs,
 } from './steps/qaStepsScene';
+
+export { readQaPickerScene };
 
 const MARKDOWN_REPLY = [
   '## 이번 주 정리',
@@ -875,6 +882,8 @@ export interface QaChat {
   autoSendAt: number;
   /** 승인 응답 흉내: 그 대기 승인을 빼고 작업을 running으로 돌린다(실제 응답 뒤 Realtime 행과 같은 결과) */
   respond: (approvalId: string) => void;
+  /** D-626 -qaChatAccounts: 서버가 받은 것처럼 행 하나를 대화 끝에 붙인다(Realtime 삽입 흉내) */
+  append: (row: ChatSnapshot['messages'][number]) => void;
   /** D-545 -qaStepsFixture 장면의 고정 시계(ms). 그 장면이 아니면 null */
   stepsNowMs: number | null;
   /** D-545 -qaStepsOpen 1: 끝난 접힘 줄을 펼친 채로 시작 */
@@ -888,11 +897,18 @@ export function useQaChat(get: (key: string) => unknown): QaChat | null {
   const [steps] = useState<QaStepsArgs | null>(() =>
     readQaChatFixture(get) === null ? readQaSteps(get) : null,
   );
+  // D-621 -qaChatCard: 계정 연결 카드 고정 장면. 위 둘이 없을 때만 읽는다.
+  const [card] = useState(() =>
+    readQaChatFixture(get) === null && steps === null ? readQaChatCard(get) : null,
+  );
+  const [cardFixed] = useState(() => (card ? qaChatCardFixed(card) : null));
   const [stepsNowMs, setStepsNowMs] = useState<number | null>(() => {
+    if (cardFixed) return cardFixed.nowMs;
     const f = steps ? qaStepsFixed(steps) : null;
     return f ? f.nowMs : steps ? QA_STEPS_BASE_MS : null;
   });
   const [snap, setSnap] = useState<ChatSnapshot | null>(() => {
+    if (cardFixed) return cardFixed.snap;
     if (steps)
       return steps.at === null ? stepsSnapshotAt(steps.scene, 0) : qaStepsFixed(steps)!.snap;
     const first = readQaChatFixture(get);
@@ -1003,6 +1019,7 @@ export function useQaChat(get: (key: string) => unknown): QaChat | null {
           t.status === 'waiting_approval' ? { ...t, status: 'running' } : t,
         ),
       })),
+    append: (row) => setSnap((s) => (s ? { ...s, messages: [...s.messages, row] } : s)),
     autoSend: scene === 'send' ? SCENE_TEXT : null,
     autoSendAt: SCENE_AT,
   };

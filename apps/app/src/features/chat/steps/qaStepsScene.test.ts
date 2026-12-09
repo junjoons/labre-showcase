@@ -13,8 +13,14 @@ import {
   qaStepsInitialScrollUp,
   QA_STEPS_SCENE3_SCROLL_UP,
   qaStepsSeconds,
+  QA_CHAT_CARD_NAMES,
+  QA_PICKER_FAKE_LINK,
+  readQaPickerScene,
+  qaChatCardFixed,
+  readQaChatCard,
   readQaSteps,
   stepsSnapshotAt,
+  type QaChatCardName,
 } from './qaStepsScene';
 import { buildStepsView, stepsHeadText } from './stepsModel';
 
@@ -266,5 +272,149 @@ describe('qaStepsInitialScrollUp (S08)', () => {
   it('다른 장면은 올리지 않는다', () => {
     for (const scene of [1, 2, 4] as const)
       expect(qaStepsInitialScrollUp(at(scene, 'end'))).toBe(0);
+  });
+});
+
+describe('-qaChatCard 계정 연결 카드 장면(D-621)', () => {
+  it('장면 이름을 읽고 목록 밖 값은 null이며 던지지 않는다', () => {
+    expect([...QA_CHAT_CARD_NAMES]).toEqual([
+      'hanyang-connect',
+      'naver-connect',
+      'custom-connect',
+      'fix-password',
+      'saved',
+      'dismissed',
+      'expired',
+      'plus-menu',
+      'picker',
+      'picker-address',
+    ]);
+    for (const name of QA_CHAT_CARD_NAMES) {
+      expect(readQaChatCard(args({ qaChatCard: name }))).toBe(name);
+    }
+    for (const bad of [undefined, null, '', 'unknown', 'Saved', 3, {}, [], ' saved']) {
+      expect(readQaChatCard(args({ qaChatCard: bad }))).toBeNull();
+    }
+    expect(readQaChatCard(args({}))).toBeNull();
+  });
+
+  it('D-623 메뉴·시트 장면 이름을 읽고 다른 카드 장면·빈 값은 null이다', () => {
+    for (const name of ['plus-menu', 'picker', 'picker-address'] as const) {
+      expect(readQaPickerScene(args({ qaChatCard: name }))).toBe(name);
+    }
+    for (const other of ['saved', 'hanyang-connect', 'Picker', '', undefined, 3]) {
+      expect(readQaPickerScene(args({ qaChatCard: other }))).toBeNull();
+    }
+    expect(readQaPickerScene(args({}))).toBeNull();
+    expect(QA_PICKER_FAKE_LINK).toBe('https://www.dbpia.co.kr/member/login?ret=%2Fpd');
+    // Composer는 일반 번들에 QA 장면 파일을 들이지 않으려고 같은 가짜 링크를 자기 상수로 둔다. 두 값이 같아야 한다.
+    const composer = readFileSync(
+      fileURLToPath(new URL('../Composer.tsx', import.meta.url)),
+      'utf8',
+    );
+    expect(composer).toContain(`QA_FAKE_LINK = '${QA_PICKER_FAKE_LINK}'`);
+  });
+
+  it('D-623 메뉴·시트 장면 대화에는 마감 이야기 둘뿐이고 카드가 없다', () => {
+    for (const name of ['plus-menu', 'picker', 'picker-address'] as const) {
+      const { items } = (() => {
+        const f = qaChatCardFixed(name);
+        return { items: buildLive({ ...f.snap, schoolAccount: null }, f.nowMs) };
+      })();
+      expect(
+        items.map((i) => i.kind),
+        name,
+      ).toEqual(['me', 'labre']);
+    }
+  });
+
+  const live = (name: QaChatCardName) => {
+    const f = qaChatCardFixed(name);
+    return { f, items: buildLive({ ...f.snap, schoolAccount: null }, f.nowMs) };
+  };
+  const login = (name: QaChatCardName) => {
+    const card = live(name).items.find((i) => i.kind === 'school_login');
+    if (!card || card.kind !== 'school_login') throw new Error(`${name}: 카드 없음`);
+    return card;
+  };
+
+  it('카드 장면은 서버가 올린 카드 모양을 지나 school_login 항목이 되고 상태가 이름과 맞는다', () => {
+    expect(login('hanyang-connect')).toMatchObject({
+      site: 'hanyang',
+      variant: 'connect',
+      state: 'active',
+    });
+    expect(login('naver-connect')).toMatchObject({ site: 'naver', by: 'student', state: 'active' });
+    expect(login('custom-connect')).toMatchObject({
+      site: 'custom',
+      origin: 'https://dbpia.co.kr',
+      by: 'student',
+      state: 'active',
+    });
+    expect(login('fix-password')).toMatchObject({
+      site: 'hanyang',
+      variant: 'fix_password',
+      state: 'active',
+    });
+    expect(login('saved').state).toBe('done');
+    expect(login('dismissed').state).toBe('dismissed');
+    expect(login('expired').state).toBe('expired');
+  });
+
+  it('고정 결과 글은 학생 말풍선으로 나오지 않는다(saved·dismissed)', () => {
+    for (const name of ['saved', 'dismissed'] as const) {
+      const { items } = live(name);
+      expect(
+        items.map((i) => i.kind).filter((k) => k !== 'steps'),
+        name,
+      ).toEqual(['me', 'labre', 'school_login']);
+    }
+  });
+
+  it('말과 한 일 머리가 정해진 대로다', () => {
+    const kinds = (name: QaChatCardName) =>
+      live(name)
+        .items.filter((i) => i.kind !== 'steps')
+        .map((i) => ('text' in i ? i.text : i.kind));
+    expect(kinds('hanyang-connect')).toEqual([
+      '이번 주 과제 마감 알려줘',
+      '학교 계정이 아직 연결되지 않아 과제를 못 읽었어요. 아래에서 한 번만 연결해 주세요.',
+      'school_login',
+    ]);
+    expect(kinds('naver-connect')).toEqual([
+      '네이버 계정 연결해줘',
+      '아래에서 연결해 주세요.',
+      'school_login',
+    ]);
+    expect(kinds('fix-password')[1]).toBe(
+      '학교 비밀번호가 맞지 않아 로그인을 멈췄어요. 바꾸셨다면 새 비밀번호만 넣어 주세요.',
+    );
+    const head = (name: QaChatCardName) => {
+      const f = qaChatCardFixed(name);
+      const groups = groupWorkSteps(f.snap.workSteps ?? []);
+      expect(groups).toHaveLength(1);
+      const v = buildStepsView(groups[0]!);
+      return { v, head: stepsHeadText(v, f.nowMs) };
+    };
+    expect(head('hanyang-connect').head).toBe('한 일 1 · 멈춤');
+    const fix = head('fix-password');
+    expect(fix.head).toBe('한 일 2 · 멈춤');
+    expect(fix.v.lines.at(-1)!.tag).toEqual({ text: '비밀번호 확인', tone: 'chg' });
+    const saved = head('saved');
+    expect(saved.v.lines.map((l) => l.labelText)).toEqual(['학교 로그인', '과제 목록 확인']);
+    expect(saved.v.lines.map((l) => l.state)).toEqual(['ok', 'run']);
+  });
+
+  it('모든 행·말풍선은 기준 시각 이후이고 행에는 닫힌 코드만 있다', () => {
+    for (const name of QA_CHAT_CARD_NAMES) {
+      const { f } = live(name);
+      for (const r of f.snap.workSteps ?? []) {
+        expect(r.label === null || /^[a-z][a-z0-9_.]*$/.test(r.label), name).toBe(true);
+        expect(Date.parse(r.at)).toBeGreaterThanOrEqual(QA_STEPS_BASE_MS);
+      }
+      for (const m of f.snap.messages)
+        expect(Date.parse(m.created_at)).toBeGreaterThanOrEqual(QA_STEPS_BASE_MS);
+      expect(f.nowMs).toBeGreaterThan(QA_STEPS_BASE_MS);
+    }
   });
 });

@@ -26,7 +26,7 @@ import {
 import { saveRecConsent } from './recConsent';
 
 const T0 = Date.parse('2026-11-16T01:30:00Z');
-const RID = '<가림:uuid-10>';
+const RID = '<가림:uuid-11>';
 const MB = 1024 * 1024;
 
 function manifest(over: Partial<Manifest> = {}): Manifest {

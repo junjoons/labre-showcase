@@ -299,6 +299,12 @@ export function detailView(item: DetailEntry, now: Date, lastSync?: string | nul
 
   fields.push(whenField);
 
+  const scope = item.summaryScope?.trim();
+  if (scope) fields.push({ label: '범위', value: scope });
+
+  const bring = item.summaryBring?.trim();
+  if (bring) fields.push({ label: '챙길 것', value: bring });
+
   const synced = syncTime(lastSync, now);
   const provenance: DetailProvenance =
     item.source === 'LMS'

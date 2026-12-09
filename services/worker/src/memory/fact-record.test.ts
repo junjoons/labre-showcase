@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 53개
+// 남긴 것: 시험 이름 56개
 // describe: recordFact 판정 (D-364)
 //   it: ① 사전에 없는 칸은 unknown_slot, 아무것도 쓰지 않는다
 //   it: ② 값 모양이 틀리면 bad_value(습관이 아닌 시각, 숫자 든 학과, 애매한 시각)
@@ -48,7 +48,10 @@
 // describe: 마감 칸 권한 판정 라벨(D-515, turn.permitLabel)
 //   it: student 라벨은 글자 대조 없이 student_said, external 라벨은 external로 저장하고 사유를 달리 적는다
 //   it: 라벨이 없으면(링 밖) external 마감은 지금처럼 external_not_allowed로 거절한다
-//   it: 사건 턴은 라벨이 있어도 쓰지 않는다(turnKind가 student일 때만 라벨을 읽고 사건 턴은 인용·결속이 없어 거절)
+//   it: 사건 턴(D-628): 라벨 external은 차례 종류와 상관없이 external로 저장한다(근거 id 빈 배열)
+//   it: 사건 턴(D-628): 라벨 student는 학생 글 없는 차례에서 유효하지 않아 not_bound로 거절한다(student_said 0)
+//   it: 사건 턴(D-628): 라벨이 없으면 지금처럼 쓰지 않는다(외부 글 겹침이 있으면 external_not_allowed, 없으면 not_bound)
+//   it: 사건 턴(D-628): 라벨 external이어도 차례당 3건 상한·학생 상한 100건은 그대로다
 //   it: external 쓰기는 학생이 버리거나 끝낸 행을 되살리지 못한다: 행 불변, unchanged(origin은 기존 행 기준)
 //   it: 학생 말(student 라벨)은 학생이 버린 행을 지금처럼 다시 연다
 //   it: 학생 말은 external 행을 덮고, external 쓰기는 student_said 행을 덮지 못한다

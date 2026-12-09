@@ -1,30 +1,73 @@
 import { z } from 'zod';
-import { HY_LOGIN_ORIGIN } from '../school-login';
+import { ACCOUNT_SITES, isLoginOrigin, siteKeySchema, type AccountSiteKey } from '../account-sites';
 
 // P41 대화 안 학교 계정 연결 카드·결과 스키마와 card_ref 도우미(docs/reviews/p41-chat-login-design.md 3절).
-// v1은 고정 사이트 목록(hanyang)만 허용하고, origin은 school-login.ts의 HY_LOGIN_ORIGIN에서만 가져온다.
+// 사이트는 account-sites.ts의 코드 목록(D-598)이고 origin은 거기서만 가져온다. 목록 밖 주소는 site 'custom'과 origin 칸으로만 온다.
 
-export const SCHOOL_LOGIN_SITES = {
-  hanyang: { origin: HY_LOGIN_ORIGIN, label: '한양대 계정', loginName: 'HY-ON' },
-} as const;
+type SchoolLoginSiteInfo = { origin: string; label: string; loginName?: string };
 
-export const schoolLoginSiteSchema = z.enum(['hanyang']);
+/** ACCOUNT_SITES의 { origin, label, loginName? } 사본(이 이름을 읽는 워커·앱 코드용) */
+export const SCHOOL_LOGIN_SITES = Object.fromEntries(
+  siteKeySchema.options.map((key) => {
+    const site: SchoolLoginSiteInfo = ACCOUNT_SITES[key];
+    return [
+      key,
+      {
+        origin: site.origin,
+        label: site.label,
+        ...(site.loginName !== undefined ? { loginName: site.loginName } : {}),
+      },
+    ];
+  }),
+) as Readonly<Record<AccountSiteKey, Readonly<SchoolLoginSiteInfo>>>;
+
+export const schoolLoginSiteSchema = siteKeySchema;
 export type SchoolLoginSite = z.infer<typeof schoolLoginSiteSchema>;
+
+/** 카드의 site 칸: 목록 사이트 또는 직접 넣은 주소(custom) */
+export const schoolLoginCardSiteSchema = z.enum([...siteKeySchema.options, 'custom']);
+export type SchoolLoginCardSite = z.infer<typeof schoolLoginCardSiteSchema>;
 
 const uuidSchema = z.string().uuid();
 const datetimeSchema = z.string().datetime({ offset: true });
 
-export const schoolLoginCardVariantSchema = z.enum(['connect', 'fix_item']);
+/** fix_password: 저장된 계정의 비밀번호만 고치는 카드(D-598) */
+export const schoolLoginCardVariantSchema = z.enum(['connect', 'fix_item', 'fix_password']);
 export type SchoolLoginCardVariant = z.infer<typeof schoolLoginCardVariantSchema>;
 
-/** 워커가 올리는 카드(messages.card, card_ref = `school_login:<card_id>`) */
-export const schoolLoginCardSchema = z.strictObject({
-  type: z.literal('school_login'),
-  site: schoolLoginSiteSchema,
-  card_id: uuidSchema,
-  expires_at: datetimeSchema,
-  variant: schoolLoginCardVariantSchema.default('connect'),
-});
+/**
+ * 워커가 올리는 카드(messages.card, card_ref = `school_login:<card_id>`).
+ * origin은 site가 custom일 때만 있고 그때는 꼭 있다. by 'student'는 학생이 부른 카드, 없으면 Labre가 부른 카드다.
+ */
+export const schoolLoginCardSchema = z
+  .strictObject({
+    type: z.literal('school_login'),
+    site: schoolLoginCardSiteSchema,
+    origin: z
+      .string()
+      .refine(isLoginOrigin, {
+        message: 'origin은 https origin(점 있는 호스트, IP·localhost 아님)이어야 한다',
+      })
+      .optional(),
+    by: z.literal('student').optional(),
+    card_id: uuidSchema,
+    expires_at: datetimeSchema,
+    variant: schoolLoginCardVariantSchema.default('connect'),
+  })
+  .superRefine((card, ctx) => {
+    if (card.site === 'custom' && card.origin === undefined)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['origin'],
+        message: 'custom 카드에는 origin이 있어야 한다',
+      });
+    if (card.site !== 'custom' && card.origin !== undefined)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['origin'],
+        message: '목록 사이트 카드에는 origin을 두지 않는다',
+      });
+  });
 export type SchoolLoginCard = z.infer<typeof schoolLoginCardSchema>;
 
 export const schoolLoginResultSchema = z.enum(['saved', 'cancelled']);

@@ -53,6 +53,22 @@ describe('상태 줄', () => {
     );
   });
 
+  it('주간 한도·체험 종료는 월요일 안내·끝났다는 안내(warn)', () => {
+    expect(
+      statusLine(undefined, row({ status: 'uploaded', errorCode: 'stt_cap_week' })),
+    ).toMatchObject({
+      text: '이번 주 받아쓰기 한도를 넘었어요 · 월요일에 이어서 받아써요',
+      tone: 'warn',
+      canRetry: false,
+    });
+    expect(
+      statusLine(undefined, row({ status: 'uploaded', errorCode: 'stt_ended' })),
+    ).toMatchObject({
+      text: '체험 기간이 끝나 받아쓰지 않아요',
+      tone: 'warn',
+    });
+  });
+
   it('서버가 받기 전 기기 오류는 그 오류 문구', () => {
     expect(statusLine(up('offline'), null).text).toBe('인터넷에 연결되면 이어서 올려요');
     expect(statusLine(up('too_large'), row({})).canRetry).toBe(false);

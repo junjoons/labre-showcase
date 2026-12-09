@@ -1,5 +1,9 @@
 import { memo, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
+import type {
+  SchoolLoginCardSite,
+  SchoolLoginCardVariant,
+} from '../../../../../packages/shared/src/schema/school-login-card';
 import { useTheme } from '../../theme';
 import type { SupabaseProvider } from '../../data';
 import { ApprovalCard } from './cards/ApprovalCard';
@@ -24,15 +28,30 @@ import { StepsFold } from './steps/StepsFold';
 import { stepsActions } from './steps/stepsActions';
 import type { StepsOpenStore } from './steps/useStepsOpen';
 
-/** 대화 안 학교 계정 연결 카드 처리기(D-318이 연결). 없으면 카드 버튼이 막힌다 */
+/** 카드 한 장이 어느 계정을 겨냥하는지(처리기가 사이트·주소·종류를 알도록) */
+export interface SchoolLoginTarget {
+  cardId: string;
+  site: SchoolLoginCardSite;
+  origin?: string;
+  variant: SchoolLoginCardVariant;
+}
+
+/** 대화 안 계정 연결 카드 처리기(D-318이 연결, D-621에서 사이트별). 없으면 카드 버튼이 막힌다 */
 export interface SchoolLoginActions {
-  onConnect?: (cardId: string, take: SchoolLoginTake) => void;
-  onLater?: (cardId: string) => void;
+  onConnect?: (target: SchoolLoginTarget, take: SchoolLoginTake) => void;
+  onLater?: (target: SchoolLoginTarget) => void;
+  /** error·saving·onOpenVault가 속한 카드. 없으면 모든 카드에 그대로 보인다 */
+  busyCardId?: string | null;
   error?: string | null;
   saving?: boolean;
-  recoveryCode?: string | null;
-  onRecoveryAck?: () => void;
   onOpenVault?: () => void;
+  /** 접힌 '연결됨' 줄의 '연결된 계정 보기 ›' */
+  onOpenAccounts?: () => void;
+  /** fix_password 머리에 보일 아이디 힌트(이 기기 메모에서) */
+  hintFor?: (target: SchoolLoginTarget) => string | undefined;
+  /** 카드 칸 초점(D-622). 화면이 입력창·탭 바를 숨기고 카드를 키보드 위로 올린다 */
+  onFieldFocusChange?: (focused: boolean) => void;
+  onButtonLayout?: (measure: (() => Promise<number>) | null) => void;
 }
 
 /** 행이 쓰는 동작. 화면이 한 번만 만들어 넘기므로 행 props가 바뀌지 않는다 */
@@ -210,18 +229,30 @@ function Content({
       return <OfferCard text={item.text} op={item.op} state={item.state} onSend={actions.send} />;
     case 'school_login': {
       const sl = actions.schoolLogin;
+      const target: SchoolLoginTarget = {
+        cardId: item.cardId,
+        site: item.site,
+        ...(item.origin !== undefined ? { origin: item.origin } : {}),
+        variant: item.variant,
+      };
+      // 저장 중·오류는 누른 카드에만 보인다(카드가 둘이어도 서로 번지지 않는다)
+      const mine = sl?.busyCardId == null || sl.busyCardId === item.cardId;
       return (
         <SchoolLoginCard
           site={item.site}
+          origin={item.origin}
           variant={item.variant}
+          by={item.by}
+          hint={sl?.hintFor?.(target)}
           state={item.state}
-          onConnect={sl?.onConnect ? (take) => sl.onConnect!(item.cardId, take) : undefined}
-          onLater={sl?.onLater ? () => sl.onLater!(item.cardId) : undefined}
-          error={sl?.error}
-          saving={sl?.saving}
-          recoveryCode={sl?.recoveryCode}
-          onRecoveryAck={sl?.onRecoveryAck}
-          onOpenVault={sl?.onOpenVault}
+          onConnect={sl?.onConnect ? (take) => sl.onConnect!(target, take) : undefined}
+          onLater={sl?.onLater ? () => sl.onLater!(target) : undefined}
+          error={mine ? sl?.error : null}
+          saving={mine ? sl?.saving : false}
+          onOpenVault={mine ? sl?.onOpenVault : undefined}
+          onOpenAccounts={sl?.onOpenAccounts}
+          onFieldFocusChange={sl?.onFieldFocusChange}
+          onButtonLayout={sl?.onButtonLayout}
         />
       );
     }

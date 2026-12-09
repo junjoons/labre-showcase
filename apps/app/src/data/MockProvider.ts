@@ -1,5 +1,11 @@
 import { semesterStart, weekStart } from '../../../../packages/shared/src/date/seoul';
-import type { SchoolLoginResult } from '../../../../packages/shared/src/schema/school-login-card';
+import {
+  schoolLoginCardSchema,
+  type SchoolLoginCard,
+  type SchoolLoginCardSite,
+  type SchoolLoginResult,
+} from '../../../../packages/shared/src/schema/school-login-card';
+import { schoolLoginCardBody } from '../../../../packages/shared/src/templates/school-login';
 import { expandWeekReminders, type ReminderRoutineRow } from '../features/week/reminderWeek';
 import type {
   AiConsent,
@@ -12,7 +18,7 @@ import type {
   OverdueSummary,
   Profile,
   ServiceStatus,
-  UsageToday,
+  UsageWeek,
   RoutineItem,
   RoutineSet,
   ReportReason,
@@ -159,8 +165,8 @@ export interface MockData {
   weekReminders?: readonly ReminderRoutineRow[];
   /** 서비스 상태. 없으면 켜져 있고 일시정지 아님. */
   status?: ServiceStatus;
-  /** 오늘 사용량(D-252). 없으면 보기 좋은 고정값, null이면 모름. */
-  usage?: UsageToday | null;
+  /** 이번 주 사용량(D-252, D-596). 없으면 보기 좋은 고정값, null이면 모름. */
+  usage?: UsageWeek | null;
   /** 가짜 녹음 처리의 실제 경과 시계(ms). 없으면 Date.now. 화면 기준일(clock)과 따로다. */
   wall?: () => number;
 }
@@ -211,6 +217,8 @@ export class MockProvider implements DataProvider {
   private recordings = new Map<string, MockRecording>();
   private lectures = new Map<string, LectureItem[]>();
   private decidedAt = new Map<string, number>();
+  /** 학생이 부른 계정 카드 행(메모리 대화). 목 모드는 대화 화면에 그리지 않는다 */
+  readonly loginCards: { card: SchoolLoginCard; body: string }[] = [];
 
   constructor(
     private readonly clock: Clock,
@@ -247,9 +255,17 @@ export class MockProvider implements DataProvider {
     return this.data.status ?? { online: true, paused: false };
   }
 
-  async getUsageToday(): Promise<UsageToday | null> {
+  async getUsageWeek(): Promise<UsageWeek | null> {
     if (this.data.usage !== undefined) return this.data.usage;
-    return { aiUsd: 0.42, sttSeconds: 38 * 60, notesUsd: 0.3, webTasks: 2 };
+    return {
+      totalUsd: 0.37,
+      aiUsd: 0.2,
+      kernelUsd: 0.04,
+      sttUsd: 0.08,
+      notesUsd: 0.05,
+      sttSeconds: 38 * 60,
+      webTasks: 2,
+    };
   }
 
   async handoffTakeOver(_taskId: string): Promise<boolean> {
@@ -265,7 +281,19 @@ export class MockProvider implements DataProvider {
   }
 
   /** 목 모드는 보낼 곳이 없다 */
-  async sendLoginResult(_cardId: string, _result: SchoolLoginResult): Promise<void> {}
+  async sendLoginResult(
+    _cardId: string,
+    _result: SchoolLoginResult,
+    _site?: SchoolLoginCardSite,
+  ): Promise<void> {}
+
+  async postAccountLoginCard(card: SchoolLoginCard, body: string): Promise<void> {
+    const parsed = schoolLoginCardSchema.parse(card);
+    if (parsed.by !== 'student' || body !== schoolLoginCardBody(parsed.site)) {
+      throw new Error('login_card_invalid');
+    }
+    this.loginCards.push({ card: parsed, body });
+  }
 
   async getWeek(start: string = weekStart(this.clock.now())): Promise<WeekView> {
     const inWeek = this.deadlines.filter(

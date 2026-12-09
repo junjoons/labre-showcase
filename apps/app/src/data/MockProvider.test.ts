@@ -19,14 +19,17 @@ describe('MockProvider', () => {
     expect((await p.getWeek('2026-03-09')).needsCheck).toHaveLength(1);
   });
 
-  it('D-252: 오늘 사용량은 고정값, 데이터로 바꾸거나 모름(null)으로 둘 수 있다', async () => {
-    expect(await new MockProvider(clock).getUsageToday()).toEqual({
-      aiUsd: 0.42,
+  it('D-252: 이번 주 사용량은 고정값, 데이터로 바꾸거나 모름(null)으로 둘 수 있다', async () => {
+    expect(await new MockProvider(clock).getUsageWeek()).toEqual({
+      totalUsd: 0.37,
+      aiUsd: 0.2,
+      kernelUsd: 0.04,
+      sttUsd: 0.08,
+      notesUsd: 0.05,
       sttSeconds: 38 * 60,
-      notesUsd: 0.3,
       webTasks: 2,
     });
-    expect(await new MockProvider(clock, undefined, { usage: null }).getUsageToday()).toBeNull();
+    expect(await new MockProvider(clock, undefined, { usage: null }).getUsageWeek()).toBeNull();
   });
 
   it('D-250: 학과·학년 저장은 프로필에 남는다', async () => {
@@ -321,6 +324,8 @@ describe('MockProvider 일정 조회(D-519)', () => {
           submitted: true,
           submittedAt: '2026-03-05T08:00:00Z',
           summaryTitle: '정리한 제목',
+          summaryScope: '3장 전체',
+          summaryBring: '학생증',
         },
         {
           ...base,
@@ -349,6 +354,8 @@ describe('MockProvider 일정 조회(D-519)', () => {
       submitted: true,
       submittedAt: '2026-03-05T08:00:00Z',
       summaryTitle: '정리한 제목',
+      summaryScope: '3장 전체',
+      summaryBring: '학생증',
     });
     // getWeek은 낸 행과 마감일 없는 행을 뺀다
     const week = await p.getWeek('2026-03-02');

@@ -33,12 +33,13 @@ export function handoffText(reason: 'login_required' | 'human_step'): string {
 export const CHECKIN_FALLBACK = ['요즘 좀 어때요?'];
 
 /**
- * 맡긴 일 결과 사건 턴(D-148): 답 못 받은 학생 메시지가 있는데 모델이 두 번 다 말하지 않았을 때 한 줄. 결과가 화면에 있다는 것만 말하고
- * 학생에게 다시 묻게 하지 않는다. 끊김 줄(TURN_STUCK_*)과 다른 줄이다
+ * 맡긴 일 결과 사건 턴(D-148, D-638): 말해야 하는 완료인데 모델이 두 번 다 말하지 않았을 때 한 줄. 결과 행은 학생 화면에 안 보이니
+ * 화면의 무엇도 가리키지 않는 독립 문장이다. 끊김 줄(TURN_STUCK_*)과 다른 줄이다
  */
-export const RESULT_SILENT_OPEN_LINE = '찾은 결과를 위에 정리해 뒀어요.';
-/** 같은 경우의 실패 결과(D-148). 실패 카드에 본 곳과 못 한 이유가 있다 */
-export const RESULT_FAILED_OPEN_LINE = '못 찾은 이유랑 본 곳을 위에 정리해 뒀어요.';
+export const RESULT_SILENT_OPEN_LINE = '일은 마쳤어요. 궁금한 걸 말씀해 주시면 바로 알려 드릴게요.';
+/** 같은 경우의 실패 결과(D-148, D-638). 결과 행 본문이 없거나 비었을 때만 쓰는 독립 문장 */
+export const RESULT_FAILED_OPEN_LINE =
+  '맡기신 일을 끝내지 못했어요. 어디서 막혔는지 물어봐 주시면 말씀드릴게요.';
 /**
  * 뒤에서 이어 받은 그 자리 LMS 읽기(D-154)가 끝났는데 답 못 받은 물음이 있고 모델이 말하지 않았을 때. 화면에 카드가 없어 결과를 가리키지 않는다
  */

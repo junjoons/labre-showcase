@@ -1,5 +1,9 @@
 import type { Clock } from '../../../../packages/shared/src/ports/index';
-import type { SchoolLoginResult } from '../../../../packages/shared/src/schema/school-login-card';
+import type {
+  SchoolLoginCard,
+  SchoolLoginCardSite,
+  SchoolLoginResult,
+} from '../../../../packages/shared/src/schema/school-login-card';
 import type { MemoryKind, ReplyTone } from '../../../../packages/shared/src/schema/memory';
 import type { RoutineStatus, RoutineTrigger } from '../../../../packages/shared/src/schema/routine';
 import type { RoutineView } from '../../../../packages/shared/src/templates/routine';
@@ -28,13 +32,17 @@ export interface ServiceStatus {
 }
 
 /**
- * 오늘(서울 날짜) 내 사용량(D-252). 화면은 퍼센트·건수·분으로만 바꿔 보이고 돈 액수는 보이지 않는다.
- * aiUsd·sttSeconds·notesUsd는 student_usage_daily 오늘 행(없으면 0), webTasks는 tasks 표의 오늘 웹 작업 수.
+ * 이번 주(월요일 0시 서울부터) 내 사용량(D-252, D-596에서 오늘 → 이번 주). 화면은 퍼센트로만 바꿔 보이고 돈 액수는 보이지 않는다.
+ * 돈·초 칸은 student_usage_daily의 그 주 행 합(없으면 0), totalUsd는 aiUsd+kernelUsd+sttUsd+notesUsd,
+ * webTasks는 tasks 표의 그 주 웹 작업(kind=agent) 수.
  */
-export interface UsageToday {
+export interface UsageWeek {
+  totalUsd: number;
   aiUsd: number;
-  sttSeconds: number;
+  kernelUsd: number;
+  sttUsd: number;
   notesUsd: number;
+  sttSeconds: number;
   webTasks: number;
 }
 
@@ -80,6 +88,10 @@ export interface DeadlineItem {
   summaryWhat?: string;
   /** 어디에(user_items.summary_where, D-517) */
   summaryWhere?: string;
+  /** 범위(user_items.summary_scope, 049). 값이 없으면 칸을 생략한다 */
+  summaryScope?: string;
+  /** 챙길 것(user_items.summary_bring, 049). 값이 없으면 칸을 생략한다 */
+  summaryBring?: string;
   /** 제출 완료 여부(status '완료' 또는 user_items.submitted true) */
   submitted?: boolean;
   /** 제출 시각 ISO(user_items.submitted_at, D-203) */
@@ -222,7 +234,7 @@ export interface DataProvider extends RecordingApi, LectureApi {
   /** 서비스 상태(service_status RPC). 읽지 못하면 던진다. */
   serviceStatus(): Promise<ServiceStatus>;
   /** 오늘(서울 날짜) 내 사용량. 읽지 못하면 던지지 않고 null(모름). */
-  getUsageToday(): Promise<UsageToday | null>;
+  getUsageWeek(): Promise<UsageWeek | null>;
   /** 라이브 뷰 '내가 할게'(handoff_take_over). 시간이 지났거나 내 작업이 아니면 false. 던지지 않는다. */
   handoffTakeOver(taskId: string): Promise<boolean>;
   /** 라이브 뷰에 들어와 있는 동안 시한을 다시 잰다(handoff_touch). 던지지 않는다. */
@@ -231,7 +243,18 @@ export interface DataProvider extends RecordingApi, LectureApi {
   handoffFinish(taskId: string): Promise<boolean>;
   /**
    * 대화 안 학교 계정 연결 카드의 결과 행(D-318). 값 없는 고정 글 body와 결과 card만 messages에 in 행으로 쓴다.
-   * 카드 id가 uuid가 아니면 쓰기 전에 던진다.
+   * 카드 id가 uuid가 아니면 쓰기 전에 던진다. site는 saved 고정 글만 고른다(생략 = 한양대, D-609).
+   * 결과 card 모양은 사이트와 상관없이 같고 아이디·비밀번호·주소는 어디에도 없다.
    */
-  sendLoginResult(cardId: string, result: SchoolLoginResult): Promise<void>;
+  sendLoginResult(
+    cardId: string,
+    result: SchoolLoginResult,
+    site?: SchoolLoginCardSite,
+  ): Promise<void>;
+  /**
+   * 학생이 + 메뉴에서 부른 계정 연결 카드 행(D-624). messages에 out 행 하나(card_ref school_login:<card_id>)를 쓴다.
+   * card는 schoolLoginCardSchema를 통과하고 by 'student'여야 하며 body는 그 사이트의 고정 글이어야 한다(주소 없음).
+   * 아니면 쓰기 전에 던진다. 오류는 상태 코드만 담는다.
+   */
+  postAccountLoginCard(card: SchoolLoginCard, body: string): Promise<void>;
 }

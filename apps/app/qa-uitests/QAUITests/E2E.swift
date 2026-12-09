@@ -131,7 +131,8 @@ final class E2E_RealItems: E2EBase {
     }
 }
 
-// D-03: 설정 > 금고에서 가상 학생 세션으로 '자동 사용' 항목을 저장한다. 값은 가짜다.
+// D-03(D-626에서 새 화면에 맞춤): 설정 > 연결된 계정 > 목록에 없는 사이트(주소로 넣기)에서 가상 학생 세션으로
+// '알아서 로그인'(auto) 항목을 저장한다. 값은 가짜다. 항목 이름은 앱이 주소의 도메인으로 정한다(customLogin).
 // `node scripts/qa/vault-ui.mjs`가 가상 학생을 만들어 부르고, 끝난 뒤 labre-dev의 vault_items·vault_grants 행
 // (보안 관련: 생략)을 확인하고 학생을 지운다.
 final class E2E_VaultAuto: E2EBase {
@@ -142,52 +143,40 @@ final class E2E_VaultAuto: E2EBase {
         }
         try launchLive(route: "/settings")
         see(any("연결과 보안"), "설정 화면 도착", timeout: 20)
-        reveal(button("금고"), "금고 진입 항목 도달", older: false)
-        tap(button("금고"), "설정에서 금고 진입")
-        see(any("금고", exact: true), "금고 화면 도착")
+        reveal(button("연결된 계정"), "연결된 계정 진입 항목 도달", older: false)
+        tap(button("연결된 계정"), "설정에서 연결된 계정 진입")
+        see(staticText("연결된 계정"), "연결된 계정 화면 도착", timeout: 20)
 
-        let ready = button("계정 추가")
+        let addr = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "목록에 없는 사이트")).firstMatch
+        reveal(addr, "목록에 없는 사이트 줄", older: false)
+        tap(addr, "목록에 없는 사이트")
+        let site = app.textFields.matching(NSPredicate(format: "label == %@", "사이트 주소")).firstMatch
+        tap(site, "사이트 주소 칸")
+        site.typeText(origin)
+        let id = app.textFields.matching(NSPredicate(format: "label == %@", "아이디")).firstMatch
+        tap(id, "아이디 칸")
+        id.typeText(user)
+        let pw = app.secureTextFields.matching(NSPredicate(format: "label == %@", "비밀번호")).firstMatch
+        tap(pw, "비밀번호 칸")
+        pw.typeText(pass)
+        let go = button("연결하기")
+        if !go.isHittable { app.swipeUp() }
+        tap(go, "연결하기")
+
+        // 새 학생이라 금고 키와 복구 사본이 새로 생기고 복구 코드 시트가 한 번 뜬다(D-619).
         let code = button("적어 뒀어요")
-        let err = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "키체인", "Face ID를", "금고를 열지", "로그인")).firstMatch
+        let err = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "키체인", "Face ID를", "열지 못했어요", "아직 쓸 수 없어요")).firstMatch
         let end = Date().addingTimeInterval(40)
-        while !(ready.exists || code.exists || err.exists) && Date() < end {
+        while !(code.exists || err.exists) && Date() < end {
             Thread.sleep(forTimeInterval: 0.5)
         }
         if err.exists { fail("금고 오류 문구: \(err.label)"); return }
-        // 새 학생이라 MK와 복구 사본이 새로 생긴다. 복구 코드 화면 직후 탭 유실(Q-18)에 대비해 반복한다.
-        let tapEnd = Date().addingTimeInterval(20)
-        while !ready.exists && Date() < tapEnd {
-            if code.exists && code.isHittable { code.tap() }
-            _ = ready.waitForExistence(timeout: 2)
-        }
-        tap(ready, "계정 추가")
+        tap(code, "적어 뒀어요", timeout: 2)
 
-        let name = app.textFields["이름"]
-        tap(name, "이름 칸")
-        name.typeText(label)
-        let site = app.textFields["사이트 주소"]
-        tap(site, "사이트 주소 칸")
-        site.typeText(origin)
-        let id = app.textFields["아이디"]
-        tap(id, "아이디 칸")
-        id.typeText(user)
-        let pw = app.secureTextFields["비밀번호"]
-        tap(pw, "비밀번호 칸")
-        // 보안 입력 중의 키보드는 캡처에 안 보이지만 아래쪽 탭을 가린다. return으로 내린다.
-        pw.typeText(pass + "\n")
-        let auto = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "자동 사용")).firstMatch
-        reveal(auto, "자동 사용 선택지 도달", older: false)
-        auto.tap()
-        let save = button("저장")
-        reveal(save, "저장 버튼 도달", older: false)
-        tap(save, "저장")
-
-        // 저장되면 폼이 닫히고 목록에 항목과 위임 만료가 보인다.
-        let saved = any(label, exact: true)
-        reveal(saved, "저장한 항목이 목록에 보임", older: true)
-        let err2 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "열지 못했어요", "로그인이 끝났어요")).firstMatch
-        check(!err2.exists, "저장 오류 문구 없음")
-        let until = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", "위임 2", "까지")).firstMatch
-        see(until, "위임 만료 표시", timeout: 10)
+        // 저장되면 목록으로 돌아가 항목(도메인 이름)이 보인다.
+        see(staticText("연결된 계정"), "저장 뒤 목록", timeout: 15)
+        let saved = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        reveal(saved, "저장한 항목이 목록에 보임", older: false)
+        check(!err.exists, "저장 오류 문구 없음")
     }
 }

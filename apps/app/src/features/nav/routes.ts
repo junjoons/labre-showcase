@@ -39,6 +39,25 @@ export const ROUTES: readonly RouteEntry[] = [
     tab: 'settings',
   },
   { path: SETTINGS_HREF.vault, file: '(tabs)/settings/vault', kind: 'settings', tab: 'settings' },
+  // 연결된 계정 하위 화면(D-619). 정해진 이름이 [id]보다 먼저다.
+  {
+    path: '/settings/vault/sites',
+    file: '(tabs)/settings/vault/sites',
+    kind: 'settings',
+    tab: 'settings',
+  },
+  {
+    path: '/settings/vault/address',
+    file: '(tabs)/settings/vault/address',
+    kind: 'settings',
+    tab: 'settings',
+  },
+  {
+    path: '/settings/vault/[id]',
+    file: '(tabs)/settings/vault/[id]',
+    kind: 'settings',
+    tab: 'settings',
+  },
   { path: '/memory', file: 'memory', kind: 'redirect', to: SETTINGS_HREF.memory },
   { path: '/routines', file: 'routines', kind: 'redirect', to: SETTINGS_HREF.routines },
   { path: '/vault', file: 'vault', kind: 'redirect', to: SETTINGS_HREF.vault },
@@ -61,7 +80,7 @@ export const ROUTES: readonly RouteEntry[] = [
  * 탭 첫 화면으로 돌아오면 다시 보인다. 내려간 화면에서는 위 뒤로 버튼이 유일한 유리 층이다.
  */
 export function tabBarHiddenAt(pathname: string): boolean {
-  return ROUTES.some((r) => r.kind === 'settings' && r.path === pathname);
+  return resolveRoute(pathname)?.kind === 'settings';
 }
 
 /** 탭 바 4칸의 순서와 겉모습. 아이콘은 SF Symbols, 선택하면 .fill(일정 달력은 .fill이 없는 모양이라 그대로).

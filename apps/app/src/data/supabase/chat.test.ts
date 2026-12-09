@@ -100,6 +100,46 @@ describe('sendLoginResult', () => {
     });
     expect(Object.keys(row).every((k) => ALLOWED.includes(k))).toBe(true);
   });
+  it.each([
+    ['hanyang', 'saved', '한양대 계정을 연결했어요.'],
+    ['naver', 'saved', '네이버를 연결했어요.'],
+    ['google', 'saved', '구글을 연결했어요.'],
+    ['custom', 'saved', '계정을 연결했어요.'],
+    ['naver', 'cancelled', '나중에 연결할게요.'],
+    ['custom', 'cancelled', '나중에 연결할게요.'],
+  ] as const)('%s %s는 사이트별 고정 글 body, card 모양은 그대로', async (site, result, body) => {
+    const { p, calls } = make();
+    await p.sendLoginResult(CARD, result, site);
+    expect(calls).toHaveLength(1);
+    const row = JSON.parse(calls[0]!.init.body as string);
+    expect(row).toEqual({
+      user_id: 'u1',
+      direction: 'in',
+      body,
+      card: { type: 'school_login_result', card_id: CARD, result },
+      card_ref: `school_login_result:${CARD}`,
+    });
+    expect(Object.keys(row).every((k) => ALLOWED.includes(k))).toBe(true);
+  });
+  it('결과 행에는 아이디·비밀번호·주소가 없다(목록 사이트 주소·도메인 포함)', async () => {
+    const { p, calls } = make();
+    for (const site of ['hanyang', 'naver', 'google', 'custom'] as const) {
+      for (const result of ['saved', 'cancelled'] as const)
+        await p.sendLoginResult(CARD, result, site);
+    }
+    const sent = calls.map((c) => c.init.body as string).join('\n');
+    expect(sent).not.toMatch(
+      /https?:|\.com|\.ac\.kr|naver\.|google\.|hanyang\.|username|password/i,
+    );
+  });
+  it('목록 밖 site는 아무것도 쓰지 않고 던진다', async () => {
+    const { p, calls } = make();
+    await expect(
+      p.sendLoginResult(CARD, 'saved', 'https://evil.example' as never),
+    ).rejects.toThrow();
+    await expect(p.sendLoginResult(CARD, 'saved', '__proto__' as never)).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
   it('카드 id가 uuid가 아니면 아무것도 쓰지 않고 던진다', async () => {
     const { p, calls } = make();
     await expect(p.sendLoginResult('not-a-uuid', 'saved')).rejects.toThrow();
@@ -108,6 +148,90 @@ describe('sendLoginResult', () => {
   it('세션이 없으면 아무것도 쓰지 않고 던진다', async () => {
     const { p, calls } = make(() => null, null);
     await expect(p.sendLoginResult(CARD, 'saved')).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('postAccountLoginCard', () => {
+  const CARD = '<가림:uuid-8>';
+  const ALLOWED = ['id', 'user_id', 'direction', 'body', 'card', 'card_ref', 'created_at'];
+  const EXPIRES = '2026-12-10T03:00:00.000Z';
+  const listed = {
+    type: 'school_login',
+    site: 'naver',
+    card_id: CARD,
+    expires_at: EXPIRES,
+    variant: 'connect',
+    by: 'student',
+  } as const;
+  const custom = { ...listed, site: 'custom', origin: 'https://lms.example-uni.ac.kr' } as const;
+
+  it('(차) messages에 학생 카드 out 행 하나만 쓴다(id 새 uuid, 앱이 쓸 수 있는 열만)', async () => {
+    const { p, calls } = make();
+    await p.postAccountLoginCard(listed, '네이버 연결 카드');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('https://<가림:supabase-주소>/rest/v1/messages');
+    expect(calls[0]!.init.method).toBe('POST');
+    const row = JSON.parse(calls[0]!.init.body as string);
+    expect(row).toEqual({
+      id: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      ),
+      user_id: 'u1',
+      direction: 'out',
+      body: '네이버 연결 카드',
+      card: listed,
+      card_ref: `school_login:${CARD}`,
+    });
+    expect(row.id).not.toBe(CARD);
+    expect(Object.keys(row).every((k) => ALLOWED.includes(k))).toBe(true);
+  });
+
+  it('custom 카드도 body는 고정 글이고 주소는 card에만 있다', async () => {
+    const { p, calls } = make();
+    await p.postAccountLoginCard(custom, '계정 연결 카드');
+    const row = JSON.parse(calls[0]!.init.body as string);
+    expect(row.body).toBe('계정 연결 카드');
+    expect(row.card.origin).toBe('https://lms.example-uni.ac.kr');
+  });
+
+  it.each([
+    ['body가 사이트 고정 글이 아님', listed, '네이버 https://nid.naver.com'],
+    ['custom body에 주소', custom, 'https://lms.example-uni.ac.kr 연결'],
+    ['by student 없음', { ...listed, by: undefined }, '네이버 연결 카드'],
+    ['스키마 밖 site', { ...listed, site: 'evil' }, '계정 연결 카드'],
+    [
+      'custom origin 검사 실패',
+      { ...custom, origin: 'http://lms.example-uni.ac.kr' },
+      '계정 연결 카드',
+    ],
+    ['카드 id가 uuid 아님', { ...listed, card_id: 'x' }, '네이버 연결 카드'],
+  ])('%s면 쓰지 않고 던진다', async (_name, card, body) => {
+    const { p, calls } = make();
+    await expect(p.postAccountLoginCard(card as never, body)).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('권한 오류는 상태 코드만 담아 던진다(응답 본문 버림)', async () => {
+    const p = new SupabaseProvider({
+      url: 'https://<가림:supabase-주소>',
+      anonKey: 'anon',
+      getToken: async () => TOKEN,
+      fetch: (async () => ({
+        ok: false,
+        status: 403,
+        text: async () => '{"message":"new row violates row-level security policy secret-detail"}',
+      })) as unknown as typeof fetch,
+    });
+    const err = await p.postAccountLoginCard(listed, '네이버 연결 카드').catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).not.toContain('secret-detail');
+    expect((err as { status?: number }).status).toBe(403);
+  });
+
+  it('세션이 없으면 쓰지 않고 던진다', async () => {
+    const { p, calls } = make(() => null, null);
+    await expect(p.postAccountLoginCard(listed, '네이버 연결 카드')).rejects.toThrow();
     expect(calls).toHaveLength(0);
   });
 });
@@ -334,7 +458,7 @@ describe('looksLikeSecret (앱 전송 전 검사)', () => {
     '비밀번호 바꾸는 법 알려줘',
     '로그인이 필요하면 비밀번호를 묻지 말고 보안 로그인 카드를 안내',
     'PW 변경 공지 찾아줘',
-    '<가림:uuid-8>',
+    '<가림:uuid-9>',
     'MAT1001',
     'GEN2052-12',
     '2021012345',

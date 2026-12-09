@@ -33,4 +33,4 @@
 //   it: 열넷 중 연결 안 된 종류가 없고 두 목록(schema·faults)이 같다
 //   it: --plan의 unwired_faults에서 다섯 종류가 빠진다
 //   it: faultProfile 비율은 씨앗 결정적이다(같은 문항·회차는 같은 결과)
-//   it: schema.ts(기존 장면 형식)가 바뀌지 않았다(git diff 없음)
+//   it: schema.ts(기존 장면 형식)에서 지운 줄은 선택 칸을 넓히는 줄(vault·variant 열거)과 주석뿐이다(D-601: 새 칸·값을 더하는 것만 허락)

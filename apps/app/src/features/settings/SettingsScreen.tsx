@@ -1,7 +1,9 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Settings, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Group, TAB_TITLE_VARIANT, TOUCH_MIN } from '../../components/display';
+import { Icon } from '../../components/icons';
 import { TopScrim } from '../../components/TopScrim';
 import { GroupRow, Segment, Switch } from '../../components/input';
 import { useData, useSyncTime } from '../../data';
@@ -9,8 +11,10 @@ import type { Profile } from '../../data';
 import { useAuth } from '../auth/AuthContext';
 import { useConsent } from '../onboarding/ConsentContext';
 import { isTester, noticeLinks, TESTER_NOTICE } from '../onboarding/testerNotice';
-import { Text, useTheme } from '../../theme';
+import { SPACE, Text, useTheme } from '../../theme';
+import { SiteStack } from '../accounts/SiteIcon';
 import {
+  accountsRowView,
   aiShareNote,
   DEMO_NOTE,
   memoryHint,
@@ -19,15 +23,16 @@ import {
   settingsConnectMode,
   SETTINGS_GROUP_ORDER,
   SETTINGS_ROWS as R,
+  type AccountsRowView,
   type SettingsGroup,
   THEME_LABELS,
   lmsSyncRow,
   themeAt,
   themeIndex,
-  vaultHint,
 } from './sections/model';
 import type { VaultItemRecord } from '../../data/vault';
 import { useVault } from '../vault/vaultRuntime';
+import type { QaAccountsRowInput } from './qaSettingsScene';
 import { EraseDataSheet } from './sheets/EraseDataSheet';
 import { UsageCard } from './UsageCard';
 import { useAccountDeletion } from './useAccountDeletion';
@@ -38,8 +43,26 @@ import { TAB_BAR_CLEARANCE } from '../nav/routes';
 declare const process: { env: { EXPO_PUBLIC_QA?: string } };
 const readQaScroll: () => boolean =
   process.env.EXPO_PUBLIC_QA === '1'
-    ? (require('./qaSettingsScene') as typeof import('./qaSettingsScene')).readQaSettingsScroll
+    ? () =>
+        (require('./qaSettingsScene') as typeof import('./qaSettingsScene')).readQaSettingsScroll(
+          (k) => Settings.get(k),
+        )
     : () => false;
+const readQaScrollY: () => number =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? () =>
+        (require('./qaSettingsScene') as typeof import('./qaSettingsScene')).readQaSettingsScrollY(
+          (k) => Settings.get(k),
+        )
+    : () => 0;
+const readQaAccountsRowInput: () => QaAccountsRowInput | null =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? () => {
+        const qa = require('./qaSettingsScene') as typeof import('./qaSettingsScene');
+        const scene = qa.readQaAccountsRow((k) => Settings.get(k));
+        return scene ? qa.qaAccountsRowInput(scene) : null;
+      }
+    : () => null;
 // QA 빌드 전용 -qaSheet erase: '내 데이터 모두 삭제' 시트를 연 채로 연다(D-257).
 const qaEraseOpen: () => boolean =
   process.env.EXPO_PUBLIC_QA === '1'
@@ -48,6 +71,117 @@ const qaEraseOpen: () => boolean =
           Settings.get(k),
         ) === 'erase'
     : () => false;
+
+// 공용 icons.tsx에 없는 열쇠 선 아이콘(24×24 격자). 공용 파일은 고치지 않고 여기 둔다.
+function KeyIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden>
+      <Path
+        d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx={16.5} cy={7.5} r={1} fill={color} />
+    </Svg>
+  );
+}
+
+/**
+ * 설정 '연결된 계정' 줄(D-616, 시안 A1).
+ * 공용 GroupRow는 고치지 않고 이 파일 안에서 감싼다: 열쇠 22(fg2), 이름 17/600, 아래 보조 14(줄 19), 오른쪽 SiteStack + 쉐브론.
+ */
+function AccountsSettingsRow({
+  label,
+  view,
+  onPress,
+}: {
+  label: string;
+  view: AccountsRowView;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const subColor =
+    view.tone === 'changed' ? colors.chgFg : view.tone === 'check' ? colors.chkFg : colors.fg2;
+  const subWeight = view.tone === 'secondary' ? '400' : '600';
+
+  return (
+    <Pressable
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={view.text ? `${label}, ${view.text}` : label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'stretch',
+        minHeight: 66,
+        paddingLeft: 18,
+        backgroundColor: pressed ? colors.fill : undefined,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        accessibilityElementsHidden
+        style={{
+          justifyContent: 'center',
+          alignItems: 'center',
+          width: 22,
+          marginRight: 14,
+          flexShrink: 0,
+        }}
+      >
+        <KeyIcon size={22} color={colors.fg2} />
+      </View>
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: SPACE.m,
+          minHeight: 66,
+          paddingVertical: SPACE.m,
+          paddingRight: 18,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.sep,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, justifyContent: 'center', gap: 2 }}>
+          <Text variant="chatBodyStrong" style={{ lineHeight: 22, color: colors.fg }}>
+            {label}
+          </Text>
+          {view.text ? (
+            <Text
+              variant="footnote"
+              style={{ lineHeight: 19, color: subColor, fontWeight: subWeight }}
+            >
+              {view.text}
+            </Text>
+          ) : null}
+        </View>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: SPACE.s,
+            flexShrink: 0,
+          }}
+        >
+          {view.siteKeys.length > 0 ? <SiteStack sites={view.siteKeys} /> : null}
+          <Icon name="chevron-right" size={16} color={colors.fg3} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+interface VaultRowState {
+  items: VaultItemRecord[] | null;
+  hints: Record<string, string>;
+  stoppedAt: string | null;
+  nowMs: number;
+}
 
 export function SettingsScreen() {
   const { colors, mode, setMode } = useTheme();
@@ -58,9 +192,16 @@ export function SettingsScreen() {
   // 행 보조 문구용 수. 모르면 null이라 보조 문구가 없다.
   const [memoryCount, setMemoryCount] = useState<number | null>(null);
   const [routinesOn, setRoutinesOn] = useState<number | null>(null);
-  // 금고 행 보조 문구용 목록. 금고가 묶이지 않았거나 읽지 못하면 null이라 보조 문구가 없다(D-263).
+  // 연결된 계정 줄 상태. 금고가 묶이지 않았거나 읽지 못하면 items가 null이라 보조 글이 없다(D-616).
+  // 이 화면은 비밀·키·Face ID를 읽지 않는다(읽기 전용 목록·멈춘 시각·아이디 힌트만).
   const bound = useVault();
-  const [vaultItems, setVaultItems] = useState<VaultItemRecord[] | null>(null);
+  const qaAccounts = useRef(readQaAccountsRowInput()).current;
+  const [vaultState, setVaultState] = useState<VaultRowState>(() => ({
+    items: null,
+    hints: {},
+    stoppedAt: null,
+    nowMs: Date.now(),
+  }));
   const [sheet, setSheet] = useState<'erase' | null>(() => (qaEraseOpen() ? 'erase' : null));
   const auth = useAuth();
   const deletion = useAccountDeletion();
@@ -89,32 +230,66 @@ export function SettingsScreen() {
     };
   }, [data]);
 
-  // 금고 화면에서 계정을 넣고 돌아오면 바로 보이도록 화면에 들어올 때마다 다시 읽는다.
+  // 연결된 계정 화면에서 계정을 바꾸고 돌아오면 바로 보이도록 화면에 들어올 때마다 다시 읽는다.
   useFocusEffect(
     useCallback(() => {
+      if (qaAccounts) return undefined;
       let alive = true;
-      if (!bound) setVaultItems(null);
-      bound?.service.listItems().then(
-        (items) => alive && setVaultItems(items),
-        () => alive && setVaultItems(null),
+      const clear = () =>
+        setVaultState({ items: null, hints: {}, stoppedAt: null, nowMs: Date.now() });
+      if (!bound) {
+        clear();
+        return undefined;
+      }
+      const service = bound.service;
+      const readStoppedAt =
+        typeof service.getStoppedAt === 'function'
+          ? service.getStoppedAt().catch(() => null)
+          : Promise.resolve(null);
+      const readHints =
+        typeof service.getIdHints === 'function'
+          ? service.getIdHints().catch(() => ({}))
+          : Promise.resolve({});
+      Promise.all([service.listItems(), readStoppedAt, readHints]).then(
+        ([items, stoppedAt, hints]) => {
+          if (alive) setVaultState({ items, hints, stoppedAt, nowMs: Date.now() });
+        },
+        () => {
+          if (alive) clear();
+        },
       );
       return () => {
         alive = false;
       };
-    }, [bound]),
+    }, [bound, qaAccounts]),
   );
 
   // QA 빌드 전용 장면(-qaSettingsScroll 1): 맨 아래로 내린 캡처. 일반 번들에서는 항상 false다.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const qaScroll = useRef(readQaScroll()).current;
+  const qaScrollY = useRef(readQaScrollY()).current;
   useEffect(() => {
-    if (!qaScroll) return;
-    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 900);
+    if (!qaScroll && !qaScrollY) return;
+    const t = setTimeout(() => {
+      if (qaScroll) scrollRef.current?.scrollToEnd({ animated: false });
+      else scrollRef.current?.scrollTo({ y: qaScrollY, animated: false });
+    }, 900);
     return () => clearTimeout(t);
-  }, [qaScroll]);
+  }, [qaScroll, qaScrollY]);
 
   const view = profileView(profile);
   const lms = lmsSyncRow(syncedAt);
+  const accountsRow = qaAccounts
+    ? accountsRowView(qaAccounts.items, {
+        hints: qaAccounts.hints,
+        stoppedAt: qaAccounts.stoppedAt,
+        nowMs: qaAccounts.nowMs,
+      })
+    : accountsRowView(vaultState.items, {
+        hints: vaultState.hints,
+        stoppedAt: vaultState.stoppedAt,
+        nowMs: vaultState.nowMs,
+      });
 
   const erase = () => void deletion.run().then((ok) => ok && setSheet(null));
 
@@ -158,9 +333,9 @@ export function SettingsScreen() {
       ) : (
         <Group label="연결과 보안">
           <GroupRow {...R.connect[0]} value={lms.value} stackValue />
-          <GroupRow
-            {...R.connect[1]}
-            value={vaultHint(vaultItems)}
+          <AccountsSettingsRow
+            label={R.connect[1].label}
+            view={accountsRow}
             onPress={() => router.push('/settings/vault')}
           />
         </Group>

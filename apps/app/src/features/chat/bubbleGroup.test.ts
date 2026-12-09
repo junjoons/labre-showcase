@@ -92,7 +92,7 @@ describe('말풍선 묶기(D-236)', () => {
     );
     expect(memory.map((i) => i.kind)).toEqual(['labre', 'memory_saved', 'labre']);
     // 수업 카드가 붙은 말풍선은 앞뒤 어느 쪽과도 묶지 않는다
-    const rec = '<가림:uuid-12>';
+    const rec = '<가림:uuid-13>';
     const lecture = buildLive(
       snap([
         out('a1', '오늘 수업 녹음 받았어요.', 0),
@@ -151,26 +151,27 @@ describe('말풍선 묶기(D-236)', () => {
   it('plain 여부가 다르면 따로, 같으면 묶는다', () => {
     const items = buildLive(
       snap([out('a1', '알겠어요.', 0)], {
-        tasks: [{ id: 't1', goal: '좌석 예약', status: 'failed', created_at: at(100) }],
+        tasks: [{ id: 't1', goal: '좌석 예약', status: 'cancelled', created_at: at(100) }],
       }),
     );
+    // D-639: 결과 카드 비표시(실패 줄 대신 취소 줄로 plain 구분을 시험한다)
     expect(view(items)).toEqual([
       ['labre', '알겠어요.'],
-      ['labre', '좌석 예약을 끝내지 못했어요.'],
+      ['labre', '좌석 예약을 멈췄어요.'],
     ]);
     const both = buildLive(
       snap([], {
         tasks: [
-          { id: 't1', goal: '좌석 예약', status: 'failed', created_at: at(0) },
+          { id: 't1', goal: '좌석 예약', status: 'cancelled', created_at: at(0) },
           { id: 't2', goal: '수강 조회', status: 'cancelled', created_at: at(100) },
         ],
       }),
     );
     expect(both).toEqual([
       {
-        id: 'fail-t1',
+        id: 'cancel-t1',
         kind: 'labre',
-        text: '좌석 예약을 끝내지 못했어요.\n\n수강 조회을 멈췄어요.',
+        text: '좌석 예약을 멈췄어요.\n\n수강 조회을 멈췄어요.',
         plain: true,
       },
     ]);

@@ -253,8 +253,8 @@ describe('경계·성질', () => {
   });
 
   it('taskIds는 중복 없이 최근 순', () => {
-    const A = '<가림:uuid-16>';
-    const B = '<가림:uuid-17>';
+    const A = '<가림:uuid-18>';
+    const B = '<가림:uuid-19>';
     const v = view([
       call(1, 'start_task', { task_id: A }),
       call(2, 'check_task', { task_id: B }),

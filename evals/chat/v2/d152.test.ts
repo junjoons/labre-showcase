@@ -7,4 +7,4 @@
 // describe: PR33 받아 둔 목록으로 낸 과제
 //   it: 마감 결과에 보고서2가 submitted 번호로 온다(새 조회는 낸 과제를 빼지만 저장소 완료 행에서 온다)
 // describe: PR32 결과 카드는 데이터
-//   it: 결과 사건 턴 history의 결과 카드가 <lms_data kind="task_result">로 감싸여 있고 사건 글에 그 부탁 뒤 보인 자료가 온다
+//   it: 결과 사건 턴 history의 결과 행이 <lms_data kind="task_result">로 감싸여 있고 학생 화면에 안 보인 작업 기록으로 표시된다

@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, Settings, TextInput, useWindowDimensions, View } from 'react-native';
+import type { AccountSiteKey } from '../../../../../packages/shared/src/account-sites';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { inputTextProps, useTheme } from '../../theme';
 import { Glass } from '../../components/glass';
 import { Icon } from '../../components/icons';
+import { AccountPickerSheet } from './AccountPickerSheet';
+import type { AccountCardTarget } from './accountPickerModel';
+import { MODAL_HAS_DISMISS_CALLBACK, PlusMenu } from './PlusMenu';
+import { plusMenuLabel, plusPress, type PlusMenuKey } from './plusMenuModel';
 import {
   composerControls,
   composerEmptyHeight,
@@ -30,11 +35,20 @@ export function Composer({
   onSend,
   onAttach,
   attachment,
+  canCallAccount = false,
+  connectedSiteKeys = [],
+  onCallAccountCard,
 }: {
   onSend: (text: string) => void;
   /** 있으면 + 가 파일 첨부를 연다(Supabase 모드). 없으면(목 모드) + 는 비활성으로 자리만 지킨다. */
   onAttach?: () => void;
   attachment?: string;
+  /** 계정 연결이 되는 상태(금고가 묶인 실제 대화). 참이고 첨부가 없으면 + 가 메뉴를 연다(D-623). */
+  canCallAccount?: boolean;
+  /** 이미 연결된 목록 사이트 키(시트의 '연결됨' 표시) */
+  connectedSiteKeys?: readonly AccountSiteKey[];
+  /** 시트에서 고른 사이트·주소를 위로 알린다. 카드를 대화에 올리는 쓰기는 D-624가 한다. */
+  onCallAccountCard?: (target: AccountCardTarget) => void;
 }) {
   const { colors } = useTheme();
   const input = inputTextProps('chatBody');
@@ -45,11 +59,60 @@ export function Composer({
           Settings.get(k),
         )
       : null;
+  // QA 빌드 전용(D-623): -qaChatCard plus-menu|picker|picker-address 는 메뉴·시트를 연 채로 시작한다(가짜 값만).
+  const qaPick =
+    process.env.EXPO_PUBLIC_QA === '1'
+      ? (require('./qaChatFixture') as typeof import('./qaChatFixture')).readQaPickerScene((k) =>
+          Settings.get(k),
+        )
+      : null;
   const [text, setText] = useState(qa?.text ?? '');
   const { fontScale } = useWindowDimensions();
   const metrics = composerMetrics(fontScale);
   const insets = useSafeAreaInsets();
   const controls = composerControls({ text, canAttach: !!onAttach, attachment });
+  const accountOk = canCallAccount || qaPick !== null;
+  const plusInput = { canAttach: !!onAttach, canCallAccount: accountOk, attachment };
+  const plusLabel = plusMenuLabel(plusInput) ?? controls.plus.label;
+  const { height: windowHeight } = useWindowDimensions();
+  const capsule = useRef<ComponentRef<typeof View>>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [pickerKey, setPickerKey] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(qaPick === 'picker' || qaPick === 'picker-address');
+  // 메뉴 Modal이 완전히 내려간 뒤에 할 일(파일 선택·시트). 겹쳐 열리면 iOS가 뒤의 것을 버린다.
+  const afterMenu = useRef<(() => void) | null>(null);
+
+  const openMenu = () => capsule.current?.measureInWindow((x, y) => setMenu({ x, y }));
+  const pressPlus = () => {
+    const what = plusPress(plusInput);
+    if (what === 'menu') openMenu();
+    else if (what === 'attach') (onAttach ?? noop)();
+  };
+  const openPicker = () => {
+    setPickerKey((k) => k + 1);
+    setPickerOpen(true);
+  };
+  const selectMenu = (key: PlusMenuKey) => {
+    afterMenu.current = key === 'attach' ? (onAttach ?? noop) : openPicker;
+    setMenu(null);
+    if (!MODAL_HAS_DISMISS_CALLBACK) runAfterMenu();
+  };
+  const runAfterMenu = () => {
+    const next = afterMenu.current;
+    afterMenu.current = null;
+    next?.();
+  };
+  const pickAccount = (target: AccountCardTarget) => {
+    setPickerOpen(false);
+    onCallAccountCard?.(target);
+  };
+  // QA 장면 plus-menu: 입력창 위치를 잰 뒤 메뉴를 연다.
+  useEffect(() => {
+    if (qaPick !== 'plus-menu') return;
+    const t = setTimeout(openMenu, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만
+  }, []);
 
   const send = () => {
     if (!controls.send.enabled) return;
@@ -78,86 +141,107 @@ export function Composer({
         paddingBottom: GAP_BELOW + insets.bottom,
       }}
     >
-      <Glass style={{ minHeight: metrics.min, borderRadius: metrics.min / 2 }}>
-        <TextInput
-          accessibilityLabel="메시지"
-          placeholder="Labre에게 묻기"
-          placeholderTextColor={colors.fg3}
-          value={text}
-          onChangeText={setText}
-          autoFocus={qa !== null}
-          multiline
-          submitBehavior="newline"
-          {...input}
-          style={[
-            input.style,
-            {
-              paddingLeft: BTN_INSET + BTN + 6,
-              paddingRight: BTN_INSET * 2 + BTN,
-              paddingTop: metrics.pad,
-              paddingBottom: metrics.pad,
-              minHeight: metrics.min,
-              maxHeight: metrics.max,
-              // 빈 칸은 한 줄로 못 박는다(D-237): 보낸 뒤 이전 글의 측정값이 남아 두 줄 높이로 뜨던 버그.
-              height: composerEmptyHeight(text, metrics),
-              color: colors.fg,
-            },
-          ]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={controls.plus.label}
-          accessibilityState={{ disabled: !controls.plus.enabled }}
-          disabled={!controls.plus.enabled}
-          onPress={onAttach ?? noop}
-          hitSlop={5}
-          style={{
-            position: 'absolute',
-            left: BTN_INSET,
-            bottom: btnBottom,
-            width: BTN,
-            height: BTN,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon
-            name={controls.plus.icon}
-            size={24}
-            color={
-              !controls.plus.enabled
-                ? colors.fg3
-                : controls.plus.icon === 'check'
-                  ? colors.accentText
-                  : colors.fg
-            }
+      <View ref={capsule} collapsable={false}>
+        <Glass style={{ minHeight: metrics.min, borderRadius: metrics.min / 2 }}>
+          <TextInput
+            accessibilityLabel="메시지"
+            placeholder="Labre에게 묻기"
+            placeholderTextColor={colors.fg3}
+            value={text}
+            onChangeText={setText}
+            autoFocus={qa !== null}
+            multiline
+            submitBehavior="newline"
+            {...input}
+            style={[
+              input.style,
+              {
+                paddingLeft: BTN_INSET + BTN + 6,
+                paddingRight: BTN_INSET * 2 + BTN,
+                paddingTop: metrics.pad,
+                paddingBottom: metrics.pad,
+                minHeight: metrics.min,
+                maxHeight: metrics.max,
+                // 빈 칸은 한 줄로 못 박는다(D-237): 보낸 뒤 이전 글의 측정값이 남아 두 줄 높이로 뜨던 버그.
+                height: composerEmptyHeight(text, metrics),
+                color: colors.fg,
+              },
+            ]}
           />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="보내기"
-          accessibilityState={{ disabled: !controls.send.enabled }}
-          disabled={!controls.send.enabled}
-          onPress={send}
-          hitSlop={5}
-          style={{
-            position: 'absolute',
-            right: BTN_INSET,
-            bottom: btnBottom,
-            width: BTN,
-            height: BTN,
-            borderRadius: BTN / 2,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.accent,
-            opacity: controls.send.dimmed ? 0.35 : 1,
-          }}
-        >
-          <Icon name="arrow-up" size={18} color={colors.accentFg} />
-        </Pressable>
-      </Glass>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={plusLabel}
+            accessibilityState={{ disabled: !controls.plus.enabled }}
+            disabled={!controls.plus.enabled}
+            onPress={pressPlus}
+            hitSlop={5}
+            style={{
+              position: 'absolute',
+              left: BTN_INSET,
+              bottom: btnBottom,
+              width: BTN,
+              height: BTN,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon
+              name={controls.plus.icon}
+              size={24}
+              color={
+                !controls.plus.enabled
+                  ? colors.fg3
+                  : controls.plus.icon === 'check'
+                    ? colors.accentText
+                    : colors.fg
+              }
+            />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="보내기"
+            accessibilityState={{ disabled: !controls.send.enabled }}
+            disabled={!controls.send.enabled}
+            onPress={send}
+            hitSlop={5}
+            style={{
+              position: 'absolute',
+              right: BTN_INSET,
+              bottom: btnBottom,
+              width: BTN,
+              height: BTN,
+              borderRadius: BTN / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.accent,
+              opacity: controls.send.dimmed ? 0.35 : 1,
+            }}
+          >
+            <Icon name="arrow-up" size={18} color={colors.accentFg} />
+          </Pressable>
+        </Glass>
+      </View>
+      <PlusMenu
+        visible={menu !== null}
+        anchor={menu ?? { x: 0, y: 0 }}
+        windowHeight={windowHeight}
+        onSelect={selectMenu}
+        onClose={() => setMenu(null)}
+        onDismissed={runAfterMenu}
+      />
+      <AccountPickerSheet
+        key={pickerKey}
+        visible={pickerOpen}
+        connectedSiteKeys={qaPick !== null ? QA_CONNECTED : connectedSiteKeys}
+        onPick={pickAccount}
+        onClose={() => setPickerOpen(false)}
+        qaAddress={qaPick === 'picker-address' ? QA_FAKE_LINK : undefined}
+      />
     </View>
   );
 }
 
 const noop = () => undefined;
+// QA 장면용 가짜 값(D-623). 실제 계정·링크가 아니다.
+const QA_CONNECTED: readonly AccountSiteKey[] = ['hanyang'];
+const QA_FAKE_LINK = 'https://www.dbpia.co.kr/member/login?ret=%2Fpd';

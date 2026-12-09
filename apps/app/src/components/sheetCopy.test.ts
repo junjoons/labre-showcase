@@ -1,6 +1,7 @@
 // D-258: 시트를 새 행동 위계 API(action 하나 + 회색 cancel)로 옮겨도 문구는 한 글자도 바뀌지 않는다.
 // 렌더러가 없어 소스와 문구 상수를 글자 그대로 비교한다(스냅샷 파일 대신 기대 문구를 여기 적는다).
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AI_CONSENT } from '../features/onboarding/consent';
@@ -48,9 +49,23 @@ describe('시트 사용처는 모두 새 위계 API다', () => {
     }
   });
 
-  it('옛 API는 금고 RevokeSheet만 쓴다(금고 카드 D-260에서 옮김, 회색 취소로 그려진다)', () => {
-    const revoke = read('../features/vault/RevokeSheet.tsx');
-    expect(revoke).toMatch(/actionLabel="취소"/);
+  // 옛 API를 쓰던 금고 RevokeSheet는 D-619에서 옛 금고 화면과 함께 지웠다. 이제 어떤 시트도 옛 API를 쓰지 않는다.
+  it('옛 API(actionLabel)를 쓰는 BottomSheet가 없다(금고 RevokeSheet는 D-619에서 지움)', () => {
+    const dir = fileURLToPath(new URL('../', import.meta.url));
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(
+      (f) => f.endsWith('.tsx') && !f.includes('node_modules'),
+    );
+    expect(files.some((f) => f.endsWith('RevokeSheet.tsx'))).toBe(false);
+    let sheets = 0;
+    for (const f of files) {
+      const src = readFileSync(join(dir, f), 'utf8');
+      for (const part of src.split('<BottomSheet').slice(1)) {
+        sheets++;
+        const end = part.indexOf('</BottomSheet>');
+        expect(part.slice(0, end < 0 ? undefined : end), f).not.toMatch(/\bactionLabel=/);
+      }
+    }
+    expect(sheets).toBeGreaterThanOrEqual(Object.keys(SHEETS).length);
   });
 
   it('스크림은 닫지 않는다(되돌릴 수 없는 시트가 바깥 탭으로 닫히지 않음)', () => {

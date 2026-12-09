@@ -4,6 +4,7 @@
 //   -qaStepsSpeed N      실시간 재생 배속(기본 1)
 //   -qaStepsOpen 1       끝난 접힘 줄을 펼친 상태로 시작
 // 줄에는 코드가 쓴 사실만 둔다: 행의 문자열 칸은 닫힌 코드 모양(label·state)뿐이고 모델 글·도구 인자·학번은 없다.
+import { schoolLoginResultBody } from '../../../../../../packages/shared/src/index';
 import type { ApprovalRow, ChatSnapshot, MessageRow } from '../../../data/supabase/chatTypes';
 import type { WorkStepKind, WorkStepRow } from '../../../data/supabase/workSteps';
 
@@ -299,9 +300,8 @@ export function qaStepsSeconds(scene: QaStepsSceneNo): number[] {
   return [...new Set(all)].sort((a, b) => a - b);
 }
 
-/** 그 시점까지(at ≤ 시점)의 행·말풍선·대기 승인. 'end'는 전부. 행 id는 시각순 1부터. */
-export function stepsSnapshotAt(scene: QaStepsSceneNo, at: number | 'end'): ChatSnapshot {
-  const d = BUILD[scene]();
+/** 장면 데이터를 그 시점까지(at ≤ 시점)로 잘라 스냅샷으로. 'end'는 전부. 행 id는 시각순 1부터. */
+function snapshotOf(d: SceneData, at: number | 'end'): ChatSnapshot {
   const upto = (sec: number) => at === 'end' || sec <= at;
   // 행 id는 장면 전체에서 시각순(같은 시각은 적은 순)으로 1부터 매겨, 자르는 시점과 상관없이 같다.
   const workSteps: WorkStepRow[] = d.steps
@@ -320,6 +320,11 @@ export function stepsSnapshotAt(scene: QaStepsSceneNo, at: number | 'end'): Chat
   };
 }
 
+/** 그 시점까지(at ≤ 시점)의 행·말풍선·대기 승인. 'end'는 전부. 행 id는 시각순 1부터. */
+export function stepsSnapshotAt(scene: QaStepsSceneNo, at: number | 'end'): ChatSnapshot {
+  return snapshotOf(BUILD[scene](), at);
+}
+
 /** 고정 시각 장면: 스냅샷과 시계(nowMs)·펼침 여부. at이 없으면 null(실시간 재생). */
 export function qaStepsFixed(
   args: QaStepsArgs,
@@ -331,4 +336,199 @@ export function qaStepsFixed(
     nowMs: QA_STEPS_BASE_MS + Math.round(sec * 1000),
     open: args.open,
   };
+}
+
+// ---- D-621 -qaChatCard <이름>: 계정 연결 카드 장면(QA 빌드 전용, -qaRoute / 로 연다) ----
+// 고정 데이터·고정 시계. 가짜 값만 있다(실제 학생 데이터·실제 계정 없음). 카드·결과 행은 서버가 올린 것과 같은 모양이다.
+
+export const QA_CHAT_CARD_NAMES = [
+  'hanyang-connect',
+  'naver-connect',
+  'custom-connect',
+  'fix-password',
+  'saved',
+  'dismissed',
+  'expired',
+  // D-623 입력창 + 메뉴와 사이트 고르기 시트 장면(대화에 마감 이야기 둘, 메뉴·시트는 Composer가 연다)
+  'plus-menu',
+  'picker',
+  'picker-address',
+] as const;
+export type QaChatCardName = (typeof QA_CHAT_CARD_NAMES)[number];
+
+/** launch arg 읽기. 목록에 없는 이름이나 문자열이 아닌 값은 null이고 던지지 않는다 */
+export function readQaChatCard(get: (key: string) => unknown): QaChatCardName | null {
+  const v = get('qaChatCard');
+  return typeof v === 'string' && (QA_CHAT_CARD_NAMES as readonly string[]).includes(v)
+    ? (v as QaChatCardName)
+    : null;
+}
+
+const CARD_SCENE_NO: Record<QaChatCardName, number> = {
+  'hanyang-connect': 5,
+  'naver-connect': 6,
+  'custom-connect': 7,
+  'fix-password': 8,
+  saved: 9,
+  dismissed: 10,
+  expired: 11,
+  'plus-menu': 12,
+  picker: 13,
+  'picker-address': 14,
+};
+
+/** D-623 Composer가 여는 장면: 메뉴가 열린 채 / 시트 / 주소 입력 상태(가짜 링크가 입력됨) */
+export const QA_PICKER_SCENES = ['plus-menu', 'picker', 'picker-address'] as const;
+export type QaPickerScene = (typeof QA_PICKER_SCENES)[number];
+export const QA_PICKER_FAKE_LINK = 'https://www.dbpia.co.kr/member/login?ret=%2Fpd';
+
+export function readQaPickerScene(get: (key: string) => unknown): QaPickerScene | null {
+  const name = readQaChatCard(get);
+  return name !== null && (QA_PICKER_SCENES as readonly string[]).includes(name)
+    ? (name as QaPickerScene)
+    : null;
+}
+
+const cardId = (sceneNo: number): string => uuid(sceneNo * 100 + 90);
+const cardRef = (sceneNo: number): string => `school_login:${cardId(sceneNo)}`;
+const CARD_OPEN_UNTIL = '2026-12-08T01:30:00Z';
+
+const loginCard = (
+  sceneNo: number,
+  extra: Record<string, unknown>,
+  expiresAt = CARD_OPEN_UNTIL,
+) => ({
+  type: 'school_login',
+  card_id: cardId(sceneNo),
+  expires_at: expiresAt,
+  ...extra,
+});
+
+/** 학생 앱이 카드를 처리하고 올리는 결과 행(direction in). 말풍선으로는 그려지지 않는다 */
+const resultMsg = (sceneNo: number, result: 'saved' | 'cancelled', sec: number): TimedMessage => ({
+  sec,
+  msg: {
+    id: uuid(sceneNo * 100 + 80),
+    direction: 'in',
+    body: schoolLoginResultBody(result, 'hanyang'),
+    card: { type: 'school_login_result', card_id: cardId(sceneNo), result },
+    card_ref: `school_login_result:${cardId(sceneNo)}`,
+    read_at: iso(sec),
+  },
+});
+
+function cardSceneData(name: QaChatCardName): { data: SceneData; nowSec: number } {
+  const no = CARD_SCENE_NO[name];
+  const steps: TimedStep[] = [];
+  const add = mk(no, refOf(no), steps);
+  const messages: TimedMessage[] = [];
+  const scene = { steps, messages, approvals: [] } satisfies SceneData;
+  switch (name) {
+    case 'hanyang-connect':
+      add(1, 'student', 0.8, 'tool_call', 'read_lms');
+      add(1, 'student', 3.0, 'tool_result', 'read_lms', { state: 'error' });
+      add(1, 'student', 3.4, 'blocked', 'blocked.no_login_saved', {
+        state: 'waiting_student',
+        source: 'system',
+      });
+      messages.push(
+        studentMsg(no, '이번 주 과제 마감 알려줘'),
+        labreMsg(
+          no,
+          1,
+          5.2,
+          '학교 계정이 아직 연결되지 않아 과제를 못 읽었어요. 아래에서 한 번만 연결해 주세요.',
+        ),
+        labreMsg(no, 2, 5.5, '', loginCard(no, { site: 'hanyang' }), cardRef(no)),
+      );
+      return { data: scene, nowSec: 5.5 };
+    case 'naver-connect':
+      messages.push(
+        studentMsg(no, '네이버 계정 연결해줘'),
+        labreMsg(no, 1, 2.0, '아래에서 연결해 주세요.'),
+        labreMsg(no, 2, 2.3, '', loginCard(no, { site: 'naver', by: 'student' }), cardRef(no)),
+      );
+      return { data: scene, nowSec: 2.3 };
+    case 'custom-connect':
+      messages.push(
+        studentMsg(no, 'dbpia.co.kr 계정 연결해줘'),
+        labreMsg(no, 1, 2.0, '아래에서 연결해 주세요.'),
+        labreMsg(
+          no,
+          2,
+          2.3,
+          '',
+          loginCard(no, { site: 'custom', origin: 'https://dbpia.co.kr', by: 'student' }),
+          cardRef(no),
+        ),
+      );
+      return { data: scene, nowSec: 2.3 };
+    case 'fix-password':
+      add(1, 'student', 0.8, 'tool_call', 'search_lms');
+      add(1, 'student', 2.6, 'tool_result', 'search_lms', { state: 'ok', count: 12 });
+      add(1, 'student', 2.6, 'tool_call', 'open_lms');
+      add(1, 'student', 6.0, 'tool_result', 'open_lms', { state: 'error' });
+      add(1, 'student', 6.4, 'blocked', 'blocked.bad_password', {
+        state: 'waiting_student',
+        source: 'system',
+      });
+      messages.push(
+        studentMsg(no, MATERIAL_ASK),
+        labreMsg(
+          no,
+          1,
+          8.2,
+          '학교 비밀번호가 맞지 않아 로그인을 멈췄어요. 바꾸셨다면 새 비밀번호만 넣어 주세요.',
+        ),
+        labreMsg(
+          no,
+          2,
+          8.5,
+          '',
+          loginCard(no, { site: 'hanyang', variant: 'fix_password' }),
+          cardRef(no),
+        ),
+      );
+      return { data: scene, nowSec: 8.5 };
+    case 'saved':
+      messages.push(
+        studentMsg(no, '이번 주 과제 마감 알려줘'),
+        labreMsg(no, 1, 2.0, '학교 계정이 아직 연결되지 않았어요. 아래에서 한 번만 연결해 주세요.'),
+        labreMsg(no, 2, 2.3, '', loginCard(no, { site: 'hanyang' }), cardRef(no)),
+        resultMsg(no, 'saved', 12.0),
+      );
+      add(1, 'student', 13.0, 'tool_call', 'request_login');
+      add(1, 'student', 15.0, 'tool_result', 'request_login', { state: 'ok' });
+      add(1, 'student', 15.0, 'tool_call', 'check_deadlines');
+      return { data: scene, nowSec: 15.0 };
+    case 'dismissed':
+      messages.push(
+        studentMsg(no, '이번 주 과제 마감 알려줘'),
+        labreMsg(no, 1, 2.0, '학교 계정이 아직 연결되지 않았어요. 아래에서 한 번만 연결해 주세요.'),
+        labreMsg(no, 2, 2.3, '', loginCard(no, { site: 'hanyang' }), cardRef(no)),
+        resultMsg(no, 'cancelled', 9.0),
+      );
+      return { data: scene, nowSec: 9.0 };
+    case 'expired':
+      messages.push(
+        studentMsg(no, '이번 주 과제 마감 알려줘'),
+        labreMsg(no, 1, 2.0, '학교 계정이 아직 연결되지 않았어요. 아래에서 한 번만 연결해 주세요.'),
+        labreMsg(no, 2, 2.3, '', loginCard(no, { site: 'hanyang' }, iso(600)), cardRef(no)),
+      );
+      return { data: scene, nowSec: 900 };
+    case 'plus-menu':
+    case 'picker':
+    case 'picker-address':
+      messages.push(
+        studentMsg(no, '이번 주 마감 알려줘'),
+        labreMsg(no, 1, 2.0, '이번 주 마감은 3건이에요. 회로이론 퀴즈가 가장 급해요.'),
+      );
+      return { data: scene, nowSec: 2.0 };
+  }
+}
+
+/** -qaChatCard 장면: 스냅샷과 고정 시계(nowMs). 시계는 카드 만료·'한 일' 시간 계산에 쓰인다 */
+export function qaChatCardFixed(name: QaChatCardName): { snap: ChatSnapshot; nowMs: number } {
+  const { data, nowSec } = cardSceneData(name);
+  return { snap: snapshotOf(data, 'end'), nowMs: QA_STEPS_BASE_MS + Math.round(nowSec * 1000) };
 }

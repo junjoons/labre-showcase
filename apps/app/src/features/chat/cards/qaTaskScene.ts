@@ -28,9 +28,9 @@ const snap = (t: TaskRow): ChatSnapshot => ({
   approvals: [],
 });
 
-const TASK_STEPS_MSG_ID = '<가림:uuid-13>';
-const TASK_STEPS_TASK_ID = '<가림:uuid-14>';
-const TASK_STEPS_TURN_ID = '<가림:uuid-15>';
+const TASK_STEPS_MSG_ID = '<가림:uuid-14>';
+const TASK_STEPS_TASK_ID = '<가림:uuid-15>';
+const TASK_STEPS_TURN_ID = '<가림:uuid-16>';
 
 function taskStepsScene(): ChatSnapshot {
   const now = Date.now();

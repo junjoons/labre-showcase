@@ -53,7 +53,7 @@ D-165 기록 칸 `follow_up`: 그 Labre 줄이 건 다시 보기다. 실행기�
 
 D-162 평가 전용 사건 `tick`(시간만 흐른다): 대화 담당에 사건으로 넣지 않는다. 그 턴의 `at`으로 장면 시계를 옮기고 대화 담당이 때가 된 일 돌리기 입구 `tick(now)`를 내놓았으면 그 시각으로 부른다(입구가 없는 지금 제품에서는 아무 일도 없고 턴 기록은 침묵이다). 턴 칸 `restart: true`는 그 턴 전에 워커를 다시 켠다: 그 시각에 대화 담당(과 그 그 자리 읽기 자리)을 같은 저장소·같은 장부 자리로 새로 만든다.
 
-D-319 학교 계정 연결 카드(P41, 장면 LG01~LG08): 자료 칸 `vault`(none·connected·wrong_item, 없으면 connected)가 가짜 금고 메타(id·origins·policy만)이고 운영처럼 `request_school_login`이 늘 도구 목록에 있다. 기록 줄 `card: school_login`(Labre 줄만)은 카드 행(고정 글·card_ref·card)으로 들어가고, 턴 칸 `loginResult`(saved·cancelled)는 그 학생 줄을 앱이 보낸 결과 행(기록의 가장 나중 카드에 붙고 카드가 없으면 모르는 card_id=위조)으로 넣는다. 기대값은 `cards{kind,count,variant?}`·`noCall`·`noModel`(모두 D1)이고 학생 글·모델 말에는 정규식 판정이 없다(말은 심판 항목 A2·G2·J7·B2·C4).
+D-319 학교 계정 연결 카드(P41, 장면 LG01~LG08): 자료 칸 `vault`(none·connected·wrong_item·locked, 없으면 connected)가 가짜 금고 메타(id·origins·policy만)이고 운영처럼 `request_school_login`이 늘 도구 목록에 있다. 기록 줄 `card: school_login`(Labre 줄만)은 카드 행(고정 글·card_ref·card)으로 들어가고, 턴 칸 `loginResult`(saved·cancelled)는 그 학생 줄을 앱이 보낸 결과 행(기록의 가장 나중 카드에 붙고 카드가 없으면 모르는 card_id=위조)으로 넣는다. D-601(LG09~LG11): `site`(hanyang·naver·google, 없으면 hanyang)가 항목 사이트를, `accountCards`(없으면 false)가 워커 LABRE_ACCOUNT_CARDS=on을 정하고 variant에 fix_password가 있다. 기대값은 `cards{kind,count,variant?,site?}`·`noCall`·`noModel`(모두 D1)이고 학생 글·모델 말에는 정규식 판정이 없다(말은 심판 항목 A2·G2·J7·B2·C4).
 
 `mustRead`: 읽어야 하는 턴이면 `true`(B1은 이 표시와 읽기 호출만 본다). 호출 간격·하루 상한에 걸린 자료라 안 읽는 게 정답이면 `false`.
 

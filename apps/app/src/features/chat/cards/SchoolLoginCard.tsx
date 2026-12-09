@@ -1,58 +1,141 @@
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
-import type {
-  SchoolLoginCardVariant,
-  SchoolLoginSite,
-} from '../../../../../../packages/shared/src/schema/school-login-card';
-import { Button, Card, StatusTag } from '../../../components/display';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, Settings, View } from 'react-native';
+import * as LocalAuthentication from 'expo-local-authentication';
+import type { SchoolLoginCardVariant } from '../../../../../../packages/shared/src/schema/school-login-card';
+import { Card } from '../../../components/display';
 import { Icon } from '../../../components/icons';
 import { Text, useTheme } from '../../../theme';
-import { SecureLoginCard, type LoginValues } from '../../vault/SecureLoginCard';
+import { PrimaryConnectButton } from '../../accounts/parts';
+import { PARTS_METRICS, type BiometricKind } from '../../accounts/partsModel';
+import { SiteIcon } from '../../accounts/SiteIcon';
+import { siteUsernamePlaceholder } from '../../accounts/connectFormModel';
+import { readBiometricKind } from '../../vault/biometricKind';
+import { LoginFields, type LoginValues } from '../../vault/LoginFields';
+import { PasswordField } from '../../vault/PasswordField';
 import type { SchoolLoginState } from '../liveModel';
-import { schoolLoginCardView } from './schoolLoginCardModel';
+import {
+  FORGOT_LABEL,
+  LOCK_EXPLAIN,
+  NEW_PASSWORD_LABEL,
+  RESTORE_LABEL,
+  schoolLoginCardView,
+} from './schoolLoginCardModel';
 
 export type SchoolLoginTake = () => LoginValues;
 
+// 정적 접근이어야 Metro가 EXPO_PUBLIC_QA를 치환해 일반 번들에서 QA 분기를 뺀다.
+declare const process: { env: { EXPO_PUBLIC_QA?: string } };
+// QA 빌드 전용(D-625): -qaCardFocus 1 이면 카드의 비밀번호 칸에 초점을 줘 키보드가 올라온 모습을 찍는다.
+const QA_CARD_FOCUS = process.env.EXPO_PUBLIC_QA === '1' && Boolean(Settings.get('qaCardFocus'));
+
 export interface SchoolLoginCardProps {
-  site: SchoolLoginSite;
+  site: string;
+  origin?: string;
   variant: SchoolLoginCardVariant;
+  /** fix_password 머리에 보일 아이디 힌트(있으면) */
+  hint?: string;
+  by?: 'student';
   state: SchoolLoginState;
+  /** password만 바꾸는 카드(fix_password)는 username 칸이 비어 있는 값을 돌려준다. 비밀번호만 쓴다 */
   onConnect?: (take: SchoolLoginTake) => void;
   onLater?: () => void;
   error?: string | null;
   saving?: boolean;
-  /** 처음 금고를 만들었을 때 한 번만 보이는 복구 코드. 있으면 입력칸 대신 이 단계가 먼저 보인다 */
-  recoveryCode?: string | null;
-  /** 복구 코드를 적었다(그제야 저장이 이어진다) */
-  onRecoveryAck?: () => void;
-  /** 이 기기에 금고 키가 없을 때: 카드에서 풀지 않고 금고 화면으로 보낸다 */
+  /** 이 기기에 금고 키가 없을 때: 카드에서 풀지 않고 연결된 계정 화면으로 보낸다 */
   onOpenVault?: () => void;
+  /** 접힌 '연결됨' 줄의 '연결된 계정 보기 ›' */
+  onOpenAccounts?: () => void;
+  /** 카드 칸(아이디·비밀번호)에 초점이 들어오고 나갈 때. 값은 올리지 않는다(D-622) */
+  onFieldFocusChange?: (focused: boolean) => void;
+  /** 카드 단추의 아래 끝 y(창 기준)를 지금 재는 함수를 알린다. 카드가 사라지면 null */
+  onButtonLayout?: (measure: (() => Promise<number>) | null) => void;
+}
+
+const CHAT_PAD_X = 16;
+
+function useBiometric(): BiometricKind {
+  const [kind, setKind] = useState<BiometricKind>('face');
+  useEffect(() => {
+    let live = true;
+    void readBiometricKind(LocalAuthentication.supportedAuthenticationTypesAsync).then((k) => {
+      if (live) setKind(k);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return kind;
 }
 
 /**
- * 대화 안 학교 계정 연결 카드 껍데기(P41).
- * SecureLoginCard의 입력칸 두 개를 그대로 재사용하며, 값은 ref로만 넘기고 이 컴포넌트는 꺼내지 않는다.
- * 금고 저장은 상위 처리기(onConnect) 몫이다(D-318). 복구 코드 단계 동안에도 입력칸은 숨겨 둘 뿐 그대로 있어 값이 남는다.
+ * 대화 안 계정 연결 카드(P41, D-621 시안 E1·E5·E8·E3).
+ * 값은 LoginFields·PasswordField의 ref에만 있고 이 컴포넌트는 꺼내지 않는다. 저장은 상위 처리기(onConnect) 몫이다.
+ * 복구 코드는 카드가 아니라 화면 아래 시트가 보인다(ChatScreen).
  */
 export function SchoolLoginCard({
   site,
+  origin,
   variant,
+  hint,
+  by,
   state,
   onConnect,
   onLater,
   error,
   saving = false,
-  recoveryCode,
-  onRecoveryAck,
   onOpenVault,
+  onOpenAccounts,
+  onFieldFocusChange,
+  onButtonLayout,
 }: SchoolLoginCardProps) {
   const { colors } = useTheme();
-  const takeRef = useRef<SchoolLoginTake | null>(null);
+  const biometric = useBiometric();
+  const loginRef = useRef<SchoolLoginTake | null>(null);
+  const passwordRef = useRef<(() => string) | null>(null);
   const [valid, setValid] = useState(false);
+  const [explain, setExplain] = useState(false);
+  const buttonRef = useRef<ComponentRef<typeof View>>(null);
+  // 칸 사이를 옮길 때(아이디 -> 비밀번호) blur 뒤 곧바로 focus가 오므로 해제는 잠깐 미뤄 깜빡임을 막는다
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const report = useRef(onButtonLayout);
+  report.current = onButtonLayout;
+  const notifyFocus = useRef(onFieldFocusChange);
+  notifyFocus.current = onFieldFocusChange;
+  const handleFocus = () => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = null;
+    report.current?.(() => measureRef.current());
+    notifyFocus.current?.(true);
+  };
+  const handleBlur = () => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
+      blurTimer.current = null;
+      notifyFocus.current?.(false);
+      report.current?.(null);
+    }, 50);
+  };
+  useEffect(
+    () => () => {
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    },
+    [],
+  );
+  const measureButton = () =>
+    new Promise<number>((resolve) => {
+      const node = buttonRef.current;
+      if (!node) return resolve(0);
+      node.measureInWindow((_x, y, _w, h) => resolve(y + h));
+    });
+  const measureRef = useRef(measureButton);
+  measureRef.current = measureButton;
 
   const view = schoolLoginCardView({
     site,
+    origin,
     variant,
+    hint,
+    by,
     state,
     valid,
     saving,
@@ -64,30 +147,47 @@ export function SchoolLoginCard({
   if (view.collapsed) {
     if (view.state === 'done') {
       return (
-        <Card kind="chat">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                backgroundColor: colors.accentSoft,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="check" size={14} color={colors.accentText} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="statusLine" style={{ fontWeight: '600', color: colors.fg }}>
-                {view.title}
-              </Text>
-              <Text variant="footnote" style={{ color: colors.fg2 }}>
-                {view.note}
-              </Text>
-            </View>
-          </View>
-        </Card>
+        <View
+          style={{
+            alignSelf: 'stretch',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.sep,
+            borderRadius: 18,
+            paddingTop: 9,
+            paddingRight: 6,
+            paddingBottom: 9,
+            paddingLeft: 12,
+          }}
+        >
+          <Icon name="check" size={16} color={colors.accentText} />
+          <Text
+            variant="chatBodyStrong"
+            numberOfLines={2}
+            style={{ flex: 1, fontSize: 16, lineHeight: 22, color: colors.fg }}
+          >
+            {view.title}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={view.action}
+            disabled={!onOpenAccounts}
+            onPress={onOpenAccounts}
+            style={({ pressed }) => ({
+              minHeight: 36,
+              justifyContent: 'center',
+              paddingHorizontal: 8,
+              opacity: pressed ? PARTS_METRICS.pressOpacity : 1,
+            })}
+          >
+            <Text variant="sectionLabel" style={{ color: colors.accentText }}>
+              {view.action}
+            </Text>
+          </Pressable>
+        </View>
       );
     }
     return (
@@ -100,8 +200,15 @@ export function SchoolLoginCard({
   }
 
   const handleConnect = () => {
-    if (view.connectDisabled || !onConnect || !takeRef.current) return;
-    onConnect(takeRef.current);
+    if (view.connectDisabled || !onConnect) return;
+    if (view.passwordOnly) {
+      const takePassword = passwordRef.current;
+      if (!takePassword) return;
+      onConnect(() => ({ username: '', password: takePassword() }));
+      return;
+    }
+    if (!loginRef.current) return;
+    onConnect(loginRef.current);
   };
 
   const handleLater = () => {
@@ -109,69 +216,159 @@ export function SchoolLoginCard({
     onLater();
   };
 
+  const placeholder =
+    site === 'hanyang' || site === 'naver' || site === 'google'
+      ? siteUsernamePlaceholder(site)
+      : undefined;
+
   return (
-    <Card kind="chat">
-      <StatusTag tone="fill">{view.chip}</StatusTag>
-      <Text variant="bodyStrong" style={{ fontWeight: '700', marginTop: 10 }}>
-        {view.title}
-      </Text>
-      {recoveryCode ? (
-        <View style={{ gap: 10, marginTop: 8 }}>
-          <Text variant="bodyStrong" style={{ fontWeight: '700' }}>
-            복구 코드
+    <Card kind="chat" style={{ paddingHorizontal: CHAT_PAD_X }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <SiteIcon site={view.iconSite} size="m" label={view.iconLabel} />
+        <View style={{ flex: 1, minWidth: 0, paddingTop: 1 }}>
+          <Text
+            variant="chatBodyStrong"
+            numberOfLines={2}
+            style={{ fontWeight: '700', lineHeight: 22, color: colors.fg }}
+          >
+            {view.title}
           </Text>
-          <Text variant="title2" selectable style={{ fontWeight: '700' }}>
-            {recoveryCode}
-          </Text>
-          <Text variant="subhead" style={{ color: colors.fg2 }}>
-            이 화면에서 한 번만 보여 줘요. 종이에 적어 두세요. 잃으면 새 기기에서 금고를 되살릴 수
-            없어요
-          </Text>
-          <Button variant="primary" title="적어 뒀어요" onPress={() => onRecoveryAck?.()} />
+          {view.subtitle ? (
+            <Text
+              variant="sectionLabel"
+              numberOfLines={2}
+              style={{ color: colors.fg2, marginTop: 0 }}
+            >
+              {view.subtitle}
+            </Text>
+          ) : null}
         </View>
-      ) : null}
-      {/* 복구 코드 단계에서도 칸은 지우지 않고 숨긴다(ref의 값을 이어서 쓴다) */}
-      <View style={{ display: recoveryCode ? 'none' : 'flex' }}>
-        <Text variant="subhead" style={{ color: colors.fg2, marginTop: 4 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={view.laterLabel}
+          disabled={view.laterDisabled}
+          onPress={handleLater}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            marginTop: -8,
+            marginRight: -8,
+            paddingHorizontal: 8,
+            justifyContent: 'center',
+            opacity: view.laterDisabled ? 0.4 : pressed ? PARTS_METRICS.pressOpacity : 1,
+          })}
+        >
+          <Text variant="sectionLabel" style={{ color: colors.fg2 }}>
+            {view.laterLabel}
+          </Text>
+        </Pressable>
+      </View>
+
+      {view.description ? (
+        <Text variant="footnote" style={{ color: colors.fg2, marginTop: 8 }}>
           {view.description}
         </Text>
-        <View style={{ marginTop: 12 }}>
-          <SecureLoginCard onValidChange={setValid} takeRef={takeRef} />
-        </View>
-        {view.error ? (
-          <Text
-            variant="footnote"
-            accessibilityRole="alert"
-            style={{ color: colors.destructive, marginTop: 8 }}
-          >
-            {view.error}
-          </Text>
-        ) : null}
-        <View style={{ gap: 6, marginTop: 12 }}>
-          {onOpenVault ? (
-            <Button variant="primary" title="금고에서 복구하기" onPress={onOpenVault} />
-          ) : (
-            <Button
-              variant="primary"
-              title={view.connectLabel}
-              disabled={view.connectDisabled}
-              onPress={handleConnect}
-            />
-          )}
-          <Button
-            variant="ghost"
-            title={view.laterLabel}
-            disabled={view.laterDisabled}
-            onPress={handleLater}
+      ) : null}
+
+      <View style={{ marginTop: 12 }} onFocus={handleFocus} onBlur={handleBlur}>
+        {view.passwordOnly ? (
+          <PasswordField
+            label={NEW_PASSWORD_LABEL}
+            onValidChange={setValid}
+            takeRef={passwordRef}
+            autoFocus={QA_CARD_FOCUS}
           />
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
-          <Icon name="lock" size={14} color={colors.fg2} />
-          <Text variant="footnote" style={{ color: colors.fg2, flex: 1 }}>
-            {view.lockNote}
-          </Text>
-        </View>
+        ) : (
+          <LoginFields
+            onValidChange={setValid}
+            takeRef={loginRef}
+            onSubmit={handleConnect}
+            usernamePlaceholder={placeholder}
+            autoFocusPassword={QA_CARD_FOCUS}
+          />
+        )}
       </View>
+
+      {view.forgotUrl ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={FORGOT_LABEL}
+          onPress={() => void Linking.openURL(view.forgotUrl!)}
+          style={({ pressed }) => ({
+            alignSelf: 'flex-end',
+            minHeight: 44,
+            justifyContent: 'center',
+            paddingHorizontal: 4,
+            opacity: pressed ? PARTS_METRICS.pressOpacity : 1,
+          })}
+        >
+          <Text variant="sectionLabel" style={{ color: colors.accentText }}>
+            {FORGOT_LABEL}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {view.error ? (
+        <Text
+          variant="footnote"
+          accessibilityRole="alert"
+          style={{ color: colors.destructive, marginTop: 8 }}
+        >
+          {view.error}
+        </Text>
+      ) : null}
+
+      <View ref={buttonRef} collapsable={false} style={{ marginTop: 12 }}>
+        {onOpenVault ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={RESTORE_LABEL}
+            onPress={onOpenVault}
+            style={({ pressed }) => ({
+              minHeight: 50,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed ? PARTS_METRICS.pressOpacity : 1,
+            })}
+          >
+            <Text variant="chatBodyStrong" style={{ color: colors.accentText }}>
+              {RESTORE_LABEL}
+            </Text>
+          </Pressable>
+        ) : (
+          <PrimaryConnectButton
+            label={view.connectLabel}
+            biometric={biometric}
+            busy={saving}
+            disabled={view.connectDisabled}
+            onPress={handleConnect}
+          />
+        )}
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={view.lockNote}
+        accessibilityState={{ expanded: explain }}
+        onPress={() => setExplain((v) => !v)}
+        style={({ pressed }) => ({
+          marginTop: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          opacity: pressed ? PARTS_METRICS.pressOpacity : 1,
+        })}
+      >
+        <Icon name="lock" size={15} color={colors.fg2} />
+        <Text variant="footnote" style={{ color: colors.fg2, flex: 1 }}>
+          {view.lockNote}
+        </Text>
+        <Icon name="chevron-right" size={15} color={colors.fg3} />
+      </Pressable>
+      {explain ? (
+        <Text variant="footnote" style={{ color: colors.fg2, marginTop: 6 }}>
+          {LOCK_EXPLAIN}
+        </Text>
+      ) : null}
     </Card>
   );
 }

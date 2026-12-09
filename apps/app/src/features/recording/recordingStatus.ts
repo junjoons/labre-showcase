@@ -41,6 +41,9 @@ export function statusLine(upload: UploadState | undefined, row: RecordingRow | 
         return line('오늘 받아쓰기 한도를 넘었어요 · 내일 이어서 받아써요', 'warn');
       if (row.errorCode === 'stt_points_exhausted' || row.errorCode === 'stt_total_cap')
         return line('받아쓰기가 잠시 멈췄어요 · 다시 열리면 이어서 해요', 'warn');
+      if (row.errorCode === 'stt_cap_week')
+        return line('이번 주 받아쓰기 한도를 넘었어요 · 월요일에 이어서 받아써요', 'warn');
+      if (row.errorCode === 'stt_ended') return line('체험 기간이 끝나 받아쓰지 않아요', 'warn');
       return line('확인 중');
     case 'verifying':
       return line('확인 중');

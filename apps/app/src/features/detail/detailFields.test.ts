@@ -483,6 +483,93 @@ describe('detailView(D-524 시안 상태별 모델)', () => {
     expect(unknown.fields[0]?.value).toBe('12/10(목)');
   });
 
+  it('범위·챙길 것 줄은 언제 줄 바로 뒤에, 값이 있을 때만 그 순서로 나온다(D-578)', () => {
+    const base = {
+      summaryWhat: '기말고사',
+      summaryWhere: '1공학관 208호',
+      source: '학과' as const,
+      itemKind: undefined,
+      ymd: '2026-12-10',
+      time: '16:00',
+      endTime: '17:10',
+    };
+    const when = {
+      label: '언제',
+      value: '12/10(목) 16:00–17:10',
+      tag: { text: 'D-3', tone: 'fill' },
+    };
+    const scope = '30–41장 (31·34·40장 빼고)';
+    const bring = '학생증. 계산기·스마트워치는 못 가져가요';
+
+    const both = detailView(
+      makeDeadline({ ...base, summaryScope: scope, summaryBring: bring }),
+      NOW,
+      SYNC,
+    );
+    expect(both.fields.map((f) => f.label)).toEqual([
+      '무엇을',
+      '어디에',
+      '언제',
+      '범위',
+      '챙길 것',
+    ]);
+    expect(both.fields[2]).toEqual(when);
+    expect(both.fields[3]).toEqual({ label: '범위', value: scope });
+    expect(both.fields[4]).toEqual({ label: '챙길 것', value: bring });
+
+    const onlyScope = detailView(makeDeadline({ ...base, summaryScope: scope }), NOW, SYNC);
+    expect(onlyScope.fields.map((f) => f.label)).toEqual(['무엇을', '어디에', '언제', '범위']);
+
+    const onlyBring = detailView(makeDeadline({ ...base, summaryBring: bring }), NOW, SYNC);
+    expect(onlyBring.fields.map((f) => f.label)).toEqual(['무엇을', '어디에', '언제', '챙길 것']);
+
+    const none = detailView(makeDeadline({ ...base }), NOW, SYNC);
+    expect(none.fields.map((f) => f.label)).toEqual(['무엇을', '어디에', '언제']);
+
+    const blank = detailView(
+      makeDeadline({ ...base, summaryScope: '   ', summaryBring: '\n ' }),
+      NOW,
+      SYNC,
+    );
+    expect(blank.fields.map((f) => f.label)).toEqual(['무엇을', '어디에', '언제']);
+
+    // 앞뒤 공백만 다듬고 다른 가공은 없다
+    const trimmed = detailView(
+      makeDeadline({ ...base, summaryScope: `  ${scope}  `, summaryBring: ` ${bring} ` }),
+      NOW,
+      SYNC,
+    );
+    expect(trimmed.fields[3]?.value).toBe(scope);
+    expect(trimmed.fields[4]?.value).toBe(bring);
+  });
+
+  it('범위·챙길 것은 낸 과제·마감일 없는 과제·지난 안 낸 과제에서도 보이고 언제 줄은 그대로다(D-578)', () => {
+    const extra = { summaryScope: '3장 전체', summaryBring: '학생증' };
+    const tail = [
+      { label: '범위', value: '3장 전체' },
+      { label: '챙길 것', value: '학생증' },
+    ];
+    const cases = [
+      { over: { submitted: true, submittedAt: '2026-12-07T01:00:00.000Z' } },
+      { over: { undated: true } },
+      { over: { ymd: '2026-12-05', time: '23:59' } },
+    ];
+    for (const c of cases) {
+      const without = detailView(makeDeadline({ ...c.over }), NOW, SYNC);
+      const withExtra = detailView(makeDeadline({ ...c.over, ...extra }), NOW, SYNC);
+      const whenIdx = withExtra.fields.findIndex((f) => f.label.startsWith('언제'));
+      expect(whenIdx).toBeGreaterThanOrEqual(0);
+      expect(withExtra.fields[whenIdx]).toEqual(without.fields[whenIdx]);
+      expect(withExtra.fields.slice(whenIdx + 1)).toEqual(tail);
+      expect(without.fields.slice(whenIdx + 1)).toEqual([]);
+    }
+  });
+
+  it('알림 상세에는 범위·챙길 것 줄이 생기지 않는다(D-578)', () => {
+    const v = detailView(makeReminder(), NOW, SYNC);
+    expect(v.fields.map((f) => f.label)).toEqual(['알려 줄 것', '언제', '만든 곳']);
+  });
+
   it('알림 상세(한 번·반복·마감 전): 3칸·info 출처·회색 알림·루틴 버튼·신고 불가', () => {
     const once = detailView(makeReminder({ trigger: 'once' }), NOW, SYNC);
     expect(once).toEqual({

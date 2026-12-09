@@ -184,10 +184,8 @@ describe('QA 장면(D-243)', () => {
   });
   it('orderDone: 결과 카드 목록, 진행 중 작업 카드에 단계 목록 없음(D-262)', () => {
     const items = scene('orderDone');
-    expect(items.find((i) => i.kind === 'result')).toMatchObject({
-      title: '교내장학 신청서를 냈어요. 접수 확인 메일은 내일 온대요.',
-      done: [{ ok: true }, { ok: false }],
-    });
+    // D-639: 결과 카드 비표시
+    expect(items.find((i) => i.kind === 'result')).toBeUndefined();
     const task = items.find((i) => i.kind === 'task');
     expect(task).toBeDefined();
     expect(task && 'steps' in task).toBe(false);

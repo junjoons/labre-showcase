@@ -1,6 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  QA_ACCOUNTS_ROW_SCENES,
+  qaAccountsRowInput,
+  readQaAccountsRow,
+  readQaSettingsScroll,
+  readQaSettingsScrollY,
+} from './qaSettingsScene';
+import { accountsRowView } from './sections/model';
 
 // D-250: 설정 화면은 실제 동작과 이어진 줄만 그린다. 화면 렌더러가 없어 소스로 확인한다.
 const at = (f: string) => fileURLToPath(new URL(f, import.meta.url));
@@ -78,7 +86,7 @@ describe('설정 화면: 남은 줄은 누르면 무엇인가 되거나 실제 �
   });
 });
 
-describe('설정 화면: 오늘 사용량 카드(D-252, D-259 시안)', () => {
+describe('설정 화면: 이번 주 사용량 카드(D-252, D-259 시안)', () => {
   const card = readFileSync(at('./UsageCard.tsx'), 'utf8');
   it('프로필 바로 아래 묶음으로 그린다', () => {
     expect(src).toContain('usage: <UsageCard />');
@@ -100,7 +108,7 @@ describe('설정 화면: 오늘 사용량 카드(D-252, D-259 시안)', () => {
   it('공용 Card를 쓰고 화면에 들어올 때마다 다시 읽는다', () => {
     expect(card).toContain('<Card');
     expect(card).toMatch(/useIsFocused\(\)/);
-    expect(card).toContain('getUsageToday()');
+    expect(card).toContain('getUsageWeek()');
   });
   it('카드 소스에 돈 액수 글자가 없다', () => {
     expect(card).not.toMatch(/\$\{?[0-9]|달러|USD|KRW|원\b/);
@@ -149,5 +157,96 @@ describe('설정 화면 문구와 끝 여백(D-253)', () => {
   });
   it('맨 아래 문의하기가 탭 바에 가리지 않게 탭 바 높이만큼 끝 여백을 둔다', () => {
     expect(src).toContain('paddingBottom: TAB_BAR_CLEARANCE + 4');
+  });
+});
+
+describe('설정 연결된 계정 줄(D-616)', () => {
+  it('연결된 계정 줄이 SiteStack·accountsRowView·읽기 전용 조회만 쓰고 /settings/vault로 이동한다', () => {
+    expect(src).toContain('accountsRowView(');
+    expect(src).toContain('<SiteStack sites={view.siteKeys} />');
+    expect(src).toContain('label={R.connect[1].label}');
+    expect(src).toContain("router.push('/settings/vault')");
+    expect(src).toContain('getStoppedAt');
+    expect(src).toContain('getIdHints');
+    expect(src).toContain('colors.chgFg');
+    expect(src).toContain('colors.chkFg');
+    // 비밀·키·Face ID를 건드리는 메서드는 호출하지 않는다.
+    for (const forbidden of [
+      'ensureMasterKey',
+      'restoreMasterKey',
+      'addLogin',
+      'connectLogin',
+      'changePassword',
+      'regrant',
+      'rotateRecoveryCode',
+    ]) {
+      expect(src).not.toContain(forbidden);
+    }
+  });
+
+  it('QA 장면 모듈은 EXPO_PUBLIC_QA === "1" 정적 분기로만 require하고 일반 번들에 섞이지 않는다', () => {
+    expect(src).toMatch(
+      /process\.env\.EXPO_PUBLIC_QA === '1'[\s\S]*require\(['"]\.\/qaSettingsScene['"]\)/,
+    );
+    expect(src).not.toMatch(/^import\s+(?!type\b)[^\n]*from\s+['"]\.\/qaSettingsScene['"]/m);
+    const qaSrc = readFileSync(at('./qaSettingsScene.ts'), 'utf8');
+    expect(qaSrc).not.toMatch(/features\/vault|\.\.\/vault/);
+  });
+
+  it('-qaAccountsRow launch arg 5개 장면을 읽고 알 수 없는 값은 null을 돌려준다', () => {
+    const args = (m: Record<string, unknown>) => (k: string) => m[k];
+    expect(QA_ACCOUNTS_ROW_SCENES).toEqual(['empty', 'ok', 'password', 'check', 'stopped']);
+    for (const scene of QA_ACCOUNTS_ROW_SCENES) {
+      expect(readQaAccountsRow(args({ qaAccountsRow: scene }))).toBe(scene);
+    }
+    expect(readQaAccountsRow(args({}))).toBeNull();
+    expect(readQaAccountsRow(args({ qaAccountsRow: '' }))).toBeNull();
+    expect(readQaAccountsRow(args({ qaAccountsRow: 'unknown' }))).toBeNull();
+    expect(readQaAccountsRow(args({ qaAccountsRow: 1 }))).toBeNull();
+    expect(readQaSettingsScroll(args({ qaSettingsScroll: '1' }))).toBe(true);
+    expect(readQaSettingsScroll(args({ qaSettingsScroll: '0' }))).toBe(false);
+    // D-617: SE에서 연결된 계정 줄이 탭 막대에 가려 -qaSettingsScrollY <pt>로 그만큼만 내린다.
+    expect(readQaSettingsScrollY(args({ qaSettingsScrollY: '220' }))).toBe(220);
+    expect(readQaSettingsScrollY(args({ qaSettingsScrollY: 220 }))).toBe(220);
+    expect(readQaSettingsScrollY(args({}))).toBe(0);
+    expect(readQaSettingsScrollY(args({ qaSettingsScrollY: '-5' }))).toBe(0);
+    expect(readQaSettingsScrollY(args({ qaSettingsScrollY: 'abc' }))).toBe(0);
+  });
+
+  it('각 QA 장면의 가짜 항목이 accountsRowView에서 시안 문구·톤·아이콘 개수로 계산된다', () => {
+    const viewOf = (scene: (typeof QA_ACCOUNTS_ROW_SCENES)[number]) => {
+      const data = qaAccountsRowInput(scene);
+      return accountsRowView(data.items, {
+        hints: data.hints,
+        stoppedAt: data.stoppedAt,
+        nowMs: data.nowMs,
+      });
+    };
+
+    expect(viewOf('empty')).toEqual({
+      text: '학교 계정 연결하기',
+      tone: 'secondary',
+      siteKeys: [],
+    });
+    expect(viewOf('ok')).toEqual({
+      text: '3개 연결됨',
+      tone: 'secondary',
+      siteKeys: ['hanyang', 'naver', 'google'],
+    });
+    expect(viewOf('password')).toEqual({
+      text: '네이버 비밀번호 확인이 필요해요',
+      tone: 'changed',
+      siteKeys: ['hanyang', 'naver', 'google'],
+    });
+    expect(viewOf('check')).toEqual({
+      text: '구글 자동 로그인을 다시 켜 주세요',
+      tone: 'check',
+      siteKeys: ['hanyang', 'naver', 'google'],
+    });
+    expect(viewOf('stopped')).toEqual({
+      text: '자동 로그인 멈춤',
+      tone: 'secondary',
+      siteKeys: ['hanyang', 'naver', 'google'],
+    });
   });
 });

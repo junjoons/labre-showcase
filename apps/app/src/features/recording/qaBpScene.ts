@@ -44,9 +44,9 @@ export function readQaLive(get: (key: string) => unknown): boolean {
 }
 
 /** 시안 B+ QA 장면용 고정 UUID(기기 manifest 전용, 서버 행 없음). */
-export const BP_IDLE_NOCOURSE_ID = '<가림:uuid-18>';
-export const BP_LIVE_ID = '<가림:uuid-19>';
-export const BP_DONE_ID = '<가림:uuid-20>';
+export const BP_IDLE_NOCOURSE_ID = '<가림:uuid-20>';
+export const BP_LIVE_ID = '<가림:uuid-21>';
+export const BP_DONE_ID = '<가림:uuid-22>';
 
 /** 정지 파형에 미리 채울 고리 표본 수(41개 초과, LevelRing 기본 용량 96 이하). */
 export const BP_RING_BARS = 64;

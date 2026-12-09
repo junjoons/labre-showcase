@@ -61,6 +61,8 @@ const PROTO_SEED: readonly MockSeedItem[] = [
     summaryTitle: '과목A 기말고사',
     summaryWhat: '기말고사',
     summaryWhere: '1공학관 208호 · 305호 (이름순으로 나뉨)',
+    summaryScope: '30–41장 (31·34·40장 빼고)',
+    summaryBring: '학생증. 계산기·스마트워치는 못 가져가요',
     ymd: '2026-12-10',
     time: '16:00',
     endTime: '17:10',

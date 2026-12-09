@@ -48,6 +48,7 @@ import { ResultCard } from './cards/ResultCard';
 import { TaskCard } from './cards/TaskCard';
 import { approvalReply, type ApprovalScope } from './cards/taskCardModel';
 import { Bubble, DateDivider, SystemChip } from './Bubble';
+import { connectedSiteKeysOf } from './accountPickerModel';
 import { Composer } from './Composer';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
@@ -65,21 +66,29 @@ import {
   type FreshState,
   type Pending,
 } from './chatMotion';
-import { LiveRow, type RowActions, type SchoolLoginActions } from './LiveRow';
+import {
+  LiveRow,
+  type RowActions,
+  type SchoolLoginActions,
+  type SchoolLoginTarget,
+} from './LiveRow';
+import { connectedSitesOf, createLoginResultSender, itemForCard } from './loginCardData';
+import { accountCallMessage, callAccountCard } from './accountCall';
+import type { AccountCardTarget } from './accountPickerModel';
+import { usePasswordFix } from './passwordFix';
+import { RecoveryCodeSheet } from '../accounts/sheets';
 import { LIST_LAYOUT, MotionRow, ReduceMotionContext } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stickyTranslateY } from './composerLogic';
-import { useKeyboardFrame } from './useKeyboardFrame';
+import { cardFocus } from './cardFocus';
+import { useKeyboardFrame, useKeyboardTarget } from './useKeyboardFrame';
 import { liveHref } from '../live/liveAccess';
 import { needsConsent } from '../onboarding/consent';
 import { useConsent } from '../onboarding/ConsentContext';
 import { SETTINGS_HREF } from '../nav/routes';
 import type { VaultItemRecord } from '../../data/vault';
-import {
-  createLoginResultSender,
-  schoolAccountOf,
-  useSchoolLoginSave,
-} from '../vault/useSchoolLoginSave';
+import { schoolAccountOf } from '../vault/useSchoolLoginSave';
+import { useAccountConnect, type ConnectTarget } from '../vault/useAccountConnect';
 import { useVault } from '../vault/vaultRuntime';
 import { headerSubtitle, weekSummary } from '../week/remaining';
 import { GlassChip } from '../../components/glass';
@@ -118,6 +127,12 @@ const StepsNowProvider: FC<ProviderProps<number | null>> =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('./QaClock') as typeof import('./QaClock')).QaStepsNowProvider
     : StepsNowContext.Provider;
+
+// D-626 QA 빌드 전용: -qaChatAccounts 1 이면 목 대화에서도 + 메뉴 '계정 연결'을 열고 부른 카드·결과 행을 대화에 붙인다.
+const qaAccountRows: typeof import('./qaAccountRows') | null =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('./qaAccountRows') as typeof import('./qaAccountRows'))
+    : null;
 
 const keyOf = (i: { id: string }) => i.id;
 const Separator = () => <View style={{ height: 8 }} />;
@@ -334,13 +349,19 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const router = useRouter();
   const keyboard = useKeyboardFrame();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height: screenHeight } = useWindowDimensions();
+  // 카드 칸(아이디·비밀번호) 초점(D-622). 키보드가 올라온 채 칸에 초점이면 입력창·탭 바를 숨기고 카드를 키보드 바로 위에 둔다.
+  const [cardFieldFocused, setCardFieldFocused] = useState(false);
+  const cardButtonMeasure = useRef<(() => Promise<number>) | null>(null);
+  const keyboardTarget = useKeyboardTarget();
   // 목록·입력창 전체를 하나로 묶어 키보드와 같은 프레임으로 변환(translateY)만 한다. 키보드가 움직이는 동안 레이아웃은 바뀌지 않는다.
   // 위로 밀려 나간 부분은 헤더 아래 영역에서 잘려, 뒤집힌 목록의 마지막 메시지가 입력창 위에 붙은 채 올라간다.
+  // 카드 칸 초점이면 이동 대신 목록 아래 여백(cardFocus)으로 카드를 키보드 위에 둔다.
+  const cardLift = cardFieldFocused && keyboardTarget > 0;
   const shellStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateY: stickyTranslateY(keyboard.height.value, insets.bottom),
+        translateY: cardLift ? 0 : stickyTranslateY(keyboard.height.value, insets.bottom),
       },
     ],
   }));
@@ -373,6 +394,11 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const resting = useRest(data, isFocused);
   // QA 빌드 전용: launch arg로 고정 대화(Markdown 답변, 카드 뒤 새 메시지)와 움직임 장면을 그린다.
   const qa = useQaChat((k) => Settings.get(k));
+  const qaRef = useRef(qa);
+  qaRef.current = qa;
+  const [qaAccounts] = useState(
+    () => qaAccountRows !== null && qa !== null && String(Settings.get('qaChatAccounts')) === '1',
+  );
   const snap = qa?.snap ?? liveSnap;
   const liveView = live !== null || qa !== null;
   // QA 빌드 전용: -qaAttached 1 이면 첨부가 이미 있는 상태로 연다(정지 캡처용). 일반 번들에는 상수 분기로 빠진다.
@@ -394,9 +420,18 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   // 가장자리 효과를 끄는 네이티브 뷰가 없는 옛 앱이면 목록을 탭 바 위에서 끊는다(겹치면 목록 전체가 흐려짐).
   const listCut = ScrollEdgeOff ? 0 : insets.bottom;
   const [bottomH, setBottomH] = useState(() => bottomGuess(insets.bottom));
+  // 뒤집힌 목록의 paddingTop이 맨 아래 여백: 평상시 입력창 + 탭 바 + 12, 카드 칸 초점이면 키보드 + 12(cardFocus).
+  const cardLayout = {
+    cardFieldFocused,
+    keyboardHeight: keyboardTarget,
+    composerHeight: Math.max(0, bottomH - insets.bottom),
+    tabBarHeight: insets.bottom,
+    screenHeight,
+  };
+  const cf = cardFocus({ ...cardLayout, cardButtonBottom: 0 });
   const listContent = useMemo(
-    () => ({ padding: 16, paddingBottom: 16 + headerH, paddingTop: bottomH + 4 - listCut }),
-    [headerH, bottomH, listCut],
+    () => ({ padding: 16, paddingBottom: 16 + headerH, paddingTop: cf.listBottomInset - listCut }),
+    [headerH, cf.listBottomInset, listCut],
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -474,12 +509,16 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   const bound = useVault();
   const vaultService = bound?.service ?? null;
   const [vaultItems, setVaultItems] = useState<VaultItemRecord[] | null>(null);
+  // fix_password 카드 머리의 아이디 힌트(이 기기 메모에서만 읽는다. 키·Face ID 없음)
+  const [idHints, setIdHints] = useState<Record<string, string>>({});
   const reloadVault = useCallback(() => {
     if (!vaultService) {
       setVaultItems(null);
+      setIdHints({});
       return;
     }
     vaultService.listItems().then(setVaultItems, () => undefined);
+    vaultService.getIdHints().then(setIdHints, () => undefined);
   }, [vaultService]);
   const consentRef = useRef(consent);
   consentRef.current = consent;
@@ -488,7 +527,11 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
       createLoginResultSender({
         needsConsent: () => !qa && needsConsent(consentRef.current),
         openConsent: () => routerRef.current.push('/consent'),
-        send: (cardId, result) => data.sendLoginResult(cardId, result),
+        send: (cardId, result, site) =>
+          data.sendLoginResult(cardId, result, site).then(() => {
+            if (qaAccounts && qaAccountRows)
+              qaRef.current?.append(qaAccountRows.qaResultRow(cardId, result, site, Date.now()));
+          }),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data],
@@ -496,24 +539,42 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
   useEffect(() => {
     void loginResult.release();
   }, [consent, loginResult]);
-  const { view: loginView, ctl: loginCtl } = useSchoolLoginSave({
+  // D-621 저장은 D-609의 useAccountConnect 하나로 모든 사이트를 다룬다. 비밀번호만 고치는 카드(fix_password)는 passwordFix.
+  const { view: loginView, ctl: loginCtl } = useAccountConnect({
     getVault: () => vaultService,
     sendResult: loginResult.send,
     onSaved: reloadVault,
     openVault: () => routerRef.current.push(SETTINGS_HREF.vault as never),
   });
+  const { view: fixView, ctl: fixCtl } = usePasswordFix({
+    getVault: () => vaultService,
+    sendResult: loginResult.send,
+    onSaved: reloadVault,
+  });
+  // 저장 중·오류를 보일 카드(누른 카드 하나)
+  const [busyCardId, setBusyCardId] = useState<string | null>(null);
   // 처음 열 때와 금고 화면에서 돌아와 다시 보일 때: 목록을 다시 읽고 복구 필요 표시를 지운다
   useEffect(() => {
     if (!isFocused) return;
     reloadVault();
     loginCtl.reset();
-  }, [isFocused, reloadVault, loginCtl]);
+    fixCtl.reset();
+  }, [isFocused, reloadVault, loginCtl, fixCtl]);
   const schoolAccount = bound && vaultItems ? schoolAccountOf(vaultItems) : null;
+  const connectedSites = useMemo(
+    () => (bound && vaultItems ? connectedSitesOf(vaultItems) : undefined),
+    [bound, vaultItems],
+  );
+  // 입력창 + 메뉴의 사이트 고르기 시트가 '연결됨'을 보이는 목록 사이트 키(D-623, connectedSites와 같은 값)
+  const connectedSiteKeys = useMemo(
+    () => connectedSiteKeysOf(connectedSites, schoolAccount === 'connected'),
+    [connectedSites, schoolAccount],
+  );
   const serverItems = useMemo(
-    () => (snap ? buildLive({ ...snap, schoolAccount }, nowMs) : []),
+    () => (snap ? buildLive({ ...snap, schoolAccount, connectedSites }, nowMs) : []),
     // offerExpiry는 열린 알림 제안이 만료 시각을 넘을 때 바뀌어 buildLive를 다시 계산하게 한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [snap, schoolAccount, offerExpiry],
+    [snap, schoolAccount, connectedSites, offerExpiry],
   );
   const serverRef = useRef(serverItems);
   serverRef.current = serverItems;
@@ -540,7 +601,9 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     [liveView, liveItems],
   );
   const docked = dock.docked;
-  useHideTabBar(tabBarHidden({ focused: isFocused, approvalPending: docked !== null }));
+  useHideTabBar(
+    tabBarHidden({ focused: isFocused, approvalPending: docked !== null }) || cf.hideTabBar,
+  );
   const rows: RowItem[] = liveView ? dock.list : items;
   const freshRef = useRef<FreshState>({ known: new Set(), fresh: new Map() });
   useMemo(() => {
@@ -604,6 +667,29 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     );
     return () => clearTimeout(t);
   }, []);
+  // 카드 칸 초점으로 여백이 바뀐 뒤 단추가 아직 키보드 아래면 그만큼 올린다(뒤집힌 목록이라 offset을 줄인다).
+  useEffect(() => {
+    if (!cf.hideComposer) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      const measure = cardButtonMeasure.current;
+      if (!measure) return;
+      void measure().then((y) => {
+        if (!alive) return;
+        const up = cardFocus({ ...cardLayout, cardButtonBottom: y }).scrollToOffset;
+        if (up !== null)
+          listRef.current?.scrollToOffset({
+            offset: Math.max(0, offset.current - up),
+            animated: !reduceRef.current,
+          });
+      });
+    }, 80);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 숨김 여부·키보드 높이가 바뀔 때만
+  }, [cf.hideComposer, keyboardTarget]);
   const dockListRef = useRef(dock.list);
   dockListRef.current = dock.list;
   const reduceRef = useRef(reduce);
@@ -647,6 +733,53 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     if (plan.scroll) listRef.current?.scrollToOffset({ offset: 0, animated: plan.animated });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newestId]);
+
+  // D-624 + 메뉴에서 고른 사이트·주소로 계정 카드 행을 올린다. 행은 realtime으로 돌아와 카드로 그려진다.
+  // 같은 사이트의 열린 카드가 있으면 새로 안 쓰고 그 카드로 스크롤한다. 거절·실패는 코드로 고른 한 줄 안내.
+  const calling = useRef(false);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
+  const callAccount = async (target: AccountCardTarget) => {
+    if (calling.current) return;
+    if (!qa && needsConsent(consentRef.current)) {
+      routerRef.current.push('/consent');
+      return;
+    }
+    calling.current = true;
+    stickNext.current = true;
+    const r = await callAccountCard(target, {
+      items: serverRef.current,
+      connected: [...connectedSiteKeys, ...(connectedSites ?? [])],
+      post: (card, body) =>
+        data.postAccountLoginCard(card, body).then(() => {
+          if (qaAccounts && qaAccountRows)
+            qa?.append(qaAccountRows.qaCardRow(card, body, qa.stepsNowMs ?? Date.now()));
+        }),
+    }).finally(() => {
+      calling.current = false;
+    });
+    if (r.ok) {
+      if (!r.reused) return;
+      stickNext.current = false;
+      const row = serverRef.current.find((i) => i.kind === 'school_login' && i.cardId === r.cardId);
+      if (row) {
+        scrollToRow(row.id);
+        setHighlight(row.id);
+        setTimeout(() => setHighlight((h) => (h === row.id ? null : h)), 2000);
+      }
+      return;
+    }
+    stickNext.current = false;
+    const notice = accountCallMessage(r.code);
+    setError(notice);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setError((e) => (e === notice ? null : e)), 4000);
+  };
 
   const push = (text: string, withAttachment = true): Promise<boolean> => {
     stickNext.current = true;
@@ -718,8 +851,6 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
 
   const renderMockRef = useRef(render);
   renderMockRef.current = render;
-  const qaRef = useRef(qa);
-  qaRef.current = qa;
   // 승인 응답: 승인은 1회(카드의 approvalScope), 거절은 scope 없음. 승인 뒤에도 대화에 머문다.
   const respond = useCallback(
     (approvalId: string, decision: 'approved' | 'denied', scope?: ApprovalScope) => {
@@ -729,25 +860,82 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
     [live],
   );
   const dockedTask = docked ? (docked.taskId ?? '') : null;
-  const schoolLogin = useMemo<SchoolLoginActions>(
-    () =>
-      bound
-        ? {
-            onConnect: (cardId, take) => void loginCtl.connect(cardId, take),
-            onLater: (cardId) => void loginCtl.later(cardId),
-            error: loginView.error,
-            saving: loginView.saving,
-            recoveryCode: loginView.recoveryCode,
-            onRecoveryAck: () => void loginCtl.ackRecovery(),
-            onOpenVault: loginView.needsRestore ? () => loginCtl.openVault() : undefined,
-          }
-        : {
-            // 금고가 안 묶였으면(로그인 전) 연결하기를 막고 이유만 보인다
-            onLater: (cardId) => void loginCtl.later(cardId),
-            error: '로그인한 뒤 연결할 수 있어요',
-          },
-    [bound, loginCtl, loginView],
-  );
+  const schoolLogin = useMemo<SchoolLoginActions>(() => {
+    const openAccounts = () => routerRef.current.push(SETTINGS_HREF.vault as never);
+    const targetOf = (t: SchoolLoginTarget): ConnectTarget | null =>
+      t.site !== 'custom'
+        ? { kind: 'site', site: t.site }
+        : t.origin
+          ? { kind: 'custom', origin: t.origin }
+          : null;
+    const focusActions: Pick<SchoolLoginActions, 'onFieldFocusChange' | 'onButtonLayout'> = {
+      onFieldFocusChange: setCardFieldFocused,
+      onButtonLayout: (m) => {
+        cardButtonMeasure.current = m;
+      },
+    };
+    const later = (t: SchoolLoginTarget) => {
+      const target = targetOf(t);
+      if (target) void loginCtl.later(t.cardId, target);
+    };
+    // QA 고정 장면: 금고가 없어도 카드 단추가 눌린 모양으로 그려지게 처리기만 둔다(아무 일도 하지 않는다).
+    // D-626 -qaChatAccounts 1 이면 QA 빌드의 메모리 금고로 실제 저장 흐름을 돈다(아래 처리기).
+    if (qa && !qaAccounts)
+      return {
+        onConnect: () => undefined,
+        onLater: () => undefined,
+        onOpenAccounts: openAccounts,
+        // 고치는 카드는 연결된 아이디 힌트를 머리에 보인다(가짜 값)
+        hintFor: (t) => (t.variant === 'fix_password' ? 'ja••••24' : undefined),
+        ...focusActions,
+      };
+    if (!bound) {
+      // 금고가 안 묶였으면(로그인 전) 연결하기를 막고 이유만 보인다
+      return {
+        onLater: later,
+        error: '로그인한 뒤 연결할 수 있어요',
+        onOpenAccounts: openAccounts,
+        ...focusActions,
+      };
+    }
+    return {
+      ...focusActions,
+      onConnect: (t, take) => {
+        setBusyCardId(t.cardId);
+        loginCtl.reset();
+        fixCtl.reset();
+        if (t.variant === 'fix_password') {
+          const itemId = itemForCard(vaultItems ?? [], t.site, t.origin)?.id ?? null;
+          void fixCtl.change({ cardId: t.cardId, site: t.site, itemId }, () => take().password);
+          return;
+        }
+        const target = targetOf(t);
+        if (target) void loginCtl.connect(target, take, { cardId: t.cardId });
+      },
+      onLater: later,
+      busyCardId,
+      error: loginView.error ?? fixView.error,
+      saving: loginView.saving || fixView.saving,
+      onOpenVault:
+        loginView.needsRestore || fixView.needsRestore ? () => loginCtl.openVault() : undefined,
+      onOpenAccounts: openAccounts,
+      hintFor: (t) => {
+        const item = itemForCard(vaultItems ?? [], t.site, t.origin);
+        return item ? idHints[item.id] : undefined;
+      },
+    };
+  }, [
+    qa,
+    qaAccounts,
+    bound,
+    loginCtl,
+    fixCtl,
+    loginView,
+    fixView,
+    busyCardId,
+    vaultItems,
+    idHints,
+  ]);
   const actions = useMemo<RowActions>(
     () => ({
       live,
@@ -810,6 +998,7 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                       nearBottom.current = offset.current < 120;
                     }}
                     scrollEventThrottle={100}
+                    keyboardShouldPersistTaps="handled"
                     inverted
                     data={listData}
                     extraData={highlight}
@@ -846,9 +1035,18 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                 <BottomEdge overlayHeight={bottomH} />
                 <QaLastLink />
                 <View
-                  pointerEvents="box-none"
+                  pointerEvents={cf.hideComposer ? 'none' : 'box-none'}
+                  accessibilityElementsHidden={cf.hideComposer}
+                  importantForAccessibility={cf.hideComposer ? 'no-hide-descendants' : 'auto'}
                   onLayout={(e) => setBottomH(Math.ceil(e.nativeEvent.layout.height))}
-                  style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+                  // 카드 칸 초점이면 입력창을 숨긴다(자리는 두어 쓰던 글이 남는다). 이동이 없어 키보드 뒤에 있다.
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    opacity: cf.hideComposer ? 0 : 1,
+                  }}
                 >
                   {docked ? (
                     // 입력창 바로 위. 트리에서 입력창보다 앞이라 VoiceOver가 먼저 읽는다.
@@ -878,6 +1076,10 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
                     // 첨부는 실제 대화(Supabase)에서만 동작한다. 목 모드에서는 +를 숨기지 않고 비활성으로 둔다(Composer).
                     onAttach={live || qa ? () => void attach() : undefined}
                     attachment={pending?.name}
+                    // 계정 연결은 금고가 묶인 실제 대화에서만(D-623). 고른 값으로 카드 행을 올린다(D-624).
+                    canCallAccount={(live !== null || qaAccounts) && bound !== null}
+                    connectedSiteKeys={connectedSiteKeys}
+                    onCallAccountCard={(t) => void callAccount(t)}
                   />
                 </View>
               </Animated.View>
@@ -973,6 +1175,15 @@ export function ChatScreen({ cards = DEFAULT_CARDS }: { cards?: CardRenderers })
           </View>
         </StepsNowProvider>
       </ReduceMotionContext.Provider>
+      {/* 처음 금고를 만든 저장 뒤 한 번만: 복구 코드는 카드가 아니라 화면 아래 시트가 보인다(시안 E4) */}
+      {loginView.recovery ? (
+        <RecoveryCodeSheet
+          visible
+          code={loginView.recovery.code}
+          onAck={() => void loginCtl.ackRecovery()}
+          onLater={() => void loginCtl.keepNoRecovery()}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { sttCostUsd } from '../../../../../../packages/shared/src/live-budget';
-import { STUDENT_CAP_REPLY } from '../../../../../../packages/shared/src/templates/usage';
-import { TESTER_LIMITS, usagePercent, usageView } from './usage';
+import { WEEKLY_LIMIT_USD, usagePercent, usageView } from './usage';
 
-const zero = { aiUsd: 0, sttSeconds: 0, notesUsd: 0, webTasks: 0 };
+const zero = {
+  totalUsd: 0,
+  aiUsd: 0,
+  kernelUsd: 0,
+  sttUsd: 0,
+  notesUsd: 0,
+  sttSeconds: 0,
+  webTasks: 0,
+};
 const MONEY = /\$|달러|원(?![가-힣])|USD|KRW|\d\.\d/;
 
-describe('오늘 사용량 퍼센트', () => {
+describe('이번 주 사용량 퍼센트', () => {
   it('한도 대비 0~100 정수로 자른다', () => {
     expect(usagePercent(1.2, 3)).toBe(40);
     expect(usagePercent(3.4, 3)).toBe(100);
@@ -19,29 +25,36 @@ describe('오늘 사용량 퍼센트', () => {
 });
 
 describe('한도 상수', () => {
-  it('워커 테스터 기본값과 같다(limits.ts·tasks-mode.ts)', () => {
-    expect(TESTER_LIMITS).toMatchObject({ aiUsd: 3, webTasks: 6, sttUsd: 2, notesUsd: 2 });
+  it('서버 주간 합산 기본값과 같다(주 [금액 가림])', () => {
+    expect(WEEKLY_LIMIT_USD).toBe(1);
   });
-  it('받아쓰기 220분은 받아쓰기 한도 금액 안이고 230분은 넘는다(live-budget 환산)', () => {
-    expect(TESTER_LIMITS.sttMinutes).toBe(220);
-    expect(sttCostUsd(220 * 60)).toBeLessThanOrEqual(TESTER_LIMITS.sttUsd);
-    expect(sttCostUsd(230 * 60)).toBeGreaterThan(TESTER_LIMITS.sttUsd);
-  });
+});
+
+const week = (aiUsd: number, kernelUsd = 0, sttUsd = 0, notesUsd = 0) => ({
+  ...zero,
+  totalUsd: aiUsd + kernelUsd + sttUsd + notesUsd,
+  aiUsd,
+  kernelUsd,
+  sttUsd,
+  notesUsd,
 });
 
 describe('큰 글자는 남은 양(D-259)', () => {
   it.each([
-    [0, '오늘 아직 안 썼어요', null],
-    [1.11, '63% 남았어요', '37% 사용'],
-    [2.97, '1% 남았어요', '99% 사용'],
-    [3, '오늘은 다 썼어요', null],
-    [5, '오늘은 다 썼어요', null],
+    [0, '이번 주 아직 안 썼어요', null],
+    [0.37, '63% 남았어요', '37% 사용'],
+    [0.99, '1% 남았어요', '99% 사용'],
+    [1, '이번 주는 다 썼어요', null],
+    [1.7, '이번 주는 다 썼어요', null],
   ])('쓴 %s → %s', (aiUsd, headline, used) => {
-    expect(usageView({ ...zero, aiUsd })).toMatchObject({ headline, used });
+    expect(usageView(week(aiUsd))).toMatchObject({ headline, used });
+  });
+  it('막대는 대화+Kernel+받아쓰기+정리 합으로 채운다', () => {
+    expect(usageView(week(0.2, 0.1, 0.3, 0.1))).toMatchObject({ percent: 70 });
   });
 });
 
-describe('오늘 사용량 카드 표시', () => {
+describe('이번 주 사용량 카드 표시', () => {
   it('읽는 중이면 비어 있는 자리만', () => {
     expect(usageView(undefined)).toEqual({ state: 'loading' });
   });
@@ -52,65 +65,68 @@ describe('오늘 사용량 카드 표시', () => {
     expect(usageView(zero)).toEqual({
       state: 'ready',
       percent: 0,
-      headline: '오늘 아직 안 썼어요',
+      headline: '이번 주 아직 안 썼어요',
       used: null,
-      note: '밤 12시에 다시 열려요',
+      note: '월요일 0시에 다시 열려요',
       rows: [
-        { label: '웹 작업', value: '6건 남음', sub: '아직 안 씀' },
-        { label: '수업 받아쓰기', value: '220분 남음', sub: '아직 안 씀' },
-        { label: '녹음 정리', value: '100% 남음', sub: '아직 안 씀' },
+        { label: '대화·웹 작업', value: '아직 안 씀' },
+        { label: '수업 받아쓰기', value: '아직 안 씀' },
+        { label: '녹음 정리', value: '아직 안 씀' },
       ],
     });
   });
-  it('37%: 큰 글자는 남은 양, 막대 폭(percent)은 쓴 양, 줄은 남은 양 + 작게 쓴 양', () => {
-    const v = usageView({ aiUsd: 1.11, sttSeconds: 38 * 60 + 20, notesUsd: 0.3, webTasks: 2 });
+  it('37%: 큰 글자는 남은 양, 막대 폭(percent)은 쓴 양, 줄은 합산 한도 중 쓴 몫', () => {
+    const v = usageView({ ...week(0.222, 0.037, 0.074, 0.037), sttSeconds: 38 * 60, webTasks: 2 });
     expect(v).toMatchObject({
       percent: 37,
       headline: '63% 남았어요',
       used: '37% 사용',
       rows: [
-        { label: '웹 작업', value: '4건 남음', sub: '6건 중 2건 씀' },
-        { label: '수업 받아쓰기', value: '182분 남음', sub: '220분 중 38분 씀' },
-        { label: '녹음 정리', value: '85% 남음', sub: '15% 씀' },
+        { label: '대화·웹 작업', value: '25% 씀' },
+        { label: '수업 받아쓰기', value: '7% 씀' },
+        { label: '녹음 정리', value: '3% 씀' },
       ],
     });
   });
-  it('100%: 막대는 꽉 차고 다 쓴 줄은 다 씀(서버 문구와 같은 시각 안내)', () => {
-    const v = usageView({ aiUsd: 3.2, sttSeconds: 142 * 60, notesUsd: 1.28, webTasks: 6 });
+  it('100%: 막대는 꽉 차고 큰 글자는 다 썼어요(월요일 안내)', () => {
+    const v = usageView(week(0.6, 0.1, 0.2, 0.1));
     expect(v).toMatchObject({
       percent: 100,
-      headline: '오늘은 다 썼어요',
+      headline: '이번 주는 다 썼어요',
       used: null,
-      note: '밤 12시에 다시 열려요',
+      note: '월요일 0시에 다시 열려요',
       rows: [
-        { label: '웹 작업', value: '다 씀', sub: '6건 모두 씀' },
-        { label: '수업 받아쓰기', value: '78분 남음', sub: '220분 중 142분 씀' },
-        { label: '녹음 정리', value: '36% 남음', sub: '64% 씀' },
+        { label: '대화·웹 작업', value: '70% 씀' },
+        { label: '수업 받아쓰기', value: '20% 씀' },
+        { label: '녹음 정리', value: '10% 씀' },
       ],
     });
-    expect(STUDENT_CAP_REPLY).toContain('밤 12시에 다시 열려요');
   });
-  it('한도를 넘게 쓴 줄도 다 씀(음수 남음 없음)', () => {
-    const v = usageView({ aiUsd: 9, sttSeconds: 99999, notesUsd: 9, webTasks: 9 });
+  it('한도를 넘게 쓴 줄도 100%까지만', () => {
+    const v = usageView(week(9, 0, 9, 9));
     expect(v).toMatchObject({
-      rows: [
-        { value: '다 씀', sub: '6건 모두 씀' },
-        { value: '다 씀', sub: '220분 모두 씀' },
-        { value: '다 씀', sub: '100% 씀' },
-      ],
+      rows: [{ value: '100% 씀' }, { value: '100% 씀' }, { value: '100% 씀' }],
     });
   });
   it('이상한 값(NaN·음수)은 0으로 보인다', () => {
-    const v = usageView({ aiUsd: Number.NaN, sttSeconds: -5, notesUsd: Number.NaN, webTasks: -1 });
-    expect(v).toMatchObject({ percent: 0, headline: '오늘 아직 안 썼어요' });
-    if (v.state === 'ready') for (const r of v.rows) expect(r.sub).toBe('아직 안 씀');
+    const v = usageView({
+      totalUsd: Number.NaN,
+      aiUsd: Number.NaN,
+      kernelUsd: -1,
+      sttUsd: Number.NaN,
+      notesUsd: -5,
+      sttSeconds: -5,
+      webTasks: -1,
+    });
+    expect(v).toMatchObject({ percent: 0, headline: '이번 주 아직 안 썼어요' });
+    if (v.state === 'ready') for (const r of v.rows) expect(r.value).toBe('아직 안 씀');
   });
   it('화면 문자열에 돈 액수가 없다', () => {
     const cases = [
       usageView(null),
       usageView(zero),
-      usageView({ aiUsd: 2.5, sttSeconds: 9000, notesUsd: 1.7, webTasks: 6 }),
-      usageView({ aiUsd: 9, sttSeconds: 99999, notesUsd: 9, webTasks: 9 }),
+      usageView(week(0.5, 0.1, 0.2, 0.1)),
+      usageView(week(9, 0, 9, 9)),
     ];
     for (const v of cases) {
       const text = JSON.stringify(v);

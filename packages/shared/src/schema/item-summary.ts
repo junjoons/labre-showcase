@@ -9,8 +9,11 @@ export const SUMMARY_KINDS = ['assignment', 'discussion', 'event'] as const;
 export const summaryKindSchema = z.enum(SUMMARY_KINDS);
 export type SummaryKind = z.infer<typeof summaryKindSchema>;
 
-/** 글 칸 길이 상한(글자 수, 코드 포인트). 046의 DB 검사(40·100·60)보다 촘촘하다 */
-export const SUMMARY_MAX = { title: 20, what: 50, where: 30 } as const;
+/** 글 칸 길이 상한(글자 수, 코드 포인트). 046의 DB 검사(40·100·60)보다 촘촘하다. scope 범위, bring 챙길 것(D-572) */
+export const SUMMARY_MAX = { title: 20, what: 50, where: 30, scope: 40, bring: 60 } as const;
+
+/** 정리 형식 판. 1은 범위·챙길 것이 없던 옛 형식 */
+export const SUMMARY_VERSION = 2;
 
 const cpLen = (s: string): number => Array.from(s).length;
 const bounded = (min: number, max: number) =>
@@ -21,6 +24,8 @@ export const itemSummarySchema = z.object({
   title: bounded(1, SUMMARY_MAX.title),
   what: bounded(0, SUMMARY_MAX.what),
   where: bounded(0, SUMMARY_MAX.where),
+  scope: bounded(0, SUMMARY_MAX.scope).optional(),
+  bring: bounded(0, SUMMARY_MAX.bring).optional(),
   kind: summaryKindSchema,
 });
 export type ItemSummaryRaw = z.infer<typeof itemSummarySchema>;
@@ -30,8 +35,17 @@ export interface ItemSummary {
   title: string;
   what: string | null;
   where: string | null;
+  scope?: string | null;
+  bring?: string | null;
   kind: SummaryKind;
 }
+
+/** 상세 값 칸(정리 단계와 대화 등록이 같이 쓴다) */
+export type DetailField = 'where' | 'scope' | 'bring';
+/** 걸린 이유. 입력 글 조각은 담지 않는다 */
+export type DetailReason = 'empty' | 'too_long' | 'bad_shape';
+export type DetailResult = { ok: true; value: string } | { ok: false; reason: DetailReason };
+const DETAIL_FIELDS: readonly DetailField[] = ['where', 'scope', 'bring'];
 
 // 줄바꿈류는 한 칸 공백으로(낱말이 붙지 않게), 나머지 보이지 않는 글자는 지운다
 const BREAKS = /[\t\n\r\v\f\u0085\u2028\u2029]/g;
@@ -40,7 +54,7 @@ const DOT_LIKE = /[。｡․‧﹒]/g;
 const NON_ASCII_DIGIT = /(?![0-9])\p{Nd}/u;
 
 const URL_SHAPES = [
-  /[a-z][a-z0-9+.-]*\s*:\s*\/\s*\/|www\s*\.|\]\s*\(|\b(?:mailto|javascript)\s*:/i,
+  /[a-z][a-z0-9+.-]*\s*:\s*\/\s*\/|www\s*\.|\]\s*\(|(?:mailto|javascript)\s*:/i,
   // 공백·결합 문자로 쪼갠 꼴('ht tp://', 'h̸ttp://')
   /:\/\//,
 ];
@@ -72,20 +86,37 @@ const DATE_SHAPES = [
   new RegExp(R`\d{1,2}(?:st|nd|rd|th)?\s*(?:of\s+)?${MONTHS}\b`, 'i'),
 ];
 
-/** 칸 하나를 닦는다. 길이를 넘거나 주소·날짜·시각 모양이 있으면 null(자르지 않는다: 잘린 글은 뜻이 바뀐다) */
-function cleanCell(value: unknown, max: number): string | null {
-  if (typeof value !== 'string') return null;
+/**
+ * 칸 하나를 닦고 이유를 낸다(규칙의 본체는 여기 하나다). 길이를 넘거나 주소·날짜·시각 모양이 있으면 걸린다
+ * (자르지 않는다: 잘린 글은 뜻이 바뀐다).
+ */
+function checkCell(value: unknown, max: number): DetailResult {
+  if (typeof value !== 'string') return { ok: false, reason: 'empty' };
   const strip = (s: string) => s.replace(BREAKS, ' ').replace(INVISIBLE, '');
   const text = strip(strip(value).normalize('NFKC'))
     .replace(DOT_LIKE, '.')
     .replace(/\s+/g, ' ')
     .trim();
-  if (text.length === 0 || cpLen(text) > max) return null;
-  if (NON_ASCII_DIGIT.test(text)) return null;
+  if (text.length === 0) return { ok: false, reason: 'empty' };
+  if (cpLen(text) > max) return { ok: false, reason: 'too_long' };
+  if (NON_ASCII_DIGIT.test(text)) return { ok: false, reason: 'bad_shape' };
   const probe = text.replace(/[\s\p{M}]/gu, '');
-  if (URL_SHAPES[0]!.test(text) || URL_SHAPES[1]!.test(probe)) return null;
-  if (DATE_SHAPES.some((re) => re.test(text))) return null;
-  return text;
+  if (URL_SHAPES[0]!.test(text) || URL_SHAPES[1]!.test(probe)) {
+    return { ok: false, reason: 'bad_shape' };
+  }
+  if (DATE_SHAPES.some((re) => re.test(text))) return { ok: false, reason: 'bad_shape' };
+  return { ok: true, value: text };
+}
+
+function cleanCell(value: unknown, max: number): string | null {
+  const r = checkCell(value, max);
+  return r.ok ? r.value : null;
+}
+
+/** 상세 값(어디에·범위·챙길 것) 칸 하나를 닦는다. 상한은 칸 이름으로 정한다(where 30, scope 40, bring 60) */
+export function cleanDetail(raw: unknown, field: DetailField): DetailResult {
+  if (!DETAIL_FIELDS.includes(field)) throw new Error('item_summary.bad_field');
+  return checkCell(raw, SUMMARY_MAX[field]);
 }
 
 /**
@@ -104,6 +135,8 @@ export function cleanSummary(raw: unknown): ItemSummary | null {
     title,
     what: cleanCell(r.what, SUMMARY_MAX.what),
     where: cleanCell(r.where, SUMMARY_MAX.where),
+    scope: cleanCell(r.scope, SUMMARY_MAX.scope),
+    bring: cleanCell(r.bring, SUMMARY_MAX.bring),
     kind: kind.data,
   };
 }

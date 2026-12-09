@@ -701,59 +701,76 @@ describe('SupabaseProvider 계정 삭제(D-229)', () => {
   });
 });
 
-describe('SupabaseProvider 오늘 사용량(D-252)', () => {
+describe('SupabaseProvider 이번 주 사용량(D-252, D-596)', () => {
   const path = (u: string) => decodeURIComponent(u.split('/rest/v1/')[1]!);
   const respond = (usage: unknown, tasks: unknown) => (url: string) =>
     url.includes('/student_usage_daily?') ? usage : tasks;
 
-  it('오늘(서울) 행의 정해진 열만 읽고 웹 작업은 tasks 표에서 센다', async () => {
+  it('그 주 월요일 이후 행의 정해진 열만 읽어 합치고 웹 작업은 tasks 표에서 센다', async () => {
     const { p, calls } = provider(
       respond(
-        [{ anthropic_usd: 1.2, stt_seconds: '600.5', notes_usd: 0.4 }],
+        [
+          {
+            anthropic_usd: 0.3,
+            kernel_usd: 0.1,
+            stt_usd: '0.2',
+            notes_usd: 0.05,
+            stt_seconds: '600.5',
+          },
+          { anthropic_usd: 0.1, kernel_usd: null, stt_usd: 0.05, notes_usd: 0, stt_seconds: 60 },
+        ],
         [{ id: 'a' }, { id: 'b' }],
       ),
     );
-    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-12-01T03:00:00Z'));
-    expect(await p.getUsageToday()).toEqual({
-      aiUsd: 1.2,
-      sttSeconds: 600.5,
-      notesUsd: 0.4,
-      webTasks: 2,
-    });
+    // 2026-12-02 수요일(서울)
+    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-12-02T03:00:00Z'));
+    const u = await p.getUsageWeek();
+    expect(u).toMatchObject({ kernelUsd: 0.1, notesUsd: 0.05, sttSeconds: 660.5, webTasks: 2 });
+    expect(u?.aiUsd).toBeCloseTo(0.4);
+    expect(u?.sttUsd).toBeCloseTo(0.25);
+    expect(u?.totalUsd).toBeCloseTo(0.8);
     const urls = calls.map((c) => path(c.url)).sort();
     expect(urls).toEqual([
-      'student_usage_daily?select=anthropic_usd,stt_seconds,notes_usd&day=eq.2026-12-01&limit=1',
-      'tasks?select=id&kind=eq.agent&created_at=gte.2026-11-30T15:00:00.000Z',
+      'student_usage_daily?select=anthropic_usd,kernel_usd,stt_usd,notes_usd,stt_seconds&day=gte.2026-11-30',
+      'tasks?select=id&kind=eq.agent&created_at=gte.2026-11-29T15:00:00.000Z',
     ]);
     expect(urls.join(' ')).not.toMatch(/last_error|cap_notice|select=\*|tasks&|,tasks/);
   });
 
-  it('기기 시간대가 달라도 서울 날짜로 오늘을 구한다', async () => {
+  it('기기 시간대가 달라도 서울 월요일로 주를 구한다', async () => {
     const tz = process.env.TZ;
     process.env.TZ = 'America/Los_Angeles';
     try {
       const { p, calls } = provider(respond([], []));
-      // LA로는 11/30 저녁, 서울로는 12/1 오후
-      vi.spyOn(p, 'now').mockReturnValue(new Date('2026-12-01T05:30:00Z'));
-      await p.getUsageToday();
+      // LA로는 일요일 11/29 저녁, 서울로는 월요일 11/30 오후
+      vi.spyOn(p, 'now').mockReturnValue(new Date('2026-11-30T05:30:00Z'));
+      await p.getUsageWeek();
       const urls = calls.map((c) => path(c.url)).join(' ');
-      expect(urls).toContain('day=eq.2026-12-01');
-      expect(urls).toContain('created_at=gte.2026-11-30T15:00:00.000Z');
+      expect(urls).toContain('day=gte.2026-11-30');
+      expect(urls).toContain('created_at=gte.2026-11-29T15:00:00.000Z');
     } finally {
       process.env.TZ = tz;
     }
   });
 
-  it('서울 자정 직후는 새 날이다', async () => {
+  it('서울 월요일 0시 직후는 새 주다', async () => {
     const { p, calls } = provider(respond([], []));
-    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-11-30T15:00:01Z'));
-    await p.getUsageToday();
-    expect(calls.map((c) => path(c.url)).join(' ')).toContain('day=eq.2026-12-01');
+    vi.spyOn(p, 'now').mockReturnValue(new Date('2026-11-29T15:00:01Z'));
+    await p.getUsageWeek();
+    expect(calls.map((c) => path(c.url)).join(' ')).toContain('day=gte.2026-11-30');
   });
 
   it('행이 없으면 전부 0', async () => {
     const { p } = provider(respond([], []));
-    expect(await p.getUsageToday()).toEqual({ aiUsd: 0, sttSeconds: 0, notesUsd: 0, webTasks: 0 });
+    expect(await p.getUsageWeek()).toEqual({
+      totalUsd: 0,
+      aiUsd: 0,
+      kernelUsd: 0,
+      sttUsd: 0,
+      notesUsd: 0,
+      sttSeconds: 0,
+      webTasks: 0,
+    });
   });
 
   it('읽기 실패·모양이 다르면 던지지 않고 null', async () => {
@@ -767,16 +784,16 @@ describe('SupabaseProvider 오늘 사용량(D-252)', () => {
         text: async () => '',
       })) as unknown as typeof fetch,
     });
-    expect(await failing.getUsageToday()).toBeNull();
+    expect(await failing.getUsageWeek()).toBeNull();
     const { p } = provider(respond({ nope: 1 }, []));
-    expect(await p.getUsageToday()).toBeNull();
+    expect(await p.getUsageWeek()).toBeNull();
     const { p: p2 } = provider(respond([], null));
-    expect(await p2.getUsageToday()).toBeNull();
+    expect(await p2.getUsageWeek()).toBeNull();
   });
 });
 
 describe('SupabaseProvider 넘겨받기 돌려받기(D-279)', () => {
-  const TASK = '<가림:uuid-11>';
+  const TASK = '<가림:uuid-12>';
   const calls3 = [
     ['handoffTakeOver', 'handoff_take_over'],
     ['handoffTouch', 'handoff_touch'],
@@ -926,60 +943,118 @@ describe('SupabaseProvider 일정 데이터 조회(D-519)', () => {
     expect('undated' in items[3]!).toBe(false);
   });
 
-  it('046 미적용 서버: 새 select가 400이면 옛 select로 한 번만 재시도하고 다음 호출부터는 옛 select를 기억해 쓴다', async () => {
-    const urls: string[] = [];
+  const itemRow = {
+    id: 'i1',
+    title: '기존 과제',
+    course: '전자기학',
+    kind: 'lms',
+    due_at: '2026-03-06T14:59:00Z',
+    reason: null,
+    response: null,
+    status: '확정',
+    item_type: 'assignment',
+    opens_at: null,
+    submitted: false,
+    lms_url: null,
+    duration_sec: null,
+    due_time_unknown: false,
+    notice_items: null,
+  };
+  const providerWith = (urls: string[], rowsFor: (url: string) => unknown[] | 400) => {
     const fetchFn = vi.fn(async (url: string) => {
       urls.push(url);
-      if (url.includes('summary_title')) {
-        return { ok: false, status: 400, text: async () => '{"code":"42703"}' };
-      }
-      return {
-        ok: true,
-        status: 200,
-        text: async () =>
-          JSON.stringify([
-            {
-              id: 'i1',
-              title: '기존 과제',
-              course: '전자기학',
-              kind: 'lms',
-              due_at: '2026-03-06T14:59:00Z',
-              reason: null,
-              response: null,
-              status: '확정',
-              item_type: 'assignment',
-              opens_at: null,
-              submitted: false,
-              lms_url: null,
-              duration_sec: null,
-              due_time_unknown: false,
-              notice_items: null,
-            },
-          ]),
-      };
+      const rows = rowsFor(url);
+      if (rows === 400) return { ok: false, status: 400, text: async () => '{"code":"42703"}' };
+      return { ok: true, status: 200, text: async () => JSON.stringify(rows) };
     });
-    const p = new SupabaseProvider({
+    return new SupabaseProvider({
       url: 'https://<가림:supabase-주소>',
       anonKey: 'anon',
       getToken: async () => 'user-jwt',
       fetch: fetchFn as unknown as typeof fetch,
     });
+  };
+
+  it('새 select에 summary_scope·summary_bring이 들어 있고 두 칸 값이 앞뒤 공백 없이 읽히며 null·빈 글·공백만이면 칸이 없다', async () => {
+    const { p, calls } = provider(() => [
+      {
+        ...baseRow,
+        id: 'a',
+        title: 'A',
+        summary_scope: ' 3장 연습문제 1~5번 ',
+        summary_bring: '계산기',
+      },
+      { ...baseRow, id: 'b', title: 'B', summary_scope: null, summary_bring: '' },
+      { ...baseRow, id: 'c', title: 'C', summary_scope: '   ', summary_bring: '\n' },
+      { ...baseRow, id: 'd', title: 'D' },
+    ]);
+    const items = await p.getSchedule('2026-03-02', '2026-03-08');
+    expect(decodeURIComponent(calls[0]!.url)).toContain('summary_scope,summary_bring');
+    expect(items[0]).toMatchObject({ summaryScope: '3장 연습문제 1~5번', summaryBring: '계산기' });
+    for (const i of [1, 2, 3]) {
+      expect('summaryScope' in items[i]!).toBe(false);
+      expect('summaryBring' in items[i]!).toBe(false);
+    }
+  });
+
+  it('049 없는 서버: 첫 요청 400 후 046 select로 한 번 재시도해 정리 제목·무엇·어디가 읽히고 그 뒤 요청은 처음부터 046 select를 쓴다', async () => {
+    const urls: string[] = [];
+    const p = providerWith(urls, (url) =>
+      url.includes('summary_scope')
+        ? 400
+        : [
+            {
+              ...itemRow,
+              summary_title: '정리 제목',
+              summary_what: '무엇',
+              summary_where: '어디',
+            },
+          ],
+    );
+    const first = await p.getSchedule('2026-03-02', '2026-03-08');
+    expect(first[0]).toMatchObject({
+      summaryTitle: '정리 제목',
+      summaryWhat: '무엇',
+      summaryWhere: '어디',
+    });
+    expect('summaryScope' in first[0]!).toBe(false);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain('summary_scope');
+    expect(urls[1]).not.toContain('summary_scope');
+    expect(urls[1]).toContain('summary_title');
+
+    await p.getDeadline('i1');
+    await p.getWeek('2026-03-02');
+    await p.getOverdue();
+    await p.getUndated();
+    expect(urls.length).toBeGreaterThan(2);
+    for (const u of urls.slice(2)) {
+      expect(u).not.toContain('summary_scope');
+      expect(u).toContain('summary_title');
+    }
+  });
+
+  it('046도 없는 서버: 400 두 번 뒤 옛 select로 읽고 그 뒤 요청은 처음부터 옛 select를 쓴다', async () => {
+    const urls: string[] = [];
+    const p = providerWith(urls, (url) => (url.includes('summary_title') ? 400 : [itemRow]));
 
     const first = await p.getSchedule('2026-03-02', '2026-03-08');
     expect(first.map((d) => d.id)).toEqual(['i1']);
-    expect(urls).toHaveLength(2);
-    expect(urls[0]).toContain('summary_title');
-    expect(urls[1]).not.toContain('summary_title');
-
-    // 두 번째 호출(getWeek·getDeadline 포함)은 400 없이 바로 옛 select로 1회만 호출한다
-    const second = await p.getDeadline('i1');
-    expect(second?.id).toBe('i1');
     expect(urls).toHaveLength(3);
+    expect(urls[0]).toContain('summary_scope');
+    expect(urls[1]).toContain('summary_title');
+    expect(urls[1]).not.toContain('summary_scope');
     expect(urls[2]).not.toContain('summary_title');
 
-    await p.getWeek('2026-03-02');
+    // 이후 호출(getWeek·getDeadline 포함)은 400 없이 바로 옛 select로 1회만 호출한다
+    const second = await p.getDeadline('i1');
+    expect(second?.id).toBe('i1');
     expect(urls).toHaveLength(4);
     expect(urls[3]).not.toContain('summary_title');
+
+    await p.getWeek('2026-03-02');
+    expect(urls).toHaveLength(5);
+    expect(urls[4]).not.toContain('summary_title');
   });
 
   it('046 미적용이 아닌 500 오류는 재시도하지 않고 던진다', async () => {

@@ -3,19 +3,19 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Card } from '../../components/display';
 import { useData } from '../../data';
-import type { UsageToday } from '../../data';
+import type { UsageWeek } from '../../data';
 import { RADIUS, SPACE, Text, useTheme } from '../../theme';
 import { usageView } from './sections/usage';
 
 /** 설정 화면에 들어올 때마다 다시 읽는다. undefined는 처음 읽는 중, null은 모름. 다시 읽는 동안은 앞 값을 둔다. */
-function useUsageToday(): UsageToday | null | undefined {
+function useUsageWeek(): UsageWeek | null | undefined {
   const data = useData();
   const focused = useIsFocused();
-  const [usage, setUsage] = useState<UsageToday | null | undefined>(undefined);
+  const [usage, setUsage] = useState<UsageWeek | null | undefined>(undefined);
   useEffect(() => {
     if (!focused) return;
     let alive = true;
-    data.getUsageToday().then(
+    data.getUsageWeek().then(
       (u) => alive && setUsage(u),
       () => alive && setUsage(null),
     );
@@ -31,19 +31,19 @@ const BLANK = ' ';
 const CARD = { borderRadius: RADIUS.group, padding: SPACE.xl } as const;
 
 /**
- * 설정 '오늘 사용량' 카드(D-252, 모습은 D-259 시안). 누를 수 없다. 돈 액수와 빨강은 없다.
- * 큰 글자와 줄 오른쪽은 남은 양, 막대는 쓴 만큼 채운다(다 쓰면 꽉 참). 읽는 중에는 같은 높이로 자리를 비운다.
+ * 설정 '이번 주 사용량' 카드(D-252, 모습은 D-259 시안). 누를 수 없다. 돈 액수와 빨강은 없다.
+ * 큰 글자는 남은 양, 줄 오른쪽은 합산 한도 중 쓴 몫, 막대는 쓴 만큼 채운다(다 쓰면 꽉 참). 읽는 중에는 같은 높이로 자리를 비운다.
  */
 export function UsageCard() {
   const { colors } = useTheme();
-  const v = usageView(useUsageToday());
+  const v = usageView(useUsageWeek());
   const gray = { color: colors.fg2 };
 
   if (v.state === 'unknown') {
     return (
       <Card style={[CARD, { gap: 4 }]}>
         <Text variant="sectionLabel" style={gray}>
-          오늘 사용량
+          이번 주 사용량
         </Text>
         <Text variant="subhead" style={gray}>
           {v.note}
@@ -54,11 +54,11 @@ export function UsageCard() {
 
   const ready = v.state === 'ready';
   const percent = ready ? v.percent : 0;
-  const rows = ready ? v.rows : [0, 1, 2].map(() => ({ label: BLANK, value: BLANK, sub: BLANK }));
+  const rows = ready ? v.rows : [0, 1, 2].map(() => ({ label: BLANK, value: BLANK }));
   return (
     <Card style={CARD}>
       <Text variant="sectionLabel" style={gray}>
-        오늘 사용량
+        이번 주 사용량
       </Text>
       <View
         style={{
@@ -82,7 +82,7 @@ export function UsageCard() {
       <View
         accessible={ready}
         accessibilityRole="progressbar"
-        accessibilityLabel="오늘 쓴 AI 사용량"
+        accessibilityLabel="이번 주 쓴 사용량"
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         style={{
           height: 8,
@@ -120,15 +120,12 @@ export function UsageCard() {
           <View
             key={i}
             accessible
-            accessibilityLabel={ready ? `${r.label}, ${r.value}, ${r.sub}` : undefined}
+            accessibilityLabel={ready ? `${r.label}, ${r.value}` : undefined}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
           >
-            <View style={{ flex: 1 }}>
-              <Text variant="subhead">{r.label}</Text>
-              <Text variant="footnote" style={gray}>
-                {r.sub}
-              </Text>
-            </View>
+            <Text variant="subhead" style={{ flex: 1 }}>
+              {r.label}
+            </Text>
             <Text variant="statusLine" plain style={{ fontWeight: '600' }}>
               {r.value}
             </Text>

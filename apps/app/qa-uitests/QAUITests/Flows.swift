@@ -314,12 +314,14 @@ final class F7_Settings: QABase {
         launch("/settings")
         see(any("연결과 보안"), "설정 화면 도착")
         check(tab("설정").isSelected, "탭 바 설정 칸 선택")
-        reveal(button("금고"), "금고 진입 항목 도달", older: false)
-        tap(button("금고"), "설정에서 금고 진입")
-        see(any("금고", exact: true), "금고 화면 도착")
-        check(tab("설정").isSelected, "금고에서도 탭 바 설정 칸이 선택된 채")
-        tap(button("뒤로"), "금고에서 뒤로")
-        see(any("연결과 보안"), "금고에서 설정 복귀")
+        // D-626: 옛 '금고' 화면은 '연결된 계정'(D-616·D-619)으로 바뀌었다.
+        reveal(button("연결된 계정"), "연결된 계정 진입 항목 도달", older: false)
+        tap(button("연결된 계정"), "설정에서 연결된 계정 진입")
+        see(staticText("연결된 계정"), "연결된 계정 화면 도착")
+        // 하위 화면은 탭 바를 내린다(D-258). 탭 바가 보이면 설정 칸이 선택된 채여야 한다.
+        check(!tab("설정").exists || tab("설정").isSelected, "연결된 계정에서 탭 바가 보이면 설정 칸이 선택된 채")
+        tap(button("뒤로"), "연결된 계정에서 뒤로")
+        see(any("연결과 보안"), "연결된 계정에서 설정 복귀")
 
         // D-250: 실제 동작이 없던 구독·관심 항목·행동 허용 범위·일일 사용량·조용한 시간 줄은 없다.
         reveal(button("내 데이터 모두 삭제"), "삭제 버튼 도달", older: false)
@@ -457,35 +459,17 @@ final class F119_TesterRehearsal: QABase {
     }
 }
 
-// 8. 금고: 시뮬레이터 Face ID 매치(스크립트가 match 알림을 주기적으로 보낸다) 후 목록 진입
+// 8. 연결된 계정(D-626, 옛 '금고' 화면 대체): 들어갈 때 Face ID 없이 목록과 학교 폼이 바로 열린다(시안 결정 1).
+// 흐름 전체(연결·바꾸기·멈추기·지우기)와 측정은 Accounts.swift(V626_*).
 final class F8_Vault: QABase {
     func testFlow() throws {
-        launch("/vault")
-        see(any("금고", exact: true), "금고 화면 도착")
-        let ready = button("계정 추가")
-        let code = button("적어 뒀어요")
-        let err = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "키체인", "Face ID를", "금고를 열지")).firstMatch
-        let end = Date().addingTimeInterval(30)
-        while !(ready.exists || code.exists || err.exists) && Date() < end {
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        if err.exists {
-            fail("금고 오류 문구: \(err.label)")
-            return
-        }
-        // 복구 코드 화면이 막 그려진 직후의 탭은 앱이 못 받는 경우가 있어, 목록이 열릴 때까지 탭을 반복한다.
-        let tapEnd = Date().addingTimeInterval(20)
-        while !ready.exists && Date() < tapEnd {
-            if code.exists && code.isHittable { code.tap() }
-            _ = ready.waitForExistence(timeout: 2)
-        }
-        if !ready.exists {
-            let labels = app.descendants(matching: .any).allElementsBoundByIndex.prefix(40).map { $0.label }.filter { !$0.isEmpty }
-            add(XCTAttachment(string: "labels: \(labels)"))
-            fail("금고 목록이 열리지 않음")
-        }
-        see(any("계정", exact: true), "계정 목록 섹션")
-        see(button("모든 위임 끊기"), "금고 목록 화면 항목")
+        launch("/settings/vault")
+        see(staticText("연결된 계정"), "연결된 계정 화면 도착")
+        let err = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "키체인", "Face ID를", "열지 못했어요")).firstMatch
+        check(!err.exists, "금고 오류 문구 없음")
+        see(any("한양대 계정"), "학교 줄")
+        see(app.textFields.matching(NSPredicate(format: "label == %@", "아이디")).firstMatch, "학교 폼이 바로 열려 있음")
+        see(button("연결하기"), "연결하기 단추")
     }
 }
 
@@ -534,16 +518,15 @@ final class F9_DeviceKeychain: QABase {
     func testState() throws {
         app = XCUIApplication(bundleIdentifier: kAppID)
         app.activate()
-        see(any("금고", exact: true), "금고 화면 도착", timeout: 20)
-        let ready = button("계정 추가")
-        let code = button("적어 뒀어요")
+        // D-626: 화면 이름은 '연결된 계정'. 들어갈 때 Face ID·키체인을 묻지 않으므로 키체인 상태는 연결하기를 눌러야 드러난다.
+        see(staticText("연결된 계정"), "연결된 계정 화면 도착", timeout: 20)
+        let ready = any("한양대 계정")
         let off = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "키체인")).firstMatch
         let end = Date().addingTimeInterval(90)
-        while !(ready.exists || code.exists || off.exists) && Date() < end {
+        while !(ready.exists || off.exists) && Date() < end {
             Thread.sleep(forTimeInterval: 0.5)
         }
         if off.exists { XCTFail("STATE=keychain_off \(off.label)"); return }
-        if code.exists { XCTFail("STATE=created_recovery_code (ok)"); return }
         if ready.exists { XCTFail("STATE=ready (ok)"); return }
         XCTFail("STATE=waiting")
     }

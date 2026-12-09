@@ -208,14 +208,8 @@ describe('buildLive', () => {
         tasks: [{ id: 't1', goal: 'g', status: 'done', created_at: '2026-03-04T00:00:00Z' }],
       }),
     );
-    expect(items).toEqual([
-      {
-        id: 'm1',
-        kind: 'result',
-        title: '냈어요.',
-        done: [{ text: '과제 제출 · x.ac.kr · 11/20 14:03', ok: true }],
-      },
-    ]);
+    // D-639: 결과 카드 비표시
+    expect(items).toEqual([]);
   });
   it('인증번호와 간편인증 행은 라이브 뷰 카드가 아니라 채팅 카드가 된다', () => {
     const row = (id: string, action: string) => ({
@@ -266,7 +260,8 @@ describe('buildLive', () => {
         ],
       }),
     );
-    expect(items).toEqual([{ id: 'm1', kind: 'result', title: '제목은 Example Domain입니다.' }]);
+    // D-639: 결과 카드 비표시
+    expect(items).toEqual([]);
   });
   it('실패한 작업의 보고 행은 결과 카드가 아니라 문장이다', () => {
     const items = buildLive(
@@ -284,7 +279,8 @@ describe('buildLive', () => {
         ],
       }),
     );
-    expect(items.map((i) => i.kind)).toEqual(['labre']);
+    // D-639: 결과 카드 비표시
+    expect(items).toEqual([]);
   });
   it('card.task_id가 있는 secure_login 차단 행은 그 작업의 보고라 실패 문장이 따로 또 나오지 않는다(D-38)', () => {
     const block = {
@@ -308,16 +304,16 @@ describe('buildLive', () => {
     ]);
     // task_id가 없는 secure_login 행은 작업과 이어지지 않아 실패 문장도 그대로 보인다
     const loose = buildLive(snap({ tasks: [failed], messages: [{ ...block, card: null }] }));
-    expect(loose.map((i) => i.id)).toEqual(['fail-t1', 'm1']);
+    // D-639: 결과 카드 비표시(실패 줄도 없다)
+    expect(loose.map((i) => i.id)).toEqual(['m1']);
   });
   it('어시스턴트가 쓴 글(보고 행·답변)은 Markdown, 작업 제목으로 만든 템플릿 문구는 plain이다(D-38)', () => {
     const goal = '**장학** 신청';
     const mk = (status: string) =>
       buildLive(snap({ tasks: [{ id: 't1', goal, status, created_at: '2026-03-04T01:00:00Z' }] }));
-    expect(mk('done')).toEqual([
-      { id: 'result-t1', kind: 'result', title: '**장학** 신청을 마쳤어요', plain: true },
-    ]);
-    expect(mk('failed')[0]).toMatchObject({ kind: 'labre', plain: true });
+    // D-639: 결과 카드 비표시
+    expect(mk('done')).toEqual([]);
+    expect(mk('failed')).toEqual([]);
     expect(mk('cancelled')[0]).toMatchObject({ kind: 'labre', plain: true });
     const row = (id: string, card_ref: string | null) => ({
       id,
@@ -327,13 +323,14 @@ describe('buildLive', () => {
       card_ref,
       created_at: '2026-03-04T01:00:09Z',
     });
-    const [report] = buildLive(
+    const report = buildLive(
       snap({
         tasks: [{ id: 't1', goal, status: 'done', created_at: '2026-03-04T01:00:00Z' }],
         messages: [row('m1', 'result:t1')],
       }),
     );
-    expect(report).toEqual({ id: 'm1', kind: 'result', title: '**결석은 없습니다.**' });
+    // D-639: 결과 카드 비표시
+    expect(report).toEqual([]);
     const [reply] = buildLive(snap({ messages: [row('m2', null)] }));
     expect(reply).toEqual({ id: 'm2', kind: 'labre', text: '**결석은 없습니다.**' });
   });
@@ -364,7 +361,7 @@ describe('buildLive', () => {
       ['task', '올려줘'],
     ]);
   });
-  it('끝난 작업은 결과 카드, 실패와 취소는 문장', () => {
+  it('끝난 작업과 실패 작업은 줄이 없고 취소만 문장(D-639)', () => {
     const items = buildLive(
       snap({
         tasks: [
@@ -375,7 +372,8 @@ describe('buildLive', () => {
         ],
       }),
     );
-    expect(items.map((i) => i.kind)).toEqual(['result', 'labre', 'labre']);
+    // D-639: 결과 카드 비표시
+    expect(items.map((i) => i.kind)).toEqual(['labre']);
   });
 });
 
@@ -453,14 +451,8 @@ describe('buildLive 시간순(D-32)', () => {
       }),
     );
     expect(ids(items).at(-1)).toBe('m1');
-    expect(items.map((i) => i.kind)).toEqual([
-      'result',
-      'task',
-      'handoff',
-      'task',
-      'handoff',
-      'me',
-    ]);
+    // D-639: 결과 카드 비표시
+    expect(items.map((i) => i.kind)).toEqual(['task', 'handoff', 'task', 'handoff', 'me']);
   });
 
   it('메시지와 카드가 생성 시각 하나로 섞인다', () => {
@@ -518,7 +510,8 @@ describe('buildLive 시간순(D-32)', () => {
         messages: [msg('m1', 'in', '그 사이에 보낸 말', '2026-03-04T02:00:00Z')],
       }),
     );
-    expect(ids(items)).toEqual(['m1', 'result-t1']);
+    // D-639: 결과 카드 비표시
+    expect(ids(items)).toEqual(['m1']);
   });
 
   it('같은 시각이면 id 순으로 안정 정렬한다', () => {
@@ -1615,6 +1608,166 @@ describe('buildLive 학교 계정 연결 카드(D-317)', () => {
       NOW,
     );
     expect(items).toMatchObject([{ id: 'm1', kind: 'school_login', state: 'done' }]);
+  });
+
+  describe('사이트별 카드(D-621)', () => {
+    const CID3 = '33333333-3333-4333-8333-333333333333';
+    const siteCard = (
+      id: string,
+      cardId: string,
+      at: string,
+      card: Record<string, unknown>,
+      over: { expires_at?: string } = {},
+    ) =>
+      cardRow(id, cardId, at, {
+        card: {
+          type: 'school_login',
+          card_id: cardId,
+          expires_at: over.expires_at ?? FUTURE,
+          ...card,
+        },
+      });
+    const states = (items: ReturnType<typeof buildLive>) =>
+      items.map((i) => (i.kind === 'school_login' ? [i.id, i.state] : [i.id, i.kind]));
+
+    it('네이버 카드는 active로 카드가 되고 site를 싣는다', () => {
+      const items = buildLive(
+        snap({ messages: [siteCard('m1', CID1, '2026-12-03T11:00:00Z', { site: 'naver' })] }),
+        NOW,
+      );
+      expect(items).toEqual([
+        {
+          id: 'm1',
+          kind: 'school_login',
+          site: 'naver',
+          cardId: CID1,
+          expiresAt: FUTURE,
+          variant: 'connect',
+          state: 'active',
+        },
+      ]);
+    });
+
+    it('네이버가 연결돼 있으면 네이버 카드는 done이고 한양대 카드는 그대로 active다', () => {
+      const messages = [
+        siteCard('m1', CID1, '2026-12-03T11:00:00Z', { site: 'naver' }),
+        siteCard('m2', CID2, '2026-12-03T11:01:00Z', { site: 'hanyang' }),
+      ];
+      expect(states(buildLive(snap({ messages, connectedSites: ['naver'] }), NOW))).toEqual([
+        ['m1', 'done'],
+        ['m2', 'active'],
+      ]);
+      expect(states(buildLive(snap({ messages, connectedSites: [] }), NOW))).toEqual([
+        ['m1', 'active'],
+        ['m2', 'active'],
+      ]);
+    });
+
+    it('옛 schoolAccount connected는 한양대 카드만 접고 네이버 카드는 건드리지 않는다', () => {
+      const messages = [
+        siteCard('m1', CID1, '2026-12-03T11:00:00Z', { site: 'naver' }),
+        siteCard('m2', CID2, '2026-12-03T11:01:00Z', { site: 'hanyang' }),
+      ];
+      expect(states(buildLive(snap({ messages, schoolAccount: 'connected' }), NOW))).toEqual([
+        ['m1', 'active'],
+        ['m2', 'done'],
+      ]);
+    });
+
+    it('한양대 카드와 네이버 카드는 서로 대체하지 않고, 같은 사이트의 앞 카드만 superseded다', () => {
+      const messages = [
+        siteCard('m1', CID1, '2026-12-03T11:00:00Z', { site: 'hanyang' }),
+        siteCard('m2', CID2, '2026-12-03T11:01:00Z', { site: 'naver' }),
+        siteCard('m3', CID3, '2026-12-03T11:02:00Z', { site: 'naver' }),
+      ];
+      expect(states(buildLive(snap({ messages }), NOW))).toEqual([
+        ['m1', 'active'],
+        ['m2', 'superseded'],
+        ['m3', 'active'],
+      ]);
+    });
+
+    it('직접 넣은 주소 카드는 origin과 by를 싣고 origin 문자열로 연결 여부·대체를 가른다', () => {
+      const dbpia = { site: 'custom', origin: 'https://dbpia.co.kr', by: 'student' };
+      const other = { site: 'custom', origin: 'https://riss.kr' };
+      const messages = [
+        siteCard('m1', CID1, '2026-12-03T11:00:00Z', dbpia),
+        siteCard('m2', CID2, '2026-12-03T11:01:00Z', other),
+      ];
+      const items = buildLive(snap({ messages }), NOW);
+      expect(items[0]).toEqual({
+        id: 'm1',
+        kind: 'school_login',
+        site: 'custom',
+        origin: 'https://dbpia.co.kr',
+        by: 'student',
+        cardId: CID1,
+        expiresAt: FUTURE,
+        variant: 'connect',
+        state: 'active',
+      });
+      expect(states(items)).toEqual([
+        ['m1', 'active'],
+        ['m2', 'active'],
+      ]);
+      expect(
+        states(buildLive(snap({ messages, connectedSites: ['https://dbpia.co.kr'] }), NOW)),
+      ).toEqual([
+        ['m1', 'done'],
+        ['m2', 'active'],
+      ]);
+      // 목록 키 'custom'은 주소가 아니라서 연결 여부로 쓰이지 않는다
+      expect(states(buildLive(snap({ messages, connectedSites: ['custom'] }), NOW))).toEqual([
+        ['m1', 'active'],
+        ['m2', 'active'],
+      ]);
+      const sameOrigin = [
+        siteCard('m1', CID1, '2026-12-03T11:00:00Z', dbpia),
+        siteCard('m2', CID2, '2026-12-03T11:01:00Z', dbpia),
+      ];
+      expect(states(buildLive(snap({ messages: sameOrigin }), NOW))).toEqual([
+        ['m1', 'superseded'],
+        ['m2', 'active'],
+      ]);
+    });
+
+    it('fix_password 카드는 연결돼 있어도 접지 않고 결과 행 saved로만 접는다', () => {
+      const card = siteCard('m1', CID1, '2026-12-03T11:00:00Z', {
+        site: 'hanyang',
+        variant: 'fix_password',
+      });
+      const open = buildLive(
+        snap({ messages: [card], schoolAccount: 'connected', connectedSites: ['hanyang'] }),
+        NOW,
+      );
+      expect(open).toMatchObject([
+        { kind: 'school_login', variant: 'fix_password', state: 'active' },
+      ]);
+      const saved = buildLive(
+        snap({
+          messages: [card, resultRow('r1', CID1, 'saved', '2026-12-03T11:02:00Z')],
+          schoolAccount: 'connected',
+        }),
+        NOW,
+      );
+      expect(saved).toMatchObject([{ id: 'm1', state: 'done' }]);
+    });
+
+    it('custom인데 origin이 없거나 목록 사이트인데 origin이 있으면 지금처럼 글 말풍선이다', () => {
+      const items = buildLive(
+        snap({
+          messages: [
+            siteCard('m1', CID1, '2026-12-03T11:00:00Z', { site: 'custom' }),
+            siteCard('m2', CID2, '2026-12-03T11:01:00Z', {
+              site: 'naver',
+              origin: 'https://nid.naver.com',
+            }),
+          ],
+        }),
+        NOW,
+      );
+      expect(items.map((i) => i.kind)).toEqual(['labre', 'labre']);
+    });
   });
 
   it('결과 행(school_login_result, direction in)은 말풍선 목록에 나오지 않고, 카드가 없어도 죽지 않는다', () => {
@@ -2799,7 +2952,8 @@ describe('buildLive: 작업 진행 카드 대체(D-549)', () => {
       }),
       BASE,
     );
-    expect(withResult.map((i) => i.kind)).toEqual(['steps', 'result']);
+    // D-639: 결과 카드 비표시
+    expect(withResult.map((i) => i.kind)).toEqual(['steps']);
     const doneSteps = withResult.find((i) => i.kind === 'steps');
     expect(doneSteps?.kind === 'steps' && doneSteps.task).toBeUndefined();
   });

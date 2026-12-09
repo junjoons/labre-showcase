@@ -1,6 +1,9 @@
 import type { IconName } from '../../../components/icons';
 import type { ThemeMode } from '../../../theme';
 import type { VaultItemRecord } from '../../../data/vault';
+import { ACCOUNTS_TITLE } from '../../accounts/accountsCopy';
+import { settingsRowView, type SettingsRowView } from '../../accounts/accountsListModel';
+import type { AccountItemInput } from '../../accounts/accountStatus';
 import { schoolAccountStatus } from '../../vault/schoolAccount';
 
 export const THEME_MODES: ThemeMode[] = ['auto', 'light', 'dark'];
@@ -73,7 +76,7 @@ type RowSpec = { label: string; icon: IconName };
 export const SETTINGS_ROWS = {
   connect: [
     { label: 'HY-ON LMS', icon: 'book-open' },
-    { label: '금고', icon: 'lock' },
+    { label: ACCOUNTS_TITLE, icon: 'lock' },
   ],
   demo: [{ label: '체험 자료로 보는 중', icon: 'info' }],
   notifyMemory: [
@@ -119,3 +122,31 @@ export const vaultHint = (items: VaultItemRecord[] | null): string | undefined =
     : schoolAccountStatus(items) === 'connected'
       ? '연결됨'
       : '학교 계정 넣기';
+
+export interface AccountsRowContext {
+  hints?: Record<string, string>;
+  stoppedAt?: string | null;
+  nowMs: number;
+}
+
+export interface AccountsRowView {
+  text: string | undefined;
+  tone: SettingsRowView['tone'];
+  siteKeys: SettingsRowView['siteKeys'];
+}
+
+/**
+ * 설정 '연결된 계정' 줄 표시(D-616). D-610의 settingsRowView에 위임한다.
+ * 목록을 읽지 못했거나 금고가 묶이지 않았으면(null) 보조 글과 아이콘 줄이 없다.
+ */
+export function accountsRowView(
+  items: readonly AccountItemInput[] | null,
+  ctx: AccountsRowContext,
+): AccountsRowView {
+  if (items === null) return { text: undefined, tone: 'secondary', siteKeys: [] };
+  return settingsRowView({
+    items: [...items],
+    stoppedAt: ctx.stoppedAt ?? null,
+    nowMs: ctx.nowMs,
+  });
+}

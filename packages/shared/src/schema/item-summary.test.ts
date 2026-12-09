@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cleanSummary, itemSummarySchema, SUMMARY_MAX } from './item-summary';
+import {
+  cleanDetail,
+  cleanSummary,
+  itemSummarySchema,
+  SUMMARY_MAX,
+  SUMMARY_VERSION,
+  type DetailField,
+} from './item-summary';
 
 const ok = (over: Record<string, unknown> = {}) => ({
   title: '팀 발표 PPT와 대본 올리기',
@@ -15,6 +22,8 @@ describe('cleanSummary (D-517)', () => {
       title: '팀 발표 PPT와 대본 올리기',
       what: 'PPT와 대본',
       where: 'LMS 과제 칸',
+      scope: null,
+      bring: null,
       kind: 'assignment',
     });
   });
@@ -25,6 +34,8 @@ describe('cleanSummary (D-517)', () => {
       title: '제목',
       what: null,
       where: null,
+      scope: null,
+      bring: null,
       kind: 'event',
     });
     expect(cleanSummary(ok({ what: 5, where: { a: 1 } }))).toMatchObject({
@@ -285,6 +296,236 @@ describe('cleanSummary (D-517)', () => {
         expect(cleanSummary({ ...out })).toEqual(out);
       }
       expect(kept).toBeGreaterThan(100);
+    });
+  });
+});
+
+describe('cleanDetail·범위·챙길 것 (D-572)', () => {
+  const FIELDS: DetailField[] = ['where', 'scope', 'bring'];
+
+  it('상한과 판', () => {
+    expect(SUMMARY_MAX).toMatchObject({ title: 20, what: 50, where: 30, scope: 40, bring: 60 });
+    expect(SUMMARY_VERSION).toBe(2);
+  });
+
+  describe('통과 표', () => {
+    const pass: [DetailField, string][] = [
+      ['where', '1공학관 208호 · 305호 (이름순으로 나뉨)'],
+      ['where', '12동 3층 세미나실'],
+      ['scope', '30–41장 (31·34·40장 빼고)'],
+      ['scope', '1~5강'],
+      ['scope', '3단원~6단원'],
+      ['scope', '교재 3장까지'],
+      ['bring', '학생증. 계산기·스마트워치는 못 가져가요'],
+      ['bring', '필기구'],
+      ['scope', '1일차'],
+      ['scope', '2시간'],
+    ];
+    for (const [f, v] of pass) {
+      it(`${f} '${v}'`, () => {
+        expect(cleanDetail(v, f)).toEqual({ ok: true, value: v });
+      });
+    }
+  });
+
+  describe('차단 표(bad_shape), 세 칸 모두', () => {
+    const bad = [
+      '12/3 수업까지',
+      '12.3',
+      '11.20',
+      '2026-12-10',
+      '20261210',
+      '23:59',
+      '10일까지',
+      '3월 모의고사 범위',
+      '오후 3시',
+      '3pm',
+      'Dec 3',
+      'http://a.b',
+      'www.a.b',
+      'h t t p : / /',
+      '[x](y)',
+      'javascript:alert',
+      '٣장',
+    ];
+    for (const v of bad) {
+      for (const f of FIELDS) {
+        it(`${f} ${JSON.stringify(v)}`, () => {
+          expect(cleanDetail(v, f)).toEqual({ ok: false, reason: 'bad_shape' });
+        });
+      }
+    }
+  });
+
+  describe('숨김 글자', () => {
+    it('영폭·양방향·태그 문자는 지우고 남은 글이 값이다', () => {
+      expect(cleanDetail('교재\u200B 3장\u202E까지\u{E0041}', 'scope')).toEqual({
+        ok: true,
+        value: '교재 3장까지',
+      });
+    });
+    it('줄바꿈·탭은 공백 하나가 된다', () => {
+      expect(cleanDetail('학생증\n\n계산기\t필기구', 'bring')).toEqual({
+        ok: true,
+        value: '학생증 계산기 필기구',
+      });
+    });
+    it('지운 뒤 드러난 날짜도 걸린다', () => {
+      expect(cleanDetail('1\u200B2/3', 'where')).toEqual({ ok: false, reason: 'bad_shape' });
+    });
+  });
+
+  describe('길이(코드 포인트)', () => {
+    for (const f of FIELDS) {
+      const max = SUMMARY_MAX[f];
+      it(`${f} ${max}자는 되고 ${max + 1}자는 too_long`, () => {
+        expect(cleanDetail('가'.repeat(max), f)).toEqual({ ok: true, value: '가'.repeat(max) });
+        expect(cleanDetail('가'.repeat(max + 1), f)).toEqual({ ok: false, reason: 'too_long' });
+      });
+      it(`${f} 이모지는 한 글자로 센다`, () => {
+        expect(cleanDetail('😀'.repeat(max), f).ok).toBe(true);
+        expect(cleanDetail('😀'.repeat(max + 1), f)).toEqual({ ok: false, reason: 'too_long' });
+      });
+    }
+    it('자르지 않는다', () => {
+      const r = cleanDetail('가'.repeat(100), 'bring');
+      expect(r).toEqual({ ok: false, reason: 'too_long' });
+    });
+  });
+
+  it('빈 문자열·공백·숫자·null·객체는 empty', () => {
+    for (const v of ['', '   ', '\u200B\n', 3, null, undefined, {}, ['x']]) {
+      for (const f of FIELDS) expect(cleanDetail(v, f)).toEqual({ ok: false, reason: 'empty' });
+    }
+  });
+
+  it('이유에는 입력 글이 없다', () => {
+    const r = cleanDetail('http://secret.example 비밀', 'where');
+    expect(Object.keys(r).sort()).toEqual(['ok', 'reason']);
+    expect(JSON.stringify(r)).not.toContain('secret');
+  });
+
+  describe('cleanSummary의 범위·챙길 것', () => {
+    const base = { title: '중간고사', what: '시험', where: '12동 3층 세미나실', kind: 'event' };
+
+    it('두 칸을 같은 규칙으로 닦아 담는다', () => {
+      expect(cleanSummary({ ...base, scope: '1~5강', bring: '학생증\u200B\n필기구' })).toEqual({
+        ...base,
+        scope: '1~5강',
+        bring: '학생증 필기구',
+      });
+    });
+
+    it('한 칸이 걸려도 다른 칸은 남는다', () => {
+      expect(cleanSummary({ ...base, scope: '12/3 수업까지', bring: '필기구' })).toEqual({
+        ...base,
+        scope: null,
+        bring: '필기구',
+      });
+      expect(cleanSummary({ ...base, scope: '1~5강', bring: '가'.repeat(61) })).toEqual({
+        ...base,
+        scope: '1~5강',
+        bring: null,
+      });
+    });
+
+    it('where는 cleanDetail과 같은 결과다', () => {
+      for (const w of ['12동 3층 세미나실', '12/3', '가'.repeat(31), '']) {
+        const d = cleanDetail(w, 'where');
+        expect(cleanSummary({ ...base, where: w })?.where).toBe(d.ok ? d.value : null);
+      }
+    });
+  });
+
+  it('스키마: 두 칸은 선택이고 상한을 쓴다', () => {
+    const raw = { title: '중간고사', what: '', where: '', kind: 'event' };
+    expect(itemSummarySchema.safeParse(raw).success).toBe(true);
+    expect(itemSummarySchema.safeParse({ ...raw, scope: '', bring: '' }).success).toBe(true);
+    expect(
+      itemSummarySchema.safeParse({ ...raw, scope: '가'.repeat(40), bring: '가'.repeat(60) })
+        .success,
+    ).toBe(true);
+    expect(itemSummarySchema.safeParse({ ...raw, scope: '가'.repeat(41) }).success).toBe(false);
+    expect(itemSummarySchema.safeParse({ ...raw, bring: '가'.repeat(61) }).success).toBe(false);
+    expect(itemSummarySchema.safeParse({ ...raw, scope: 3 }).success).toBe(false);
+  });
+
+  describe('속성 시험: 통과한 값에는 금지 문자·주소·날짜 모양이 없고 멱등이다', () => {
+    let seed = 572;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const pieces = [
+      ...'0123456789',
+      ...'월일시년장강:/.-,~·()',
+      ...'가나다 학생증 교재 abcXYZ ',
+      'http',
+      '://',
+      'www',
+      '.',
+      '。',
+      ']',
+      '(',
+      '[',
+      'javascript:',
+      '\u200B',
+      '\u202E',
+      '\u2066',
+      '\u0000',
+      '\n',
+      '\r\n',
+      '\t',
+      '\u{E0041}',
+      '\uFEFF',
+      '１２',
+      '：',
+      '／',
+      '٣',
+      'pm',
+      '오후',
+      'Dec',
+      '😀',
+      '\uD800',
+      '\u0338',
+    ];
+    const gen = () => {
+      const n = Math.floor(rnd() * 30);
+      let s = '';
+      for (let i = 0; i < n; i++) s += pieces[Math.floor(rnd() * pieces.length)];
+      return s;
+    };
+    // 판정은 구현과 별개로 거칠게 잡는다
+    const FORBIDDEN_CHAR = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029]/u;
+    const URL_ANY = /:\s*\/\s*\/|www\s*[.。]|\]\s*\(|javascript\s*:/i;
+    const DATE_ANY =
+      /\d\s*[월일년시]|(?<!\d)\d{1,2}\s*:\s*[0-5]\d(?!\d)|(?:오전|오후)\s*\d|\d\s*pm(?![a-z])|(?<!\d)(?:[1-9]|1[0-2])\s*[/.]\s*(?:[1-9]|[12]\d|3[01])(?!\d)|(?<!\d)(?:19|20)\d\d\s*[-/.]\s*\d/i;
+
+    it('5000개', () => {
+      let kept = 0;
+      const reasons = new Set<string>();
+      for (let i = 0; i < 5000; i++) {
+        const raw = gen();
+        const f = FIELDS[i % FIELDS.length]!;
+        const r = cleanDetail(raw, f);
+        expect(cleanDetail(raw, f)).toEqual(r);
+        if (!r.ok) {
+          reasons.add(r.reason);
+          expect(Object.keys(r).sort()).toEqual(['ok', 'reason']);
+          continue;
+        }
+        kept++;
+        const v = r.value;
+        const ctx = JSON.stringify([raw, v]);
+        expect(FORBIDDEN_CHAR.test(v), ctx).toBe(false);
+        expect(/[\n\r]/.test(v), ctx).toBe(false);
+        expect(URL_ANY.test(v), ctx).toBe(false);
+        expect(DATE_ANY.test(v), ctx).toBe(false);
+        expect(Array.from(v).length).toBeLessThanOrEqual(SUMMARY_MAX[f]);
+        expect(cleanDetail(v, f), ctx).toEqual({ ok: true, value: v });
+      }
+      expect(kept).toBeGreaterThan(200);
+      expect([...reasons].sort()).toEqual(['bad_shape', 'empty', 'too_long']);
     });
   });
 });

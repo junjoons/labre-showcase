@@ -193,6 +193,7 @@ const OFFER_VERBS: Record<OfferKind, string> = {
   withdraw: '수강 철회해',
   pay: '결제해',
   delete: '삭제해',
+  look: '직접 들어가 확인해',
 };
 
 /** 제안 문장(자리 문장). 항목이 없으면 학교 사이트에서 하는 일로 묻는다 */

@@ -1,20 +1,14 @@
-import type { UsageToday } from '../../../data/types';
+import type { UsageWeek } from '../../../data/types';
 
 /**
- * 테스터 하루 한도(분모). 서버 설정(워커 환경 값)에만 있어 앱이 읽을 수 없으므로 기본값을 박아 둔다.
- * 워커 services/worker/src/runtime/limits.ts·tasks-mode.ts 기본값과 같아야 한다. 서버에서 한도를 바꾸면 여기도 고친다.
- * 주인 계정은 한도가 더 커서 퍼센트가 실제보다 높게 보인다(DECISIONS 'D-252').
- * sttMinutes: 받아쓰기 [금액 가림]를 packages/shared/src/live-budget.ts 단가(분당 [금액 가림], [금액 가림]/달러, 여유 1.2)로 환산한 222분을 10분 단위로 내린 값.
+ * 테스터 주간 합산 한도(분모, 달러). 대화+Kernel+받아쓰기+정리를 합쳐 주 [금액 가림], 월요일 0시(서울)에 새로 시작한다.
+ * 서버 설정(워커 환경 값)에만 있어 앱이 읽을 수 없으므로 기본값을 박아 둔다.
+ * 서버 services/worker/src/runtime/limits.ts·tester-window.ts 기본값(LABRE_TESTER_WEEKLY_USD)과 같아야 한다.
+ * 서버에서 사람별로 한도를 올려 받은 사람은 앱이 모르므로 퍼센트가 실제보다 높게 보인다(DECISIONS 'D-252').
  */
-export const TESTER_LIMITS = {
-  aiUsd: 3,
-  webTasks: 6,
-  sttUsd: 2,
-  sttMinutes: 220,
-  notesUsd: 2,
-} as const;
+export const WEEKLY_LIMIT_USD = 1;
 
-const RESET_NOTE = '밤 12시에 다시 열려요';
+const RESET_NOTE = '월요일 0시에 다시 열려요';
 const UNKNOWN_NOTE = '사용량을 불러오지 못했어요.';
 
 const safe = (v: number): number => (Number.isFinite(v) && v > 0 ? v : 0);
@@ -26,8 +20,8 @@ export function usagePercent(used: number, limit: number): number {
   return Math.min(100, Math.floor(Number(((safe(used) / limit) * 100).toFixed(6))));
 }
 
-/** 한도별 한 줄: 이름, 오른쪽 큰 값(남은 양), 이름 아래 작은 회색(쓴 양). */
-export type UsageRow = { label: string; value: string; sub: string };
+/** 쓴 몫 한 줄: 이름, 오른쪽 값(한도의 몇 퍼센트를 썼는지). */
+export type UsageRow = { label: string; value: string };
 
 export type UsageView =
   | { state: 'loading' }
@@ -44,56 +38,37 @@ export type UsageView =
       rows: UsageRow[];
     };
 
-/** 개수로 세는 한도 줄(웹 작업 건, 받아쓰기 분). */
-function countRow(label: string, used: number, total: number, unit: string): UsageRow {
-  const rest = Math.max(0, total - used);
-  return {
-    label,
-    value: rest === 0 ? '다 씀' : `${rest}${unit} 남음`,
-    sub:
-      used === 0
-        ? '아직 안 씀'
-        : rest === 0
-          ? `${total}${unit} 모두 씀`
-          : `${total}${unit} 중 ${used}${unit} 씀`,
-  };
+/** 한도 대비 쓴 몫 한 줄. 0이면 '아직 안 씀'. */
+function shareRow(label: string, usd: number): UsageRow {
+  const pct = usagePercent(usd, WEEKLY_LIMIT_USD);
+  return { label, value: pct === 0 ? '아직 안 씀' : `${pct}% 씀` };
 }
 
 /**
- * 설정 맨 위 '오늘 사용량' 카드(D-259 시안). 큰 글자와 줄 오른쪽 값은 남은 양, 막대와 작은 회색 글자는 쓴 양이다.
- * 막대는 실제로 대화가 막히는 하루 AI 한도 하나만 기준으로 하고, 나머지 한도는 합치지 않고 한 줄씩 보인다.
- * 돈 액수는 보이지 않는다. undefined는 읽는 중, null은 모름.
+ * 설정 맨 위 '이번 주 사용량' 카드(D-259 시안, D-596 주간). 큰 글자는 남은 양, 막대와 작은 회색 글자는 쓴 양이다.
+ * 막대는 서버가 실제로 막는 주간 합산 한도(대화+Kernel+받아쓰기+정리) 하나만 기준으로 한다.
+ * 아래 세 줄은 한도별 남은 양이 아니라 합산 한도 중 그 항목이 쓴 몫이다. 돈 액수는 보이지 않는다. undefined는 읽는 중, null은 모름.
  */
-export function usageView(u: UsageToday | null | undefined): UsageView {
+export function usageView(u: UsageWeek | null | undefined): UsageView {
   if (u === undefined) return { state: 'loading' };
   if (u === null) return { state: 'unknown', note: UNKNOWN_NOTE };
-  const percent = usagePercent(u.aiUsd, TESTER_LIMITS.aiUsd);
-  const notes = usagePercent(u.notesUsd, TESTER_LIMITS.notesUsd);
+  const percent = usagePercent(u.totalUsd, WEEKLY_LIMIT_USD);
   const partial = percent > 0 && percent < 100;
   return {
     state: 'ready',
     percent,
     headline:
       percent === 0
-        ? '오늘 아직 안 썼어요'
+        ? '이번 주 아직 안 썼어요'
         : percent >= 100
-          ? '오늘은 다 썼어요'
+          ? '이번 주는 다 썼어요'
           : `${100 - percent}% 남았어요`,
     used: partial ? `${percent}% 사용` : null,
     note: RESET_NOTE,
     rows: [
-      countRow('웹 작업', Math.floor(safe(u.webTasks)), TESTER_LIMITS.webTasks, '건'),
-      countRow(
-        '수업 받아쓰기',
-        Math.round(safe(u.sttSeconds) / 60),
-        TESTER_LIMITS.sttMinutes,
-        '분',
-      ),
-      {
-        label: '녹음 정리',
-        value: notes >= 100 ? '다 씀' : `${100 - notes}% 남음`,
-        sub: notes === 0 ? '아직 안 씀' : `${notes}% 씀`,
-      },
+      shareRow('대화·웹 작업', safe(u.aiUsd) + safe(u.kernelUsd)),
+      shareRow('수업 받아쓰기', u.sttUsd),
+      shareRow('녹음 정리', u.notesUsd),
     ],
   };
 }

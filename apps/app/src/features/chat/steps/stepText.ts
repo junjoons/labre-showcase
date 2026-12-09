@@ -19,13 +19,14 @@ const LOGIN_LABELS: ReadonlySet<string> = new Set([
   'blocked.no_login_saved',
 ]);
 
-/** 막힘 딱지. 승인 기다림은 '승인 필요', 학교 로그인 문제는 '학교 로그인 필요'. */
+/** 막힘 딱지. 승인 기다림은 '승인 필요', 학교 로그인 문제는 '학교 로그인 필요', 비밀번호가 안 맞으면 '비밀번호 확인'. */
 export function blockedTag(
   label: string | null | undefined,
   blockedState: string | null | undefined,
 ): StepTag {
   if (blockedState === 'waiting_approval') return { text: '승인 필요', tone: 'chk' };
   if (blockedState === 'waiting_student') {
+    if (label === 'blocked.bad_password') return { text: '비밀번호 확인', tone: 'chg' };
     return typeof label === 'string' && LOGIN_LABELS.has(label)
       ? { text: '학교 로그인 필요', tone: 'chg' }
       : { text: '직접 필요', tone: 'chg' };

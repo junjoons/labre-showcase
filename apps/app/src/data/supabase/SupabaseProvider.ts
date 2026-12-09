@@ -1,10 +1,18 @@
-import { semesterStart, seoulYmd, weekStart } from '../../../../../packages/shared/src/date/seoul';
+import { semesterStart, weekStart } from '../../../../../packages/shared/src/date/seoul';
 import {
+  schoolLoginCardRef,
+  schoolLoginCardSchema,
+  schoolLoginCardSiteSchema,
   schoolLoginResultCardSchema,
   schoolLoginResultRef,
+  type SchoolLoginCard,
+  type SchoolLoginCardSite,
   type SchoolLoginResult,
 } from '../../../../../packages/shared/src/schema/school-login-card';
-import { schoolLoginResultBody } from '../../../../../packages/shared/src/templates/school-login';
+import {
+  schoolLoginCardBody,
+  schoolLoginResultBody,
+} from '../../../../../packages/shared/src/templates/school-login';
 import { looksLikeSecret } from '../../../../../services/worker/src/interaction/secret';
 import {
   expandWeekReminders,
@@ -22,7 +30,7 @@ import type {
   OverdueSummary,
   Profile,
   ServiceStatus,
-  UsageToday,
+  UsageWeek,
   ReportReason,
   RoutineItem,
   RoutineSet,
@@ -127,6 +135,9 @@ interface ItemRow {
   summary_title?: string | null;
   summary_what?: string | null;
   summary_where?: string | null;
+  // 049 칸. 이전 서버 응답에는 없거나 null이다.
+  summary_scope?: string | null;
+  summary_bring?: string | null;
   notice_items: {
     todo: string;
     evidence: string | null;
@@ -141,6 +152,11 @@ interface ItemRow {
 const LEGACY_ITEM_SELECT =
   'id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,due_time_unknown,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
 const ITEM_SELECT = `${LEGACY_ITEM_SELECT},summary_title,summary_what,summary_where,submitted_at`;
+const ITEM_SELECT_049 = `${ITEM_SELECT},summary_scope,summary_bring`;
+/** 새 select부터 옛 select까지, 400이면 한 단계씩 물러난다 */
+const ITEM_SELECT_STEPS = [ITEM_SELECT_049, ITEM_SELECT, LEGACY_ITEM_SELECT];
+
+const trimmed = (v: string | null | undefined): string => (typeof v === 'string' ? v.trim() : '');
 
 /** 워커가 제출한 과제·토론에 쓰는 status(D-73). 이번 주 목록에서 뺀다(결정 a) */
 const DONE_STATUS = '완료';
@@ -193,6 +209,8 @@ export function toDeadline(r: ItemRow): DeadlineItem {
     ...(r.summary_title ? { summaryTitle: r.summary_title } : {}),
     ...(r.summary_what ? { summaryWhat: r.summary_what } : {}),
     ...(r.summary_where ? { summaryWhere: r.summary_where } : {}),
+    ...(trimmed(r.summary_scope) ? { summaryScope: trimmed(r.summary_scope) } : {}),
+    ...(trimmed(r.summary_bring) ? { summaryBring: trimmed(r.summary_bring) } : {}),
     ...(submitted ? { submitted: true } : {}),
     ...(r.submitted_at ? { submittedAt: r.submitted_at } : {}),
     ...(undated ? { undated: true } : {}),
@@ -208,24 +226,28 @@ export class SecretBlockedError extends Error {
 
 export class SupabaseProvider implements DataProvider {
   private readonly doFetch: typeof fetch;
-  /** 046 미적용 서버에서 새 select가 400을 주면 옛 select로 전환해 기억한다. */
-  private legacyItemSelect = false;
+  /** 새 select가 400이면(049·046 미적용 서버) 한 단계씩 물러나고 그 단계를 기억한다. */
+  private itemSelectStep = 0;
 
   constructor(private readonly deps: SupabaseDeps) {
     this.doFetch = deps.fetch ?? ((...a) => fetch(...a));
   }
 
   private async selectItems(query: string): Promise<ItemRow[]> {
-    const sel = this.legacyItemSelect ? LEGACY_ITEM_SELECT : ITEM_SELECT;
-    try {
-      return ((await this.call(`user_items?select=${sel}&${query}`)) ?? []) as ItemRow[];
-    } catch (err) {
-      if (sel === ITEM_SELECT && err instanceof HttpError && err.status === 400) {
-        this.legacyItemSelect = true;
-        return ((await this.call(`user_items?select=${LEGACY_ITEM_SELECT}&${query}`)) ??
+    for (;;) {
+      const step = this.itemSelectStep;
+      try {
+        return ((await this.call(`user_items?select=${ITEM_SELECT_STEPS[step]}&${query}`)) ??
           []) as ItemRow[];
+      } catch (err) {
+        if (
+          !(err instanceof HttpError && err.status === 400) ||
+          step >= ITEM_SELECT_STEPS.length - 1
+        ) {
+          throw err;
+        }
+        this.itemSelectStep = Math.max(this.itemSelectStep, step + 1);
       }
-      throw err;
     }
   }
 
@@ -306,27 +328,34 @@ export class SupabaseProvider implements DataProvider {
   }
 
   /**
-   * 오늘(서울 날짜, 기기 시간대 무관) 내 사용량. student_usage_daily는 필요한 열만 읽는다(last_error 등은 읽지 않는다).
-   * 웹 작업 수는 그 표의 tasks 열(브라우저를 연 횟수)이 아니라 워커가 하루 한도를 세는 방식대로
-   * tasks 표의 kind=agent·오늘 00:00(+09:00) 이후 행 수다. 둘 다 RLS로 내 행만 보인다. 실패하면 null.
+   * 이번 주(서울 월요일 0시부터, 기기 시간대 무관) 내 사용량. student_usage_daily는 필요한 열만 읽고(last_error 등은 읽지 않는다)
+   * 그 주 행 전부를 합친다(학생은 주 한 행, 주인 계정은 일별 행). 웹 작업 수는 그 표의 tasks 열이 아니라
+   * tasks 표의 kind=agent·그 월요일 00:00(+09:00) 이후 행 수다. 둘 다 RLS로 내 행만 보인다. 실패하면 null.
    */
-  async getUsageToday(): Promise<UsageToday | null> {
-    const day = seoulYmd(this.now());
-    const from = new Date(`${day}T00:00:00+09:00`).toISOString();
+  async getUsageWeek(): Promise<UsageWeek | null> {
+    const monday = weekStart(this.now());
+    const from = new Date(`${monday}T00:00:00+09:00`).toISOString();
     try {
       const [rows, tasks] = await Promise.all([
         this.call(
-          `student_usage_daily?select=anthropic_usd,stt_seconds,notes_usd&day=eq.${day}&limit=1`,
+          `student_usage_daily?select=anthropic_usd,kernel_usd,stt_usd,notes_usd,stt_seconds&day=gte.${monday}`,
         ),
         this.call(`tasks?select=id&kind=eq.agent&created_at=gte.${from}`),
       ]);
       if (!Array.isArray(rows) || !Array.isArray(tasks)) return null;
-      const r = (rows[0] ?? {}) as Record<string, unknown>;
-      const n = (v: unknown) => Number(v ?? 0);
+      const sum = (k: string) =>
+        rows.reduce((a: number, r) => a + Number((r as Record<string, unknown>)?.[k] ?? 0), 0);
+      const aiUsd = sum('anthropic_usd');
+      const kernelUsd = sum('kernel_usd');
+      const sttUsd = sum('stt_usd');
+      const notesUsd = sum('notes_usd');
       return {
-        aiUsd: n(r.anthropic_usd),
-        sttSeconds: n(r.stt_seconds),
-        notesUsd: n(r.notes_usd),
+        totalUsd: aiUsd + kernelUsd + sttUsd + notesUsd,
+        aiUsd,
+        kernelUsd,
+        sttUsd,
+        notesUsd,
+        sttSeconds: sum('stt_seconds'),
         webTasks: tasks.length,
       };
     } catch {
@@ -663,23 +692,52 @@ export class SupabaseProvider implements DataProvider {
 
   /**
    * 대화 안 학교 계정 연결 카드의 결과 행(D-318). body는 고정 글, card는 결과 모양, 열은 앱이 쓸 수 있는 것만.
-   * 값(아이디·비밀번호)은 인자에 없다. 카드 id가 uuid가 아니면 쓰기 전에 던진다.
+   * 값(아이디·비밀번호·주소)은 인자에 없다. 카드 id가 uuid가 아니거나 site가 목록 밖이면 쓰기 전에 던진다.
+   * site는 saved 고정 글만 고른다(D-609, 생략 = 한양대). card 모양은 사이트와 상관없이 그대로다.
    */
-  async sendLoginResult(cardId: string, result: SchoolLoginResult): Promise<void> {
+  async sendLoginResult(
+    cardId: string,
+    result: SchoolLoginResult,
+    site: SchoolLoginCardSite = 'hanyang',
+  ): Promise<void> {
     const card = schoolLoginResultCardSchema.parse({
       type: 'school_login_result',
       card_id: cardId,
       result,
     });
+    const body = schoolLoginResultBody(result, schoolLoginCardSiteSchema.parse(site));
     const userId = await this.userId();
     await this.call('messages', {
       method: 'POST',
       body: {
         user_id: userId,
         direction: 'in',
-        body: schoolLoginResultBody(result),
+        body,
         card,
         card_ref: schoolLoginResultRef(cardId),
+      },
+    });
+  }
+
+  /**
+   * 학생이 부른 계정 연결 카드 행(D-624). sendLoginResult와 같은 insert에 id(새 uuid)를 더하고 direction은 out이다.
+   * 카드가 스키마·by student를 못 지키거나 body가 그 사이트의 고정 글이 아니면(주소가 섞이면) 쓰기 전에 던진다.
+   * 행은 realtime으로 돌아와 카드로 그려진다(새 구독 없음). 오류는 상태 코드만(call의 HttpError).
+   */
+  async postAccountLoginCard(card: SchoolLoginCard, body: string): Promise<void> {
+    const parsed = schoolLoginCardSchema.parse(card);
+    if (parsed.by !== 'student') throw new Error('login_card_not_student');
+    if (body !== schoolLoginCardBody(parsed.site)) throw new Error('login_card_body_invalid');
+    const userId = await this.userId();
+    await this.call('messages', {
+      method: 'POST',
+      body: {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        direction: 'out',
+        body,
+        card: parsed,
+        card_ref: schoolLoginCardRef(parsed.card_id),
       },
     });
   }

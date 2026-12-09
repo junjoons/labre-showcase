@@ -49,6 +49,12 @@ const qaScenes =
   process.env.EXPO_PUBLIC_QA === '1'
     ? (require('../qa/qaScenes') as typeof import('../qa/qaScenes'))
     : null;
+// QA 빌드 전용(D-626): Face ID 호출 횟수 배지(접근성 라벨만). 일반 번들에서는 빠진다.
+const QaGateBadge =
+  process.env.EXPO_PUBLIC_QA === '1'
+    ? (require('../features/vault/QaGateBadge') as typeof import('../features/vault/QaGateBadge'))
+        .QaGateBadge
+    : null;
 const qaGet = (k: string) => Settings.get(k);
 const qaUsage = qaScenes?.readQaUsage(qaGet);
 const qaSignedOut = qaScenes?.readQaSignedOut(qaGet) ?? false;
@@ -168,6 +174,7 @@ export default function RootLayout() {
                 <RecordingProvider>
                   {process.env.EXPO_PUBLIC_QA === '1' ? <QaRoute /> : null}
                   <AppStack />
+                  {QaGateBadge ? <QaGateBadge /> : null}
                 </RecordingProvider>
               </OnboardingProvider>
             </ConsentProvider>

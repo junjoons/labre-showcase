@@ -23,6 +23,9 @@
 /settings/memory
 /settings/routines
 /settings/vault
+/settings/vault/sites
+/settings/vault/address
+/settings/vault/new-naver
 # D-257 장면: 경로 뒤 launch arg를 그대로 붙인다(가짜 데이터만). 금고 안쪽 장면은 금고 카드(risk high)에서 더한다.
 / -qaChatFixture empty
 / -qaChatFixture emptytyping

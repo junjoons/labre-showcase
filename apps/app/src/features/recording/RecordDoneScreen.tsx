@@ -40,8 +40,8 @@ const QA_DONE_SCENES: Record<string, string> = {
   quiet: MOCK_QUIET_ID,
   uploading: '<가림:uuid-5>',
   failed: '<가림:uuid-6>',
-  'bp-done': '<가림:uuid-20>',
-  'bp-done-nocourse': '<가림:uuid-20>',
+  'bp-done': '<가림:uuid-22>',
+  'bp-done-nocourse': '<가림:uuid-22>',
 };
 
 /**

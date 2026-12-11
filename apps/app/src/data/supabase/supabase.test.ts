@@ -334,6 +334,50 @@ describe('SupabaseProvider', () => {
       ),
     ).toBe(true);
   });
+  it('대기 승인 조회는 created_at을 읽고, 열이 없는 DB면 그 열 없이 다시 읽으며, 둘 다 실패하면 오류다(D-641)', async () => {
+    const pending = (url: string) =>
+      url.includes('approvals?select=') && url.includes('status=eq.pending');
+    const ok = provider(() => []);
+    await ok.p.loadChat();
+    const first = ok.calls.filter((c) => pending(c.url));
+    expect(first).toHaveLength(1);
+    expect(first[0]!.url).toContain('status,created_at,');
+    expect(first[0]!.url).toContain('phase:evidence->phase,deadline_at:evidence->deadline_at');
+
+    const calls: string[] = [];
+    const fetchFn = vi.fn(async (url: string) => {
+      calls.push(url);
+      if (pending(url) && url.includes('created_at'))
+        return { ok: false, status: 400, text: async () => '' };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => (pending(url) ? JSON.stringify([{ id: 'a1', task_id: 't1' }]) : '[]'),
+      };
+    });
+    const mk = (f: typeof fetchFn) =>
+      new SupabaseProvider({
+        url: 'https://<가림:supabase-주소>',
+        anonKey: 'anon',
+        getToken: async () => 'user-jwt',
+        fetch: f as unknown as typeof fetch,
+      });
+    const snap = await mk(fetchFn).loadChat();
+    expect(snap.approvals).toEqual([{ id: 'a1', task_id: 't1' }]);
+    const retried = calls.filter((u) => pending(u));
+    expect(retried).toHaveLength(2);
+    expect(retried[1]).not.toContain('created_at');
+    expect(retried[1]).toContain('phase:evidence->phase,deadline_at:evidence->deadline_at');
+
+    const bothFail = vi.fn(async (url: string) =>
+      pending(url)
+        ? { ok: false, status: 500, text: async () => '' }
+        : { ok: true, status: 200, text: async () => '[]' },
+    );
+    await expect(mk(bothFail as unknown as typeof fetchFn).loadChat()).rejects.toThrow(
+      'supabase 500',
+    );
+  });
   it('이미 결정된 승인은 false', async () => {
     const { p } = provider(() => []);
     expect(await p.respondApproval('a1', 'denied')).toBe(false);

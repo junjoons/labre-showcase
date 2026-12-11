@@ -355,7 +355,7 @@ describe('loadChat / watchChat', () => {
       (c) => c.url.includes('/approvals?') && c.url.includes('status=eq.pending'),
     );
     expect(pending!.url).toContain(
-      'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission,phase:evidence->phase,deadline_at:evidence->deadline_at&status=eq.pending',
+      'approvals?select=id,task_id,tier,action,summary,status,created_at,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission,phase:evidence->phase,deadline_at:evidence->deadline_at&status=eq.pending',
     );
     expect(pending!.url).not.toContain('evidence->url');
     expect(pending!.url).not.toContain('screenshot_id');

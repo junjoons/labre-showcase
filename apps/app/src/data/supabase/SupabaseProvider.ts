@@ -149,6 +149,14 @@ interface ItemRow {
   } | null;
 }
 
+/** 대기 승인 조회 열. created_at(051)은 phase 조각 앞에 둔다(D-641) */
+const PENDING_APPROVAL_COLUMNS =
+  'id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission,phase:evidence->phase,deadline_at:evidence->deadline_at';
+const PENDING_APPROVAL_COLUMNS_WITH_CREATED = PENDING_APPROVAL_COLUMNS.replace(
+  'status,',
+  'status,created_at,',
+);
+
 const LEGACY_ITEM_SELECT =
   'id,title,course,kind,due_at,reason,response,status,item_type,opens_at,submitted,lms_url,duration_sec,due_time_unknown,notice_items(todo,evidence,notices(previous_due_at,confidence,raw_documents(url)))';
 const ITEM_SELECT = `${LEGACY_ITEM_SELECT},summary_title,summary_what,summary_where,submitted_at`;
@@ -592,9 +600,10 @@ export class SupabaseProvider implements DataProvider {
       // 카드 줄에 쓰는 evidence 조각만 json 경로로 읽는다(D-243). 화면 캡처 id·identity·grants는 안 읽는다.
       // 넘겨받기 행의 phase·deadline_at은 손댈 화면이 살아 있는지 가르는 데 쓴다(D-262)
       // fields는 배열이라 PostgREST가 원소 안을 고르지 못해 칸마다 해시가 같이 오고, 앱은 쓰지 않고 버린다
+      // created_at(051)는 카드 자리를 정한다. 열이 아직 없는 DB면 그 열 없이 한 번 더 읽는다(D-641)
       this.call(
-        'approvals?select=id,task_id,tier,action,summary,status,kinds:evidence->kinds,fields:evidence->fields,changed:evidence->changed,ai_submission:evidence->ai_submission,phase:evidence->phase,deadline_at:evidence->deadline_at&status=eq.pending',
-      ),
+        `approvals?select=${PENDING_APPROVAL_COLUMNS_WITH_CREATED}&status=eq.pending`,
+      ).catch(() => this.call(`approvals?select=${PENDING_APPROVAL_COLUMNS}&status=eq.pending`)),
       // 지시 허가로 카드 없이 실행한 기록(036, 결정 10). 열이 없는 DB면 비운다(대기 승인은 그대로)
       this.call(
         'approvals?select=id,task_id,tier,action,summary,status,basis,decided_at,order:evidence->order&basis=eq.order&order=decided_at.desc&limit=50',

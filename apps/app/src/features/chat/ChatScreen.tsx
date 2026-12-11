@@ -214,7 +214,7 @@ const MOCK_APPROVAL = {
 };
 const MOCK_HANDOFF = {
   reason: '보안 문자는 직접 입력해 주세요',
-  stalled: false,
+  phase: 'requested' as const,
   remainingSec: 272,
 };
 const MOCK_RESULT = {

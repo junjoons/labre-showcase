@@ -58,45 +58,53 @@ describe('formatRemaining', () => {
   });
 });
 
-describe('handoffCopy', () => {
-  it('손댈 화면이 있으면 직접 필요 딱지와 사유', () => {
-    expect(handoffCopy('보안 문자는 직접 입력해 주세요', false)).toEqual({
-      tag: '직접 필요',
+// 넘겨받기 카드 v2: 네 상태 A 처음(requested) · B 직접 하는 중(controlling) · C 끝남(finished) · D 시간 초과(stalled).
+// 제목은 늘 서버 사유 그대로, C·D는 카드를 그리지 않아 null이다.
+describe('handoffCopy (넘겨받기 카드 v2)', () => {
+  const OLD_COPY = [
+    '직접 필요',
+    '작업이 중간에 멈췄어요.',
+    '시간이 오래 걸려서 멈췄어요. 같은 일을 이어서 다시 해 볼게요.',
+    '이어서 진행할게요.',
+    '라이브 뷰로 가기',
+    '끝내면 Labre가 이어서 진행해요.',
+  ];
+  it('A 처음: 이름표·본문을 글자 그대로, 주 행 + 다 했어요 글자 버튼(finishable일 때만)', () => {
+    expect(handoffCopy('보안 문자는 직접 입력해 주세요', 'requested', true)).toEqual({
+      tag: '직접 해 주실 차례예요',
       title: '보안 문자는 직접 입력해 주세요',
-      body: '끝내면 Labre가 이어서 진행해요.',
-      openLive: true,
+      body: '라이브 뷰에서 직접 마치면 Labre가 이어서 해요.',
+      layout: 'row',
+      finish: true,
+    });
+    expect(handoffCopy('보안 문자', 'requested')).toMatchObject({ layout: 'row', finish: false });
+  });
+  it('B 직접 하는 중: 이름표·본문을 글자 그대로, 작은 캡슐(finishable이 아니면 라이브 뷰 열기 하나)', () => {
+    expect(handoffCopy('보안 문자는 직접 입력해 주세요', 'controlling', true)).toEqual({
+      tag: '직접 하는 중이에요',
+      title: '보안 문자는 직접 입력해 주세요',
+      body: "마쳤으면 '다 했어요'를 눌러 주세요. Labre가 이어서 해요.",
+      layout: 'capsules',
+      finish: true,
+    });
+    expect(handoffCopy('보안 문자', 'controlling', false)).toMatchObject({
+      layout: 'capsules',
       finish: false,
     });
   });
-  it('작업이 기다리는 중이면 라이브 뷰 옆에 다 했어요 버튼', () => {
-    expect(handoffCopy('보안 문자', false, true)).toMatchObject({ openLive: true, finish: true });
+  it('C 끝남·D 시간 초과는 카드를 그리지 않는다(null, 상태 줄·접힌 줄·오류 글 없음)', () => {
+    expect(handoffCopy('보안 문자', 'finished', true)).toBeNull();
+    expect(handoffCopy('보안 문자', 'stalled', true)).toBeNull();
   });
-  it('다 했어요가 통과하면 이어서 진행한다는 문구만, 버튼 없음', () => {
-    expect(handoffCopy('보안 문자', false, true, 'ok')).toEqual({
-      tag: null,
-      title: '보안 문자',
-      body: '이어서 진행할게요.',
-      openLive: false,
-      finish: false,
-    });
-  });
-  it('다 했어요가 거절되면 멈춤 문구로', () => {
-    expect(handoffCopy('보안 문자', false, true, 'fail')).toEqual(handoffCopy('보안 문자', true));
-  });
-  it('시간이 지나 멈춘 작업은 딱지 없이 멈춤 안내, 라이브 뷰 버튼 없음', () => {
-    const c = handoffCopy('학생이 직접 해야 하는 단계입니다.', true);
-    expect(c).toEqual({
-      tag: null,
-      title: '작업이 중간에 멈췄어요.',
-      body: '시간이 오래 걸려서 멈췄어요. 같은 일을 이어서 다시 해 볼게요.',
-      openLive: false,
-      finish: false,
-    });
-    expect(JSON.stringify(c)).not.toContain('직접');
-    for (const w of ['다시 말씀', '다시 말해', '다시 시키려면', '한 번 더 말씀']) {
-      expect(c.body).not.toContain(w);
+  it('옛 문구 여섯 개는 어느 상태의 결과에도 없다', () => {
+    for (const state of ['requested', 'controlling', 'finished', 'stalled'] as const) {
+      for (const canFinish of [false, true]) {
+        const text = JSON.stringify(
+          handoffCopy('학생이 직접 해야 하는 단계입니다.', state, canFinish),
+        );
+        for (const old of OLD_COPY) expect(text).not.toContain(old);
+      }
     }
-    expect(c.body).toMatch(/요\.$/);
   });
 });
 
@@ -143,7 +151,7 @@ describe('taskCardView', () => {
     });
   });
 
-  it('멈춘 작업(line=null)은 상태 줄과 중지 버튼을 모두 숨겨 멈춤 안내가 겹치지 않는다(D-295)', () => {
+  it('멈춘 작업(line=null)은 상태 줄과 중지 버튼을 모두 숨기고, 넘겨받기 카드도 없어 멈춤 안내가 어디에도 없다(넘겨받기 카드 v2)', () => {
     const task = taskCardView({ line: null, actions: true, hasOpenLive: false, hasStop: true });
     expect(task).toEqual({ line: null, showOpenLive: false, showStop: false });
     expect(taskCardView({ line: null, actions: true, hasOpenLive: true, hasStop: true })).toEqual({
@@ -151,9 +159,8 @@ describe('taskCardView', () => {
       showOpenLive: false,
       showStop: false,
     });
-    const handoff = handoffCopy('학생이 직접 해야 하는 단계입니다.', true);
-    const stallNotices = [task.line, handoff.title].filter((t) => Boolean(t && t.includes('멈')));
-    expect(stallNotices).toEqual(['작업이 중간에 멈췄어요.']);
+    // 넘겨받기 카드 v2: 시간 초과 카드는 접힌 줄로도 남지 않는다
+    expect(handoffCopy('학생이 직접 해야 하는 단계입니다.', 'stalled')).toBeNull();
   });
 });
 

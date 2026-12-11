@@ -33,6 +33,8 @@ export interface ApprovalRow {
   /** card(기본) | order: 지시 허가로 카드 없이 실행한 기록(036, 결정 10) */
   basis?: string;
   decided_at?: string | null;
+  /** 승인 행의 생성 시각(051). 없거나 null이면 앱은 작업 생성 시각 바로 뒤에 놓는다(D-641) */
+  created_at?: string | null;
   /** Realtime 행은 evidence가 통째로 온다. loadChat은 아래 조각만 같은 이름의 열로 읽는다(D-243) */
   evidence?: unknown;
   kinds?: unknown;

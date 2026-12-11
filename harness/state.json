@@ -3624,5 +3624,25 @@
   "status": "pass",
   "note": "작업 끝 사건 침묵 갈래 제거(완료는 학생 부탁이면 mustSpeak, 실패는 늘 말함, 대비는 결과 행 본문·독립 문장), 모델 기록 결과 행은 '학생 화면에 안 보인 작업 기록'으로 표시",
   "at": "2026-12-09T06:53:15.858Z"
+ },
+ "D-640": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-11T09:12:57.504Z"
+ },
+ "D-641": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-11T09:40:29.204Z"
+ },
+ "D-642": {
+  "status": "pass",
+  "note": "neon: 넘겨받기 카드 v2(A/B 상태·C/D 미표시·pointer 아이콘·handoffControlling 장면), 화면 대조 안 함(뒤 QA 카드 몫, 장면 handoff·handoffControlling 사용). 참고: qaChatFixture 주석에 리터럴 \\n 있음",
+  "at": "2026-12-11T09:48:27.704Z"
+ },
+ "D-643": {
+  "status": "pass",
+  "note": "neon: 라이브 뷰 v2 상태 6종·덮개·시트·fetchLiveUrlResult 구현, 화면 대조 안 함(뒤 QA 카드 몫)",
+  "at": "2026-12-11T09:55:42.932Z"
  }
 }

@@ -36,40 +36,57 @@ export function formatRemaining(sec: number): string {
 }
 
 /**
- * 넘겨받기 카드 문구(D-262). 학생이 손댈 화면이 살아 있을 때만 '직접 필요'다.
- * 시간이 지나 대기 상태가 됐으면(stalled) 딱지 없이 멈춤 안내만 하고 라이브 뷰 버튼을 두지 않는다.
- * 서버 사유 문구('학생이 직접 해야 하는 단계입니다.')는 그때 쓰지 않는다. 서버 문구 자체는 다음 카드 몫이다.
- * canFinish(작업이 기다리는 중)면 '다 했어요' 버튼도 둔다. outcome은 그 버튼의 서버 결과(D-279).
+ * 넘겨받기 카드의 네 상태(넘겨받기 카드 v2). requested(A 처음)·controlling(B 직접 하는 중)만 카드를 그린다.
+ * finished(C 학생이 '다 했어요'를 눌러 서버가 받음)·stalled(D 시간 초과: phase가 parked·finished·없음,
+ * deadline_at 지남, '다 했어요' 거절·실패)는 카드를 그리지 않는다: 상태 줄·접힌 줄·오류 글도 없다.
  */
+export type HandoffState = 'requested' | 'controlling' | 'finished' | 'stalled';
+
+export interface HandoffCopy {
+  /** 이름표(제목 위 13/500) */
+  tag: string;
+  /** 서버가 준 사유 문장 그대로 */
+  title: string;
+  body: string;
+  /** row: 연한 회색 행 + 선 아래 글자 버튼(A), capsules: 작은 캡슐 둘(B) */
+  layout: 'row' | 'capsules';
+  /** '다 했어요' 행동을 두는가(작업이 waiting_human이라 finishable일 때만) */
+  finish: boolean;
+}
+
+/** 라이브 뷰 열기 행동의 글(행·캡슐 공통). '다 했어요'는 HANDOFF_FINISH. */
+export const HANDOFF_OPEN_LIVE = '라이브 뷰 열기';
+export const HANDOFF_FINISH = '다 했어요';
+/** A의 글자 버튼 왼쪽 안내 */
+export const HANDOFF_FINISH_HINT = '라이브 뷰에서 이미 마쳤다면';
+
 export function handoffCopy(
   reason: string,
-  stalled: boolean,
+  state: HandoffState,
   canFinish = false,
-  outcome: 'ok' | 'fail' | null = null,
-): { tag: string | null; title: string; body: string; openLive: boolean; finish: boolean } {
-  if (outcome === 'ok') {
-    return { tag: null, title: reason, body: '이어서 진행할게요.', openLive: false, finish: false };
-  }
-  return stalled || outcome === 'fail'
-    ? {
-        tag: null,
-        title: '작업이 중간에 멈췄어요.',
-        body: '시간이 오래 걸려서 멈췄어요. 같은 일을 이어서 다시 해 볼게요.',
-        openLive: false,
-        finish: false,
-      }
-    : {
-        tag: '직접 필요',
-        title: reason,
-        body: '끝내면 Labre가 이어서 진행해요.',
-        openLive: true,
-        finish: canFinish,
-      };
+): HandoffCopy | null {
+  if (state === 'requested')
+    return {
+      tag: '직접 해 주실 차례예요',
+      title: reason,
+      body: '라이브 뷰에서 직접 마치면 Labre가 이어서 해요.',
+      layout: 'row',
+      finish: canFinish,
+    };
+  if (state === 'controlling')
+    return {
+      tag: '직접 하는 중이에요',
+      title: reason,
+      body: "마쳤으면 '다 했어요'를 눌러 주세요. Labre가 이어서 해요.",
+      layout: 'capsules',
+      finish: canFinish,
+    };
+  return null;
 }
 
 /**
  * 작업 진행 카드 표시(D-295). 멈춘 작업은 line이 null(taskStatusLine(true))이라
- * 상태 줄과 '중지' 버튼을 함께 숨긴다: 멈춤 안내는 아래 HandoffCard 한 곳에서만 말하고,
+ * 상태 줄과 '중지' 버튼을 함께 숨긴다(넘겨받기 카드 v2: 멈춤 카드는 어디에도 없고, 다음 할 일은 서버 고정 말풍선이 말한다).
  * 진행 중이 아닌 작업에는 '중지'를 보이지 않는다(D-262 taskRunning과 같은 규칙).
  */
 export function taskCardView(p: {

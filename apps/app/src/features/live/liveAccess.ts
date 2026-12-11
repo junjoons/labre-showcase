@@ -36,16 +36,33 @@ export interface LiveAccessDeps {
   fetch?: typeof fetch;
 }
 
+/** 주소 받기 결과. none은 서버가 정상으로 답했는데 주소가 없음, error는 못 받음(D-643) */
+export type LiveUrlResult = { kind: 'ready'; url: string } | { kind: 'none' } | { kind: 'error' };
+
 /** handoff_live_view RPC. 넘겨받기가 아니거나 남의 작업이거나 만료면 null. 오류도 null이다. */
 export async function fetchLiveUrl(
   deps: LiveAccessDeps,
   taskId: string,
   mode: LiveAccessMode,
 ): Promise<string | null> {
-  if (!TASK_ID.test(taskId)) return null;
+  const r = await fetchLiveUrlResult(deps, taskId, mode);
+  return r.kind === 'ready' ? r.url : null;
+}
+
+/**
+ * fetchLiveUrl과 같은 요청이되 없음과 오류를 가른다.
+ * none: 본문이 비었거나 null, 호스트 밖 주소, 잘못된 작업 id(요청 안 보냄).
+ * error: 토큰 없음, 네트워크 예외, HTTP 오류, 본문 파싱 실패.
+ */
+export async function fetchLiveUrlResult(
+  deps: LiveAccessDeps,
+  taskId: string,
+  mode: LiveAccessMode,
+): Promise<LiveUrlResult> {
+  if (!TASK_ID.test(taskId)) return { kind: 'none' };
   try {
     const token = await deps.getToken();
-    if (!token) return null;
+    if (!token) return { kind: 'error' };
     const doFetch = deps.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
     const res = await doFetch(`${deps.url}/rest/v1/rpc/handoff_live_view`, {
       method: 'POST',
@@ -56,10 +73,12 @@ export async function fetchLiveUrl(
       },
       body: JSON.stringify({ p_task_id: taskId, p_mode: mode }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { kind: 'error' };
     const text = await res.text();
-    return text ? parseLiveUrl(JSON.parse(text)) : null;
+    if (!text) return { kind: 'none' };
+    const url = parseLiveUrl(JSON.parse(text));
+    return url ? { kind: 'ready', url } : { kind: 'none' };
   } catch {
-    return null;
+    return { kind: 'error' };
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fetchLiveUrl,
+  fetchLiveUrlResult,
   type LiveAccessDeps,
   isKernelHost,
   liveHref,
@@ -100,5 +101,75 @@ describe('fetchLiveUrl', () => {
     noSession.deps.getToken = async () => null;
     expect(await fetchLiveUrl(noSession.deps, 't-1', 'view')).toBeNull();
     expect(noSession.calls).toHaveLength(0);
+  });
+});
+
+describe('fetchLiveUrlResult(D-643): ready·none·error 세 갈래', () => {
+  const mk = (body: string, ok = true) => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return { ok, status: ok ? 200 : 500, text: async () => body } as Response;
+    }) as unknown as typeof globalThis.fetch;
+    return {
+      calls,
+      deps: <LiveAccessDeps>{
+        url: 'https://<가림:supabase-주소>',
+        anonKey: 'anon',
+        getToken: async () => 'jwt',
+        fetch,
+      },
+    };
+  };
+  it('ready: 주소를 돌려준다', async () => {
+    const { calls, deps } = mk('"https://live.onkernel.com/v"');
+    expect(await fetchLiveUrlResult(deps, 't-1', 'view')).toEqual({
+      kind: 'ready',
+      url: 'https://live.onkernel.com/v',
+    });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ p_task_id: 't-1', p_mode: 'view' });
+  });
+  it('none: 서버가 정상으로 답했는데 주소가 없다(null 본문, 빈 본문, 호스트 밖 주소)', async () => {
+    expect(await fetchLiveUrlResult(mk('null').deps, 't-1', 'view')).toEqual({ kind: 'none' });
+    expect(await fetchLiveUrlResult(mk('').deps, 't-1', 'view')).toEqual({ kind: 'none' });
+    expect(await fetchLiveUrlResult(mk('"https://evil.com/x"').deps, 't-1', 'view')).toEqual({
+      kind: 'none',
+    });
+  });
+  it('none: 잘못된 작업 id는 요청을 보내지 않고 none', async () => {
+    const bad = mk('"https://live.onkernel.com/v"');
+    expect(await fetchLiveUrlResult(bad.deps, '../x', 'view')).toEqual({ kind: 'none' });
+    expect(bad.calls).toHaveLength(0);
+  });
+  it('error: 토큰 없음(요청 없음)', async () => {
+    const noSession = mk('"https://live.onkernel.com/v"');
+    noSession.deps.getToken = async () => null;
+    expect(await fetchLiveUrlResult(noSession.deps, 't-1', 'view')).toEqual({ kind: 'error' });
+    expect(noSession.calls).toHaveLength(0);
+  });
+  it('error: fetch 예외, HTTP 500, 본문 파싱 실패', async () => {
+    const boom = mk('x');
+    boom.deps.fetch = (async () => {
+      throw new Error('network');
+    }) as unknown as typeof globalThis.fetch;
+    expect(await fetchLiveUrlResult(boom.deps, 't-1', 'view')).toEqual({ kind: 'error' });
+    expect(await fetchLiveUrlResult(mk('x', false).deps, 't-1', 'view')).toEqual({ kind: 'error' });
+    expect(await fetchLiveUrlResult(mk('{not json').deps, 't-1', 'view')).toEqual({
+      kind: 'error',
+    });
+  });
+  it('getToken이 던져도 error', async () => {
+    const m = mk('null');
+    m.deps.getToken = async () => {
+      throw new Error('auth');
+    };
+    expect(await fetchLiveUrlResult(m.deps, 't-1', 'control')).toEqual({ kind: 'error' });
+  });
+  it('fetchLiveUrl은 ready만 주소로, none·error는 null로 감싼다', async () => {
+    expect(await fetchLiveUrl(mk('"https://live.onkernel.com/v"').deps, 't-1', 'view')).toBe(
+      'https://live.onkernel.com/v',
+    );
+    expect(await fetchLiveUrl(mk('null').deps, 't-1', 'view')).toBeNull();
+    expect(await fetchLiveUrl(mk('{not json').deps, 't-1', 'view')).toBeNull();
   });
 });

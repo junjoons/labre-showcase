@@ -145,6 +145,8 @@ export const approvalSchema = z.object({
   scope: z.enum(['once', 'task', 'until', 'always']).nullable(),
   status: z.enum(['pending', 'approved', 'denied']).default('pending'),
   decided_at: ts.nullable(),
+  /** 051부터 DB가 채운다(default now()). 옛 행은 작업 생성 시각·decided_at으로 채웠고 근거가 없으면 null이다 */
+  created_at: ts.nullable().optional(),
 });
 export type Approval = z.infer<typeof approvalSchema>;
 

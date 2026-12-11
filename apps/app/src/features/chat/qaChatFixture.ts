@@ -503,8 +503,7 @@ SNAPSHOTS.approved = {
   tasks: [agentTask('running')],
   approvals: [],
 };
-// D-262 넘겨받기 장면. handoff: 손댈 화면이 살아 있음(직접 필요 + 라이브 뷰).
-// handoffStalled: 시간이 지나 대기 상태(phase parked)라 '작업이 중간에 멈췄어요.' 안내만. 지어낸 값이다.
+// D-262 넘겨받기 장면(넘겨받기 카드 v2). handoff: 손댈 화면이 살아 있음(phase requested: 연한 회색 행 + 다 했어요 글자 버튼).\n// handoffControlling: 같은 작업, 학생이 '내가 할게'를 누른 뒤(phase controlling, deadline_at null: 작은 캡슐 둘).\n// handoffStalled: 카드가 그려지지 않는 장면(시간이 지나 대기 상태, phase parked). 지어낸 값이다.
 const humanApproval = (phase: string, deadline_at: string | null) => ({
   id: 'h1',
   task_id: 't1',
@@ -519,6 +518,11 @@ SNAPSHOTS.handoff = {
   messages: agentMessages,
   tasks: [agentTask('waiting_human')],
   approvals: [humanApproval('requested', farFuture)],
+};
+SNAPSHOTS.handoffControlling = {
+  messages: agentMessages,
+  tasks: [agentTask('waiting_human')],
+  approvals: [humanApproval('controlling', null)],
 };
 SNAPSHOTS.handoffStalled = {
   messages: agentMessages,

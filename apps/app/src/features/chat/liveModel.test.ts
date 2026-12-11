@@ -105,6 +105,9 @@ describe('buildLive', () => {
             action: 'captcha',
             summary: '보안 문자',
             status: 'pending',
+            // 넘겨받기 카드 v2: 화면이 살아 있어야(phase) 카드가 생긴다
+            phase: 'requested',
+            deadline_at: null,
           },
           {
             id: 'a3',
@@ -219,6 +222,9 @@ describe('buildLive', () => {
       action,
       summary: '요청',
       status: 'pending',
+      // 넘겨받기 카드 v2: 화면이 살아 있어야(phase) handoff 카드가 생긴다
+      phase: 'requested',
+      deadline_at: null,
     });
     const items = buildLive(
       snap({ approvals: [row('a1', 'otp'), row('a2', 'easy_auth'), row('a3', 'handoff')] }),
@@ -234,6 +240,9 @@ describe('buildLive', () => {
       action,
       summary: '요청',
       status: 'pending',
+      // 넘겨받기 카드 v2: 화면이 살아 있어야(phase) handoff 카드가 생긴다
+      phase: 'requested',
+      deadline_at: null,
     });
     const items = buildLive(
       snap({
@@ -437,6 +446,9 @@ describe('buildLive 시간순(D-32)', () => {
             action: 'captcha',
             summary: '직접 필요',
             status: 'pending',
+            // 넘겨받기 카드 v2: 화면이 살아 있어야(phase) 카드가 생긴다
+            phase: 'requested',
+            deadline_at: null,
           },
           {
             id: 'a3',
@@ -445,6 +457,8 @@ describe('buildLive 시간순(D-32)', () => {
             action: 'captcha',
             summary: '직접 필요',
             status: 'pending',
+            phase: 'requested',
+            deadline_at: null,
           },
         ],
         messages: [msg('m1', 'in', '새로 보낸 말', '2026-03-04T02:00:00Z')],
@@ -545,6 +559,9 @@ describe('buildLive 시간순(D-32)', () => {
             action: 'x',
             summary: '요청',
             status: 'pending',
+            // 넘겨받기 카드 v2: 화면이 살아 있어야(phase) 카드가 생긴다
+            phase: 'requested',
+            deadline_at: null,
           },
         ],
         messages: [msg('m1', 'in', '말', '2026-03-04T01:00:00Z')],
@@ -1086,7 +1103,7 @@ describe('dockApproval', () => {
         kind: 'handoff',
         taskId: 't1',
         reason: 'r',
-        stalled: false,
+        phase: 'requested',
         finishable: false,
       } as const,
     ];
@@ -1247,7 +1264,7 @@ describe('넘겨받기 화면 상태(D-262)', () => {
       tasks: [task('waiting_human')],
       approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' })],
     });
-    expect(handoffOf(s).stalled).toBe(false);
+    expect(handoffOf(s)).toMatchObject({ phase: 'requested' });
     expect(taskOf(s)).toMatchObject({ live: true, stalled: false });
     expect(taskRunning(s, 't1', NOW)).toBe(true);
   });
@@ -1261,7 +1278,8 @@ describe('넘겨받기 화면 상태(D-262)', () => {
       tasks: [task('waiting_human')],
       approvals: [human({ phase: 'parked', deadline_at: '2026-03-04T01:08:00Z' })],
     });
-    expect(handoffOf(parked).finishable).toBe(false);
+    // 넘겨받기 카드 v2: 멈춘(parked) 넘겨받기는 항목 자체가 없다
+    expect(handoffOf(parked)).toBeUndefined();
     const noTask = snap({
       tasks: [],
       approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' })],
@@ -1273,41 +1291,48 @@ describe('넘겨받기 화면 상태(D-262)', () => {
       tasks: [task('waiting_human')],
       approvals: [human({ phase: 'controlling', deadline_at: null })],
     });
-    expect(handoffOf(s).stalled).toBe(false);
+    expect(handoffOf(s)).toMatchObject({ phase: 'controlling' });
   });
   it('Realtime 행처럼 evidence 통째로 와도 읽는다', () => {
     const s = snap({
       tasks: [task('waiting_human')],
       approvals: [human({ evidence: { phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' } })],
     });
-    expect(handoffOf(s).stalled).toBe(false);
+    expect(handoffOf(s)).toMatchObject({ phase: 'requested' });
   });
-  it('시간이 지나 대기 상태(parked)면 멈춤, 라이브 뷰 없음, 진행 중 아님', () => {
+  it('시간이 지나 대기 상태(parked)면 넘겨받기 항목 없음, 라이브 뷰 없음, 진행 중 아님', () => {
     const s = snap({
       tasks: [task('waiting_human')],
       approvals: [human({ phase: 'parked', deadline_at: '2026-03-04T01:08:00Z' })],
     });
-    expect(handoffOf(s).stalled).toBe(true);
+    // 넘겨받기 카드 v2: stalled 항목이 없다
+    expect(handoffOf(s)).toBeUndefined();
     expect(taskOf(s)).toMatchObject({ live: false, stalled: true });
     expect(taskRunning(s, 't1', NOW)).toBe(false);
   });
-  it('워커가 아직 parked로 안 옮겼어도 deadline_at이 지났으면 멈춤', () => {
+  it('워커가 아직 parked로 안 옮겼어도 deadline_at이 지났으면 항목 없음', () => {
     const s = snap({
       tasks: [task('waiting_human')],
       approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:09:59Z' })],
     });
-    expect(handoffOf(s).stalled).toBe(true);
+    // 넘겨받기 카드 v2
+    expect(handoffOf(s)).toBeUndefined();
+    expect(taskOf(s)).toMatchObject({ live: false, stalled: true });
   });
-  it('구분할 값이 없으면 세션 없음으로 본다', () => {
+  it('구분할 값이 없으면 세션 없음으로 보고 항목이 없다', () => {
     const s = snap({ tasks: [task('waiting_human')], approvals: [human()] });
-    expect(handoffOf(s).stalled).toBe(true);
+    // 넘겨받기 카드 v2
+    expect(handoffOf(s)).toBeUndefined();
+    expect(taskOf(s)).toMatchObject({ live: false, stalled: true });
   });
-  it('작업이 waiting_human이 아니면 화면이 없다', () => {
+  it('작업이 waiting_human이 아니면 화면이 없어 항목도 없다', () => {
     const s = snap({
       tasks: [task('running')],
       approvals: [human({ phase: 'requested', deadline_at: '2026-03-04T01:12:00Z' })],
     });
-    expect(handoffOf(s).stalled).toBe(true);
+    // 넘겨받기 카드 v2
+    expect(handoffOf(s)).toBeUndefined();
+    expect(taskOf(s)).toMatchObject({ live: false, stalled: true });
   });
   it('넘겨받기가 없는 진행 중 작업은 멈춤도 화면도 아니고 진행 중', () => {
     const s = snap({ tasks: [task('running')] });
@@ -1335,18 +1360,15 @@ describe('넘겨받기 화면 상태(D-262)', () => {
 describe('QA 장면(D-262)', () => {
   const fixture = (name: string) =>
     readQaChatFixture((k) => (k === 'qaChatFixture' ? name : undefined))!;
-  it('handoffStalled: 시간 초과로 멈춘 작업은 칩·중지 버튼 없이 멈춤 안내가 한 번만 나온다(D-295)', () => {
+  it('handoffStalled: 시간 초과로 멈춘 작업은 넘겨받기 카드가 그려지지 않고 칩·중지 버튼·상태 줄도 없다(넘겨받기 카드 v2)', () => {
     const s = fixture('handoffStalled');
     const items = buildLive(s);
-    const handoff = items.find((i) => i.kind === 'handoff') as Extract<
-      (typeof items)[number],
-      { kind: 'handoff' }
-    >;
     const task = items.find((i) => i.kind === 'task') as Extract<
       (typeof items)[number],
       { kind: 'task' }
     >;
-    expect(handoff).toMatchObject({ stalled: true });
+    // 넘겨받기 카드 v2: 멈춘 넘겨받기는 항목이 없다
+    expect(items.some((i) => i.kind === 'handoff')).toBe(false);
     expect(task).toMatchObject({ live: false, stalled: true });
     expect(activeTaskId(s)).toBeNull();
     const taskView = taskCardView({
@@ -1356,21 +1378,20 @@ describe('QA 장면(D-262)', () => {
       hasStop: true,
     });
     expect(taskView).toEqual({ line: null, showOpenLive: false, showStop: false });
-    const handoffView = handoffCopy(handoff.reason, handoff.stalled);
-    const stallCards = [taskView.line, handoffView.title].filter((t) =>
-      Boolean(t && t.includes('멈')),
-    );
-    expect(stallCards).toHaveLength(1);
-    expect(stallCards[0]).toBe('작업이 중간에 멈췄어요.');
+    expect(handoffCopy('학생이 직접 해야 하는 단계입니다.', 'stalled')).toBeNull();
   });
-  it('handoff: 살아 있는 넘겨받기는 직접 필요 카드의 라이브 뷰 버튼 하나만 두고, 진행 카드는 학생 차례를 말한다', () => {
+  it('handoff: 살아 있는 넘겨받기는 넘겨받기 카드(phase requested)의 라이브 뷰 행 하나만 두고, 진행 카드는 학생 차례를 말한다', () => {
     const s = fixture('handoff');
     const items = buildLive(s);
     const task = items.find((i) => i.kind === 'task') as Extract<
       (typeof items)[number],
       { kind: 'task' }
     >;
-    expect(items.find((i) => i.kind === 'handoff')).toMatchObject({ stalled: false });
+    // 넘겨받기 카드 v2
+    expect(items.find((i) => i.kind === 'handoff')).toMatchObject({
+      phase: 'requested',
+      finishable: true,
+    });
     expect(task).toMatchObject({ live: true, stalled: false });
     expect(activeTaskId(s)).toBe('t1');
     expect(
@@ -1382,6 +1403,17 @@ describe('QA 장면(D-262)', () => {
         hasStop: true,
       }),
     ).toEqual({ line: '직접 해 주실 차례예요', showOpenLive: false, showStop: true });
+  });
+  it('handoffControlling: 같은 작업, 학생이 직접 하는 중(phase controlling)이라 캡슐 카드가 나온다(넘겨받기 카드 v2)', () => {
+    const s = fixture('handoffControlling');
+    const items = buildLive(s);
+    expect(items.find((i) => i.kind === 'handoff')).toMatchObject({
+      taskId: 't1',
+      phase: 'controlling',
+      finishable: true,
+    });
+    expect(items.find((i) => i.kind === 'task')).toMatchObject({ live: true, stalled: false });
+    expect(activeTaskId(s)).toBe('t1');
   });
 });
 
@@ -2978,8 +3010,9 @@ describe('buildLive: 작업 진행 카드 대체(D-549)', () => {
       }),
       BASE,
     );
+    // 넘겨받기 카드 v2: 멈춘 작업은 task 행도 없고 handoff 항목도 없고 steps.task도 없어 중지·보기를 숨긴다
     expect(items.some((i) => i.kind === 'task')).toBe(false);
-    expect(items.some((i) => i.kind === 'handoff')).toBe(true);
+    expect(items.some((i) => i.kind === 'handoff')).toBe(false);
     const stepsRow = items.find((i) => i.kind === 'steps');
     expect(stepsRow?.kind === 'steps' && stepsRow.task).toBeUndefined();
   });

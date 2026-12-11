@@ -63,13 +63,16 @@ export type LiveItem =
       /** AI가 쓴 과제의 제출이라 AI 사용 허용과 표기 확인이 필요하다 */
       aiUse: boolean;
     }
-  /** stalled: 손댈 화면이 없다(시간이 지나 대기 상태, 세션 없음). '직접 필요' 대신 멈춤 안내 */
+  /**
+   * 넘겨받기 카드 v2: 손댈 화면이 살아 있을 때만 항목이 있다(화면 없음·시간 초과는 항목 없음).
+   * phase는 승인 evidence.phase: requested(처음) | controlling(학생이 '내가 할게'를 누른 뒤)
+   */
   | {
       id: string;
       kind: 'handoff';
       taskId: string | null;
       reason: string;
-      stalled: boolean;
+      phase: 'requested' | 'controlling';
       /** 작업이 waiting_human이라 '다 했어요'(handoff_finish)를 보일 수 있다(D-279) */
       finishable: boolean;
     }
@@ -500,6 +503,8 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
     const reason = a.summary ?? '직접 해 주세요';
     // 인증번호와 간편인증은 라이브 뷰 대신 채팅 카드로 받는다. 워커가 쓰는 action 값이다.
     const chatKind = a.action === 'otp' || a.action === 'easy_auth' ? a.action : null;
+    // 넘겨받기 카드 v2: 화면이 없는(stalled) 넘겨받기는 카드를 만들지 않는다
+    if (a.tier === 'human' && !chatKind && !handoffLive(s, a, nowMs)) continue;
     const item: LiveItem =
       a.tier === 'human' && chatKind
         ? { id: `approval-${a.id}`, kind: chatKind, taskId: a.task_id, approvalId: a.id, reason }
@@ -509,10 +514,9 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
               kind: 'handoff',
               taskId: a.task_id,
               reason,
-              stalled: !handoffLive(s, a, nowMs),
-              finishable:
-                handoffLive(s, a, nowMs) &&
-                s.tasks.some((t) => t.id === a.task_id && t.status === 'waiting_human'),
+              // handoffLive가 참이면 phase는 requested·controlling 중 하나다
+              phase: evidenceField(a, 'phase') === 'controlling' ? 'controlling' : 'requested',
+              finishable: s.tasks.some((t) => t.id === a.task_id && t.status === 'waiting_human'),
             }
           : {
               id: `approval-${a.id}`,
@@ -521,8 +525,17 @@ export function buildLive(s: LiveInput, nowMs: number = Date.now()): LiveItem[] 
               approvalId: a.id,
               ...approvalView(a),
             };
+    // 승인 행의 생성 시각(051)이 있으면 그 시각, 없거나 읽을 수 없으면 작업 바로 뒤(D-641)
+    const own = timeOf(a.created_at);
     const created = a.task_id ? taskAt.get(a.task_id) : undefined;
-    entries.push({ at: created === undefined ? Number.POSITIVE_INFINITY : created + 0.001, item });
+    entries.push({
+      at: Number.isFinite(own)
+        ? own
+        : created === undefined
+          ? Number.POSITIVE_INFINITY
+          : created + 0.001,
+      item,
+    });
   }
   entries.push(...steps.entries);
   // 같은 시각이면 말풍선·카드가 먼저, '한 일' 행이 그다음(D-544)

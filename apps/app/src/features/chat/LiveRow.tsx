@@ -168,7 +168,7 @@ function Content({
       return (
         <HandoffCard
           reason={item.reason}
-          stalled={item.stalled}
+          phase={item.phase}
           canFinish={item.finishable && Boolean(live) && Boolean(item.taskId)}
           onFinish={() => live!.handoffFinish(item.taskId!)}
           onOpenLive={() => openLive(item.taskId)}

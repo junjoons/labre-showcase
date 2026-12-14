@@ -37,9 +37,9 @@ const securityBlocks = []
 
 // model neon·ag-sonnet·ag-opus 카드: agent()에 그 값을 모델로 넘기지 않는다. Sonnet 검수자(neon-runner)가 neon.mjs로 [보조 모델 연동 세부 가림]를 부르고 하네스 사실로 판정한다.
 // [보조 모델 연동 세부 가림] 실행이 채택되지 않으면(fail·꺼짐·검수 거부) 같은 카드를 Claude 빌더가 처음부터 한다: sonnet/high, 그래도 막히면 UP 표대로 opus
-const NEON_FALLBACK = { model: 'sonnet', effort: 'high' }
+const NEON_FALLBACK = { model: 'sonnet', effort: 'xhigh' }
 // [보조 모델 연동 세부 가림]로 도는 카드(neon, [보조 모델 연동 세부 가림] 안의 Claude ag-sonnet·ag-opus). ag-opus는 폴백도 opus/high로 처음부터
-const AGY_FALLBACK = { neon: NEON_FALLBACK, 'ag-sonnet': NEON_FALLBACK, 'ag-opus': { model: 'opus', effort: 'high' } }
+const AGY_FALLBACK = { neon: NEON_FALLBACK, 'ag-sonnet': NEON_FALLBACK, 'ag-opus': { model: 'opus', effort: 'xhigh' } }
 const neonBrief = (id, model, light) => `SLICE:${id}
 작업 디렉터리: ${ROOT}. 이 밖에서 작업하지 마라.
 .claude/agents/neon-runner.md를 읽고 그대로 따라 슬라이스 ${id} 하나를 [보조 모델 연동 세부 가림](카드 model ${model})로 돌리고 검수하라. 라운드 번호는 ${round}다(--round ${round}).
@@ -86,7 +86,7 @@ async function buildClaude(s, extra, label = s.id) {
     log(`${s.id} 막힘, ${UP[s.model]}로 재시도: ${why}`)
     r = await agent(
       brief(s.id, `이전 시도는 blocked였다: ${why}\n작업 트리에 남은 결과를 이어받아 원인을 고쳐라. 완료되면 done.mjs를 pass로 다시 호출한다.`),
-      { label: `${label}+`, phase: 'Build', schema: RESULT, model: UP[s.model], effort: 'high' },
+      { label: `${label}+`, phase: 'Build', schema: RESULT, model: UP[s.model], effort: 'xhigh' },
     )
   }
   return r || { id: s.id, status: 'blocked', note: '에이전트 종료' }
@@ -95,7 +95,7 @@ async function buildClaude(s, extra, label = s.id) {
 async function secure(s, r) {
   const review = await agent(
     `SLICE:${s.id}\n작업 디렉터리: ${ROOT}. .claude/agents/security-reviewer.md를 읽고 그대로 따라라. 대상은 슬라이스 ${s.id}의 커밋 diff다(git log --grep "^${s.id}:"). 코드를 수정하지 마라. 실제로 악용 가능하거나 CLAUDE.md 절대 규칙을 어기는 심각한 문제만 severe에 넣어라.\n카드는 \`node harness/card.mjs ${s.id} --as review\`로 보고, 판정을 돌려주기 직전에 \`node harness/timing.mjs mark ${s.id} review_end\`를 한 번 실행하라.`,
-    { label: `review:${s.id}`, phase: 'Security', schema: REVIEW, model: 'opus', effort: 'high' },
+    { label: `review:${s.id}`, phase: 'Security', schema: REVIEW, model: 'opus', effort: 'xhigh' },
   )
   if (!review) return { ...r, note: `${r.note} / 보안 리뷰 실패` }
   if (!review.severe.length) return r
@@ -103,7 +103,7 @@ async function secure(s, r) {
   securityBlocks.push(s.id)
   const fix = await agent(
     brief(s.id, `보안 리뷰가 다음 문제를 찾았다. 전부 고치고 verify 후 done.mjs를 다시 호출하라(카드는 --as fix로 연다):\n${review.severe.map((x) => '- ' + x).join('\n')}`),
-    { label: `fix:${s.id}`, phase: 'Security', schema: RESULT, model: 'opus', effort: 'high' },
+    { label: `fix:${s.id}`, phase: 'Security', schema: RESULT, model: 'opus', effort: 'xhigh' },
   )
   return fix || { id: s.id, status: 'blocked', note: '보안 수정 실패' }
 }

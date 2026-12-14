@@ -3644,5 +3644,40 @@
   "status": "pass",
   "note": "neon: 라이브 뷰 v2 상태 6종·덮개·시트·fetchLiveUrlResult 구현, 화면 대조 안 함(뒤 QA 카드 몫)",
   "at": "2026-12-11T09:55:42.932Z"
+ },
+ "D-644": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-12T11:13:05.811Z"
+ },
+ "D-647": {
+  "status": "pass",
+  "note": "neon: cleanTitle/stuckFact/hyLoginLine 선택칸/loginStuckOperatorPush 시험 포함, AC 대조 통과",
+  "at": "2026-12-14T09:47:59.697Z"
+ },
+ "D-648": {
+  "status": "pass",
+  "note": "neon: login-screen 어댑터와 시험 7건, AC 대조 통과",
+  "at": "2026-12-14T09:57:55.367Z"
+ },
+ "D-645": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-14T10:13:39.573Z"
+ },
+ "D-646": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-14T10:33:50.344Z"
+ },
+ "D-649": {
+  "status": "pass",
+  "note": "(보안 관련: 생략)",
+  "at": "2026-12-14T12:49:10.321Z"
+ },
+ "D-650": {
+  "status": "pass",
+  "note": "neon: 운영자 푸시 4종 [DEBUG] 쉬운 한국어 문장으로, 템플릿·시험 9파일, 수정 라운드 1회",
+  "at": "2026-12-14T13:04:49.899Z"
  }
 }

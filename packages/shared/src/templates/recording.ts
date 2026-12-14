@@ -5,6 +5,7 @@ import { alertCourse } from './alerts';
 import { formatDay } from '../date/seoul';
 import { escapeMarkdown } from './answers';
 import type { PushText } from './push';
+import { DEBUG_PREFIX } from './usage';
 
 /** 과목 이름 앞머리(코드·학기 접두를 뗀 것). 없으면 빈 글 */
 const subject = (course: string | null | undefined): string => {
@@ -61,9 +62,18 @@ export const STT_PAUSED_REPLY = '받아쓰기가 잠시 멈췄어요. 다시 되
 /** 받아쓰기 운영 알림 사유 코드 */
 export type SttOperatorReason = 'points_exhausted' | 'total_cap';
 
-/** 주인(운영자) 푸시. 본문은 로그와 같은 코드 한 줄(학생·과목 없음) */
+const STT_OPERATOR_MESSAGE: Record<SttOperatorReason, string> = {
+  points_exhausted: '받아쓰기 업체 포인트가 떨어진 것 같아 수업 녹음 받아쓰기를 모두 멈췄어요',
+  total_cap: '받아쓰기 누적 사용 상한에 닿아서 새 녹음 받아쓰기를 미뤄 뒀어요',
+};
+
+/** 주인(운영자) 푸시(D-650). 학생·과목 없음 */
 export function sttOperatorPush(reason: SttOperatorReason): PushText {
-  return { title: 'Labre 운영', body: `stt.${reason}`, action: '' };
+  return {
+    title: 'Labre 운영',
+    body: `${DEBUG_PREFIX}${STT_OPERATOR_MESSAGE[reason]} (stt.${reason})`,
+    action: '',
+  };
 }
 
 // 수업 녹음 정리(D-217). 과목·건수는 DB 값(recordings.course_name, 저장한 확인 필요 후보 수)만 쓴다.

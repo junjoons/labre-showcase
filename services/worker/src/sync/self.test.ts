@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 25개
+// 남긴 것: 시험 이름 36개
 // describe: sessionAlive (hy-session-check와 같은 판정)
 //   it: LMS 첫 화면이면 살아 있다
 //   it: 다른 호스트, LMS 위 로그인·2차 인증 화면이면 풀렸다
@@ -25,3 +25,14 @@
 //   it: 비용 상한은 session_open·budget, Kernel 오류 상태는 session_open·http_503(세 자리, D-264)
 //   it: 비용 가드가 세션 열기 전에 동기로 던져도 session_open·budget(D-67, collect_budget 아님)
 //   it: CDP에 붙지 못하면 connect 단계이고 만든 세션을 지우고 사용 시간을 센다
+// describe: withLmsPage: 글자 판정이 막아도 같은 세션의 LMS 응답이 살아 있으면 job을 돈다 (D-649 5다)
+//   it: 12/14 장면: 공지 낱말이 앞 1000자 안에 있어 checkPage가 막힘으로 읽어도 API가 200이면 job이 돈다, 확인은 한 번(store.add +1), 운영자 알림·신호 0
+//   it: (라) 공지 글이 앞 1000자 밖이라 checkPage는 낱말을 못 보고 sessionAlive만 false인 변형도 job이 돈다(login_required 아님), 확인은 한 번
+//   it: 같은 세션에서 확인은 한 번만: checkPage와 sessionAlive가 둘 다 확인을 원해도 요청 1건
+//   it: API가 401이면 지금 판정 그대로다: checkPage 낱말이면 lms_blocked + page_check_only + 운영자 알림 1건, job 없음, 새 신호·정지 0
+//   it: API가 401이고 낱말이 앞 1000자 밖이면 login_required(지금 동작), job 없음
+//   it: API가 200이어도 배열이 아니면(로그인 HTML) 확인 실패로 본다
+//   it: 정상 LMS 화면(공지 글자 없음, 로그아웃 링크)은 API를 부르지 않는다: 요청 추가 0, job 실행
+//   it: LMS가 아닌 호스트(SSO 로그인 화면)는 확인하지 않고 login_required다
+//   it: 가드가 없는 호출(확인 수단 미주입)도 같은 탭의 고정 경로 한 번으로 확인한다
+//   it: API 본문은 로그·푸시·기록 어디에도 남지 않는다

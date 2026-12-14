@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEBUG_PREFIX } from './usage';
 import {
   STT_PAUSED_REPLY,
   lectureCapReply,
@@ -72,12 +73,32 @@ describe('녹음 상태 말풍선(D-215)', () => {
     expect(recordingLength(Number.NaN)).toBe('0초');
   });
 
-  it('운영 푸시는 코드 한 줄뿐이다', () => {
-    expect(sttOperatorPush('points_exhausted')).toEqual({
+  it('운영 푸시는 [DEBUG] 쉬운 한국어 한 문장과 끝 괄호 로그 코드다 (D-650)', () => {
+    const points = sttOperatorPush('points_exhausted');
+    expect(points).toEqual({
       title: 'Labre 운영',
-      body: 'stt.points_exhausted',
+      body: '[DEBUG] 받아쓰기 업체 포인트가 떨어진 것 같아 수업 녹음 받아쓰기를 모두 멈췄어요 (stt.points_exhausted)',
       action: '',
     });
+    const cap = sttOperatorPush('total_cap');
+    expect(cap).toEqual({
+      title: 'Labre 운영',
+      body: '[DEBUG] 받아쓰기 누적 사용 상한에 닿아서 새 녹음 받아쓰기를 미뤄 뒀어요 (stt.total_cap)',
+      action: '',
+    });
+    for (const [push, code] of [
+      [points, 'stt.points_exhausted'],
+      [cap, 'stt.total_cap'],
+    ] as const) {
+      expect(push.title).toBe('Labre 운영');
+      expect(push.action).toBe('');
+      expect(push.body.startsWith(DEBUG_PREFIX)).toBe(true);
+      expect(push.body).toMatch(/[가-힣]/);
+      expect(push.body.endsWith(` (${code})`)).toBe(true);
+      expect(push.body.slice(0, -` (${code})`.length)).not.toContain(code);
+      expect(push.body).not.toMatch(/^(lms\.|login\.|stt\.)/);
+      expect(push.body).not.toMatch(/[\r\n"]|\d{5,}/);
+    }
   });
 });
 

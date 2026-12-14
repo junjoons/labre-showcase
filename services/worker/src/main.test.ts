@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 101개
+// 남긴 것: 시험 이름 105개
 // describe: worker assembly
 //   it: wires intake, runner and revoke when all keys exist
 //   it: D-218 Kernel 키가 없어도 철회 처리기(버킷 정리기·녹음 재확인)는 붙고 브라우저 정리기만 없다
@@ -61,6 +61,10 @@
 // describe: cost guard wiring (D-31)
 //   it: blocks Kernel session creation over the cap before the sessions request
 //   it: blocks agent turns over the Anthropic cap
+// describe: login screen assist wiring (D-646)
+//   it: is on by default and LABRE_LOGIN_ASSIST=0 builds no adapter
+//   it: asserts the Anthropic cap before calling the model: a blocked guard never reaches the network
+//   it: counts the call usage into the guard and sends the screen only inside page_data
 // describe: student caps wiring (D-111)
 //   it: a capped student gets the template line once instead of a model call
 //   it: the global cap answers with the pause line instead of silence

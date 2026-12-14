@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 40개
+// 남긴 것: 시험 이름 41개
 // describe: latestSlot
 //   it: picks the latest slot at or before now, falling back to yesterday
 // describe: auto sync tick
@@ -32,7 +32,8 @@
 //   it: locked item: skips without logging in and notifies once per lock across slots
 //   it: no auto item: skips silently (no card, no push, no login)
 //   it: bad password: locked, no retry in the slot or the next, one notification
-//   it: left login without LMS: locked like a bad password, one notification
+//   it: stuck screen after leaving the login page (D-645): not locked, no lock notification, the slot does not retry
+//   it: an old left_login_no_lms reason no longer notifies a lock; only bad_password does (D-645)
 //   it: caps login attempts at one per slot, across items and after a failed sync
 //   it: runs the whole slot inside the per-student exclusive section (rule 8)
 //   it: a throwing login or vault read neither throws nor retries in the slot

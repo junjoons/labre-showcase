@@ -1,5 +1,5 @@
 // 제출본에서 생략한 파일(핵심 로직)
-// 남긴 것: 시험 이름 46개
+// 남긴 것: 시험 이름 52개
 // describe: 세션 생성 요청
 //   it: labre_user 태그와 학생별 프로필을 붙인다
 //   it: 예약 스킬은 화면 없는 모드다
@@ -21,6 +21,7 @@
 // describe: 접근성 트리 변환
 //   it: ref는 backendNodeId 십진 문자열이고 무시된 노드는 건너뛴다
 //   it: 링크의 http·https url 속성만 navigatesTo로 옮긴다(D-109 이동 제한이 링크 클릭을 판정한다)
+//   it: 체크박스의 checked 속성이 true·false일 때만 checked로 옮긴다(D-646 화면 읽기 요약). 다른 역할·mixed·없음은 싣지 않는다
 // describe: createKernelBrowser
 // describe: iframe 주소
 //   it: iframe 노드에만 물어 src를 싣고, 묻지 못한 iframe은 주소 없이 둔다
@@ -37,6 +38,11 @@
 //   it: 파일 입력 칸만 표시해 올리고, 끝나면 표시를 지운다
 //   it: 파일 입력이 아닌 칸은 올리지 않는다
 //   it: 숫자가 아닌 ref는 CDP에 보내지 않고, 실패 메시지에 입력을 싣지 않는다
+// describe: 같은 origin 한 번 읽기 sameOriginGet (D-649)
+//   it: Runtime.evaluate로 fetch 한 번(awaitPromise·returnByValue)만 보내고 화면·주소는 건드리지 않는다
+//   it: 식에서 본문을 앞 4000자로 자르고, 어댑터도 한 번 더 자른다
+//   it: '//x'·'http://x'·'x'·역슬래시·공백·제어 문자·빈 글·너무 긴 글은 CDP에 보내지 않고 던진다
+//   it: 페이지 오류·잘못된 모양의 값은 고정 문장으로 던지고 본문·오류 글을 싣지 않는다
 // describe: 언어와 시간대
 //   it: ko-KR과 Asia/Seoul을 CDP로 맞추고 지문은 건드리지 않는다
 //   it: 하나가 실패해도 나머지를 계속한다

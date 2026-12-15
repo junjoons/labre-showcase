@@ -3,8 +3,8 @@ import { approvalSchema } from './index';
 
 // D-641: approvals.created_at(051). DB가 채우는 값이라 optional, 옛 행·채울 근거가 없는 행은 null이다.
 const base = {
-  id: '<가림:uuid-298>',
-  task_id: '<가림:uuid-299>',
+  id: '<가림:uuid-299>',
+  task_id: '<가림:uuid-300>',
   user_id: '00000000-0000-4000-8000-00000000000a',
   tier: 'human',
   action: 'captcha',
